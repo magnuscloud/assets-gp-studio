@@ -156,3 +156,20 @@ Do step 1 and 2 first and show the owner generated output before building the UI
 Pipelines are composed from modules instead of one template per combination:
 `CI adapter x language (build) x security stages x deploy target`.
 Each module ships its own JSON Schema fragment; the engine merges them into one schema per selection, renders a CI-neutral pipeline model (stages, jobs, steps), and the CI adapter renders that model into the CI's native file. Golden tests cover every combination.
+
+2026-12-04 (owner, continued)
+- Clouds: AWS, Azure, GCP, OCI. Target kinds per cloud: VMs, serverless functions, managed containers, Kubernetes (EKS/AKS/GKE/OKE).
+- CI and CD are separate. CI builds, scans, generates SBOM/provenance, signs, and pushes artifacts (container images, VM images via Packer, function packages, optional Helm charts as OCI artifacts). CD pulls by digest, verifies signature and provenance, applies the policy gate, and deploys per environment with separate least-privilege identities. Users can generate CI only, CD only, or both.
+- Kubernetes CD uses GitOps (Argo CD and Flux). Kubernetes targets also include any conformant cluster (on-prem / self-managed, e.g. Rancher/RKE2) and Red Hat OpenShift (ROSA/ARO/self-managed).
+- Non-Kubernetes targets deploy through a CD pipeline in the chosen CI system.
+- Languages: tier 1 = Java (Maven, Gradle; covers Kotlin), Node.js/TypeScript (npm, yarn, pnpm), Python (pip, Poetry, uv), .NET (C#), Go. Tier 2 = PHP (Composer), Ruby (Bundler), Rust (Cargo). Mobile (Android/iOS) out of scope for now.
+- OCI federated (keyless) CI login to be verified; if any CI system needs a long-lived API key for OCI, ask the owner before using one.
+- Cosign signing defaults to a cloud KMS key (keyless/public Rekor log optional, since it can expose image names).
+
+### Milestones (replaces section 8 ordering for templates)
+A. Engine + GitHub Actions CI (Java, Node) -> signed container image to ECR. Show owner output.
+B. CD for AWS ECS (pipeline) and EKS (Argo CD, Flux).
+C. CI + CD parts for GitLab CI, Azure DevOps, Jenkins.
+D. Remaining tier-1 languages (Python, .NET, Go, Gradle); VM images (Packer) and function packages; EC2 and Lambda targets.
+E. Azure, then GCP, then OCI; generic Kubernetes and OpenShift.
+F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
