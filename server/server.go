@@ -1,0 +1,363 @@
+// Package server is the local web UI's HTTP server: a thin front end over the
+// engine. It binds to 127.0.0.1 only, requires a one-time token on every API
+// call, and writes only inside the repository it was started for.
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"mime"
+	"net"
+	"net/http"
+	"path"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/magnuscloud/secureflow/engine"
+	"github.com/magnuscloud/secureflow/internal/brand"
+)
+
+// TokenHeader carries the one-time token on API requests. A custom header
+// also forces a CORS preflight, which this server never approves, so other
+// websites open in the browser cannot call the API.
+const TokenHeader = "X-" + brand.Name + "-Token"
+
+const maxBody = 1 << 20 // 1 MiB
+
+// Server serves the embedded UI and the API for one repository.
+type Server struct {
+	cat   *engine.Catalog
+	dir   string
+	token string
+	web   fs.FS
+	port  int // set once listening; used to check Host and Origin
+}
+
+// New creates a server for repo dir. web holds the built frontend.
+func New(cat *engine.Catalog, dir string, web fs.FS) (*Server, error) {
+	t := make([]byte, 32)
+	if _, err := rand.Read(t); err != nil {
+		return nil, err
+	}
+	return &Server{cat: cat, dir: dir, token: hex.EncodeToString(t), web: web}, nil
+}
+
+// Token returns the one-time token for this run.
+func (s *Server) Token() string { return s.token }
+
+// Listen binds to 127.0.0.1 only. port 0 picks a free port.
+func (s *Server) Listen(port int) (net.Listener, error) {
+	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		return nil, err
+	}
+	s.port = ln.Addr().(*net.TCPAddr).Port
+	return ln, nil
+}
+
+// URL is the address to open; the token travels in the fragment, which
+// browsers never send to the server or put in Referer headers.
+func (s *Server) URL() string {
+	return fmt.Sprintf("http://127.0.0.1:%d/#token=%s", s.port, s.token)
+}
+
+// Serve runs until ctx is cancelled.
+func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-ctx.Done()
+		sh, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		srv.Shutdown(sh)
+	}()
+	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+// Handler returns the full HTTP handler (exported for tests).
+func (s *Server) Handler() http.Handler {
+	api := http.NewServeMux()
+	api.HandleFunc("GET /api/info", s.info)
+	api.HandleFunc("POST /api/schema", s.schema)
+	api.HandleFunc("POST /api/preview", s.preview)
+	api.HandleFunc("POST /api/apply", s.apply)
+
+	mux := http.NewServeMux()
+	mux.Handle("/api/", s.guardAPI(api))
+	mux.Handle("/", s.static())
+	return s.headers(s.checkHost(mux))
+}
+
+// headers adds security headers to every response.
+func (s *Server) headers(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// checkHost blocks DNS-rebinding: a malicious site that points its own
+// hostname at 127.0.0.1 still sends its hostname in the Host header.
+func (s *Server) checkHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.allowedHost(r.Host) {
+			http.Error(w, "forbidden host", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) allowedHost(host string) bool {
+	p := strconv.Itoa(s.port)
+	return host == "127.0.0.1:"+p || host == "localhost:"+p
+}
+
+// guardAPI enforces token, same-origin and JSON on every API call.
+func (s *Server) guardAPI(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if o := r.Header.Get("Origin"); o != "" {
+			u := strings.TrimPrefix(o, "http://")
+			if u == o || !s.allowedHost(u) {
+				writeErr(w, http.StatusForbidden, "cross-origin request refused")
+				return
+			}
+		}
+		got := r.Header.Get(TokenHeader)
+		if subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) != 1 {
+			writeErr(w, http.StatusUnauthorized, "missing or wrong token: open the link printed by `"+brand.Command+" ui`")
+			return
+		}
+		if r.Method == http.MethodPost {
+			mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+			if mt != "application/json" {
+				writeErr(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// static serves the embedded single-page app.
+func (s *Server) static() http.Handler {
+	files := http.FileServer(http.FS(s.web))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+		if p == "" {
+			p = "index.html"
+		}
+		if _, err := fs.Stat(s.web, p); err != nil {
+			r.URL.Path = "/" // unknown paths fall back to the app
+		}
+		if strings.HasPrefix(p, "assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+// --- API -------------------------------------------------------------------
+
+type infoResponse struct {
+	Name        string            `json:"name"`
+	Version     string            `json:"version"`
+	TemplateSet string            `json:"template_set"`
+	Detection   *engine.Detection `json:"detection"`
+	Privacy     string            `json:"privacy"`
+}
+
+func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
+	d, err := engine.Detect(s.dir)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, infoResponse{
+		Name: brand.Name, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d,
+		Privacy: "Runs only on this computer. No telemetry; no repository content or credentials leave this machine.",
+	})
+}
+
+type configRequest struct {
+	Config map[string]any `json:"config"`
+}
+
+func (s *Server) readConfig(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeErr(w, http.StatusRequestEntityTooLarge, "request too large")
+		return nil, false
+	}
+	var req configRequest
+	if err := decodeJSON(body, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return nil, false
+	}
+	if req.Config == nil {
+		req.Config = map[string]any{}
+	}
+	return req.Config, true
+}
+
+func (s *Server) schema(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.readConfig(w, r)
+	if !ok {
+		return
+	}
+	sch, err := s.cat.SchemaFor(cfg)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, sch)
+}
+
+type fileView struct {
+	Path    string `json:"path"`
+	Status  string `json:"status"`
+	Seed    bool   `json:"seed"`
+	Content string `json:"content"`
+	Diff    string `json:"diff,omitempty"`
+}
+
+type previewResponse struct {
+	OK           bool             `json:"ok"`
+	Problems     []engine.Problem `json:"problems,omitempty"`
+	Architecture string           `json:"architecture,omitempty"`
+	Pipeline     *engine.Pipeline `json:"pipeline,omitempty"`
+	Files        []fileView       `json:"files,omitempty"`
+}
+
+// generate runs the engine and adds the config file, so the CLI can
+// reproduce exactly what the UI generated.
+func (s *Server) generate(cfg map[string]any) (*engine.Result, []engine.File, *previewResponse, error) {
+	res, err := s.cat.Generate(cfg)
+	if err != nil {
+		var ce *engine.ConfigError
+		if errors.As(err, &ce) {
+			return nil, nil, &previewResponse{OK: false, Problems: ce.Problems}, nil
+		}
+		return nil, nil, nil, err
+	}
+	cf, err := engine.ConfigFile(res.Config)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return res, append([]engine.File{cf}, res.Files...), nil, nil
+}
+
+func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.readConfig(w, r)
+	if !ok {
+		return
+	}
+	res, files, bad, err := s.generate(cfg)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if bad != nil {
+		writeJSON(w, http.StatusOK, bad)
+		return
+	}
+	changes, err := engine.Compare(s.dir, files)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out := previewResponse{OK: true, Architecture: res.ArchitectureText(), Pipeline: res.Pipeline}
+	for i, c := range changes {
+		out.Files = append(out.Files, fileView{Path: c.Path, Status: c.Status, Seed: files[i].Seed, Content: string(files[i].Content), Diff: c.Diff})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+type applyRequest struct {
+	Config               map[string]any `json:"config"`
+	ArchitectureApproved bool           `json:"architecture_approved"`
+}
+
+type applyResponse struct {
+	OK       bool             `json:"ok"`
+	Problems []engine.Problem `json:"problems,omitempty"`
+	Written  []string         `json:"written"`
+	Dir      string           `json:"dir"`
+}
+
+func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeErr(w, http.StatusRequestEntityTooLarge, "request too large")
+		return
+	}
+	var req applyRequest
+	if err := decodeJSON(body, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return
+	}
+	if !req.ArchitectureApproved {
+		writeErr(w, http.StatusBadRequest, "confirm the architecture before applying")
+		return
+	}
+	// Files are always regenerated here from the config; the server never
+	// writes file contents or paths sent by the browser.
+	_, files, bad, err := s.generate(req.Config)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if bad != nil {
+		writeJSON(w, http.StatusOK, applyResponse{OK: false, Problems: bad.Problems})
+		return
+	}
+	written, err := engine.Apply(s.dir, files)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if written == nil {
+		written = []string{}
+	}
+	writeJSON(w, http.StatusOK, applyResponse{OK: true, Written: written, Dir: s.dir})
+}
+
+func decodeJSON(b []byte, v any) error {
+	d := json.NewDecoder(strings.NewReader(string(b)))
+	d.UseNumber()
+	return d.Decode(v)
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]string{"error": msg})
+}

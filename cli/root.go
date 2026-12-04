@@ -38,7 +38,7 @@ func newRoot(in io.Reader, out io.Writer) *cobra.Command {
 	}
 	root.SetIn(in)
 	root.SetOut(out)
-	root.AddCommand(newInit())
+	root.AddCommand(newInit(), newUI())
 	return root
 }
 
@@ -136,7 +136,7 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 		fmt.Fprintln(out, "Stopped. Nothing was written.")
 		return nil
 	}
-	written, err := engine.WriteFiles(o.dir, res.Files)
+	written, err := engine.Apply(o.dir, res.Files)
 	if err != nil {
 		return err
 	}

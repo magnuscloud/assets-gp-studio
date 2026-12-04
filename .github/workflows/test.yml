@@ -32,3 +32,20 @@ jobs:
         run: go test ./...
       - name: Build
         run: go build -o dist/ ./cmd/secureflow
+
+  web:
+    # The built UI is committed (web/dist) so `go build` needs no Node.js.
+    # This job checks it matches the source.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build UI
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Check web/dist is up to date
+        run: git diff --exit-code -- web/dist

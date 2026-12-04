@@ -187,3 +187,11 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - Cosign v3: private signing (no transparency log) uses a committed signing-config file without Rekor; `--tlog-upload=false` no longer works. Verification needs `--insecure-ignore-tlog=true`.
 - **OPEN (owner):** default base images. All current distroless images carry some HIGH OS findings on most days, so `fail_on: high` blocks fresh projects until upstream rebuilds. Options: keep distroless and accept, switch default (e.g. Chainguard/Wolfi: check licence for pinned tags; Red Hat UBI micro; Alpine), or default to `fail_on: critical` with `--ignore-unfixed`.
 - **To verify on a real account:** ECR `IMMUTABLE_WITH_EXCLUSION` for Cosign's `sha256-*` tags; Terraform has not been run (`terraform validate` not yet executed).
+
+2026-12-04 (owner): local UI built ahead of milestone B
+- `secureflow ui` serves the embedded React app on 127.0.0.1 (random port), with a 32-byte one-time token passed in the URL fragment and sent as a custom header. Also enforced: Host check (DNS rebinding), Origin check, JSON-only POSTs, 1 MiB body limit, strict CSP (no eval), no CORS.
+- The repo directory is fixed when the UI starts (`--dir`); the browser cannot choose arbitrary paths. Apply regenerates files on the server from the config; it never writes paths or content sent by the browser.
+- Forms are generated from the merged JSON Schema (rjsf). The server's engine is the only validator; the form uses a CSP-safe matcher instead of compiling schemas at runtime.
+- The UI draws the architecture natively from the pipeline model (clickable job cards with tools, gates, permissions and identities), plus the CLI text view; `.secureflow/architecture.md` keeps the Mermaid diagram for repos.
+- Apply also writes `secureflow.yaml`, so `secureflow init` reproduces the same output.
+- Not yet in the UI: creating a branch and commit, and the Report screen.

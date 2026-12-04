@@ -1,0 +1,199 @@
+package server
+
+import (
+	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/magnuscloud/secureflow/engine"
+	"github.com/magnuscloud/secureflow/templates"
+)
+
+const goodConfig = `{"config":{"project":{"name":"demo-app"},"ci":{"system":"github-actions","repository":"example-org/demo-app"},"language":{"id":"node"},"cloud":{"provider":"aws","region":"ap-south-1"}}}`
+
+func newTestServer(t *testing.T, dir string) (*Server, http.Handler) {
+	t.Helper()
+	cat, err := engine.LoadCatalog(templates.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := fstest.MapFS{"index.html": {Data: []byte("<html>ui</html>")}}
+	s, err := New(cat, dir, web)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := s.Listen(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	return s, s.Handler()
+}
+
+type reqOpt func(*http.Request)
+
+func withToken(tok string) reqOpt { return func(r *http.Request) { r.Header.Set(TokenHeader, tok) } }
+func withHost(h string) reqOpt    { return func(r *http.Request) { r.Host = h } }
+func withHeader(k, v string) reqOpt {
+	return func(r *http.Request) { r.Header.Set(k, v) }
+}
+
+func do(h http.Handler, s *Server, method, path, body string, opts ...reqOpt) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r.Host = "127.0.0.1:" + itoa(s.port)
+	if body != "" {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	for _, o := range opts {
+		o(r)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func itoa(i int) string { b, _ := json.Marshal(i); return string(b) }
+
+func TestListensOnLoopbackOnly(t *testing.T) {
+	s, _ := newTestServer(t, t.TempDir())
+	if !strings.HasPrefix(s.URL(), "http://127.0.0.1:") {
+		t.Fatalf("URL %s", s.URL())
+	}
+	ln, err := s.Listen(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	if ip := ln.Addr().(*net.TCPAddr).IP; !ip.IsLoopback() {
+		t.Fatalf("bound to %s", ip)
+	}
+}
+
+func TestTokenRequired(t *testing.T) {
+	s, h := newTestServer(t, t.TempDir())
+	if w := do(h, s, "GET", "/api/info", ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("no token: %d", w.Code)
+	}
+	if w := do(h, s, "GET", "/api/info", "", withToken("0000")); w.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong token: %d", w.Code)
+	}
+	if w := do(h, s, "GET", "/api/info", "", withToken(s.Token())); w.Code != http.StatusOK {
+		t.Fatalf("right token: %d %s", w.Code, w.Body)
+	}
+	if len(s.Token()) != 64 {
+		t.Fatalf("token should be 32 random bytes, got %d hex chars", len(s.Token()))
+	}
+}
+
+func TestDNSRebindingBlocked(t *testing.T) {
+	s, h := newTestServer(t, t.TempDir())
+	for _, host := range []string{"evil.example:" + itoa(s.port), "127.0.0.1:1", "0.0.0.0:" + itoa(s.port)} {
+		if w := do(h, s, "GET", "/", "", withHost(host)); w.Code != http.StatusForbidden {
+			t.Errorf("host %s: %d", host, w.Code)
+		}
+	}
+	if w := do(h, s, "GET", "/", "", withHost("localhost:"+itoa(s.port))); w.Code != http.StatusOK {
+		t.Errorf("localhost: %d", w.Code)
+	}
+}
+
+func TestCrossOriginRefused(t *testing.T) {
+	s, h := newTestServer(t, t.TempDir())
+	w := do(h, s, "POST", "/api/preview", goodConfig, withToken(s.Token()), withHeader("Origin", "https://evil.example"))
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin: %d", w.Code)
+	}
+	if w.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatal("CORS header must never be sent")
+	}
+}
+
+func TestJSONRequired(t *testing.T) {
+	s, h := newTestServer(t, t.TempDir())
+	w := do(h, s, "POST", "/api/preview", goodConfig, withToken(s.Token()), withHeader("Content-Type", "text/plain"))
+	if w.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("text/plain: %d", w.Code)
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	s, h := newTestServer(t, t.TempDir())
+	w := do(h, s, "GET", "/", "")
+	for _, k := range []string{"Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy"} {
+		if w.Header().Get(k) == "" {
+			t.Errorf("missing %s", k)
+		}
+	}
+}
+
+func TestPreviewReportsProblems(t *testing.T) {
+	s, h := newTestServer(t, t.TempDir())
+	bad := strings.Replace(goodConfig, `"region":"ap-south-1"`, `"region":"mars-1"`, 1)
+	w := do(h, s, "POST", "/api/preview", bad, withToken(s.Token()))
+	var p previewResponse
+	json.Unmarshal(w.Body.Bytes(), &p)
+	if w.Code != 200 || p.OK || len(p.Problems) == 0 || p.Problems[0].Path != "cloud.region" {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestApplyNeedsApprovalAndWritesInsideRepo(t *testing.T) {
+	dir := t.TempDir()
+	s, h := newTestServer(t, dir)
+	if w := do(h, s, "POST", "/api/apply", goodConfig, withToken(s.Token())); w.Code != http.StatusBadRequest {
+		t.Fatalf("apply without approval: %d", w.Code)
+	}
+	body := strings.TrimSuffix(goodConfig, "}") + `,"architecture_approved":true}`
+	w := do(h, s, "POST", "/api/apply", body, withToken(s.Token()))
+	var r applyResponse
+	json.Unmarshal(w.Body.Bytes(), &r)
+	if w.Code != 200 || !r.OK || len(r.Written) == 0 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	for _, p := range append(r.Written, "secureflow.yaml") {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
+			t.Errorf("%s not written: %v", p, err)
+		}
+	}
+	// Second apply changes nothing.
+	w = do(h, s, "POST", "/api/apply", body, withToken(s.Token()))
+	json.Unmarshal(w.Body.Bytes(), &r)
+	if len(r.Written) != 0 {
+		t.Fatalf("second apply rewrote %v", r.Written)
+	}
+}
+
+func TestApplyRejectsTraversalAndSymlinks(t *testing.T) {
+	dir, outside := t.TempDir(), t.TempDir()
+	s, h := newTestServer(t, dir)
+	evil := strings.Replace(goodConfig, `"language":{"id":"node"}`, `"language":{"id":"node"},"container":{"dockerfile":"../../escape"}`, 1)
+	evil = strings.TrimSuffix(evil, "}") + `,"architecture_approved":true}`
+	w := do(h, s, "POST", "/api/apply", evil, withToken(s.Token()))
+	if strings.Contains(w.Body.String(), `"ok":true`) {
+		t.Fatalf("traversal accepted: %s", w.Body)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(filepath.Dir(dir)), "escape")); err == nil {
+		t.Fatal("file written outside the repo")
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, ".github")); err != nil {
+		t.Fatal(err)
+	}
+	ok := strings.TrimSuffix(goodConfig, "}") + `,"architecture_approved":true}`
+	w = do(h, s, "POST", "/api/apply", ok, withToken(s.Token()))
+	if w.Code == 200 && strings.Contains(w.Body.String(), `"ok":true`) {
+		t.Fatalf("symlink escape accepted: %s", w.Body)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Fatal("file written through symlink outside the repo")
+	}
+}

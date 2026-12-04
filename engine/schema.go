@@ -9,6 +9,7 @@ import (
 
 	"github.com/goccy/go-yaml"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 )
@@ -49,12 +50,17 @@ func (c *Catalog) BaseSchema() (map[string]any, error) {
 	props := s["properties"].(map[string]any)
 	for _, sec := range moduleSections {
 		p := props[sec].(map[string]any)["properties"].(map[string]any)[selectorKey[sec]].(map[string]any)
-		ids := c.ModuleIDs(sec)
-		enum := make([]any, len(ids))
-		for i, id := range ids {
-			enum[i] = id
+		// oneOf with const + title lets forms show "Java (Maven)" while the
+		// config stores the id "java-maven".
+		var choices []any
+		for _, id := range c.ModuleIDs(sec) {
+			m, err := c.Module(sec, id)
+			if err != nil {
+				return nil, err
+			}
+			choices = append(choices, map[string]any{"const": id, "title": m.Title})
 		}
-		p["enum"] = enum
+		p["oneOf"] = choices
 	}
 	return s, nil
 }
@@ -102,8 +108,12 @@ func (c *Catalog) Resolve(raw map[string]any) (map[string]any, Selection, error)
 	var sel Selection
 	for _, sec := range moduleSections {
 		id, _ := lookup(cfg, sec+"."+selectorKey[sec]).(string)
+		path := sec + "." + selectorKey[sec]
 		if id == "" {
-			return nil, sel, fmt.Errorf("%s.%s is required (one of %v)", sec, selectorKey[sec], c.ModuleIDs(sec))
+			return nil, sel, &ConfigError{[]Problem{{path, fmt.Sprintf("required, one of %v", c.ModuleIDs(sec))}}}
+		}
+		if _, ok := c.Modules[sec][id]; !ok {
+			return nil, sel, &ConfigError{[]Problem{{path, fmt.Sprintf("unknown %s %q, one of %v", sec, id, c.ModuleIDs(sec))}}}
 		}
 		m, err := c.Module(sec, id)
 		if err != nil {
@@ -130,6 +140,28 @@ func (c *Catalog) Resolve(raw map[string]any) (map[string]any, Selection, error)
 	return cfg, sel, nil
 }
 
+// Problem is one invalid value in a config.
+type Problem struct {
+	Path    string `json:"path"` // dotted, e.g. "cloud.region"; empty for the root
+	Message string `json:"message"`
+}
+
+// ConfigError lists every problem found in a config, so front ends can show
+// them next to the right fields.
+type ConfigError struct{ Problems []Problem }
+
+func (e *ConfigError) Error() string {
+	lines := []string{"invalid config:"}
+	for _, p := range e.Problems {
+		path := p.Path
+		if path == "" {
+			path = "(root)"
+		}
+		lines = append(lines, "  "+path+": "+p.Message)
+	}
+	return strings.Join(lines, "\n")
+}
+
 func validate(schema map[string]any, cfg map[string]any) error {
 	comp := jsonschema.NewCompiler()
 	if err := comp.AddResource("secureflow.schema.json", schema); err != nil {
@@ -139,36 +171,28 @@ func validate(schema map[string]any, cfg map[string]any) error {
 	if err != nil {
 		return fmt.Errorf("internal schema error: %w", err)
 	}
-	if err := sch.Validate(any(cfg)); err != nil {
-		var ve *jsonschema.ValidationError
-		if ok := asValidationError(err, &ve); ok {
-			return fmt.Errorf("invalid config:\n%s", formatValidation(ve))
-		}
+	err = sch.Validate(any(cfg))
+	if err == nil {
+		return nil
+	}
+	ve, ok := err.(*jsonschema.ValidationError)
+	if !ok {
 		return fmt.Errorf("invalid config: %w", err)
 	}
-	return nil
-}
-
-func asValidationError(err error, target **jsonschema.ValidationError) bool {
-	ve, ok := err.(*jsonschema.ValidationError)
-	if ok {
-		*target = ve
-	}
-	return ok
-}
-
-// formatValidation flattens schema errors into "path: message" lines.
-func formatValidation(ve *jsonschema.ValidationError) string {
 	printer := message.NewPrinter(language.English)
-	var lines []string
+	ce := &ConfigError{}
 	var walk func(e *jsonschema.ValidationError)
 	walk = func(e *jsonschema.ValidationError) {
 		if len(e.Causes) == 0 {
-			p := strings.Join(e.InstanceLocation, ".")
-			if p == "" {
-				p = "(root)"
+			// Report a missing property on the property itself, so forms can
+			// mark that one field rather than its whole section.
+			if req, ok := e.ErrorKind.(*kind.Required); ok {
+				for _, m := range req.Missing {
+					ce.Problems = append(ce.Problems, Problem{strings.Join(append(append([]string{}, e.InstanceLocation...), m), "."), "required"})
+				}
+				return
 			}
-			lines = append(lines, fmt.Sprintf("  %s: %s", p, e.ErrorKind.LocalizedString(printer)))
+			ce.Problems = append(ce.Problems, Problem{strings.Join(e.InstanceLocation, "."), e.ErrorKind.LocalizedString(printer)})
 			return
 		}
 		for _, c := range e.Causes {
@@ -176,7 +200,39 @@ func formatValidation(ve *jsonschema.ValidationError) string {
 		}
 	}
 	walk(ve)
-	return strings.Join(lines, "\n")
+	return ce
+}
+
+// SchemaFor returns the merged schema for whatever modules a (possibly
+// partial) config selects. Missing or unknown selections fall back to the
+// default, or the first available module, so a form can always be drawn.
+func (c *Catalog) SchemaFor(raw map[string]any) (map[string]any, error) {
+	cfg := deepCopy(raw).(map[string]any)
+	base, err := c.BaseSchema()
+	if err != nil {
+		return nil, err
+	}
+	applyDefaults(base, cfg)
+	var sel Selection
+	for _, sec := range moduleSections {
+		id, _ := lookup(cfg, sec+"."+selectorKey[sec]).(string)
+		if _, ok := c.Modules[sec][id]; !ok {
+			id = c.ModuleIDs(sec)[0]
+		}
+		m, err := c.Module(sec, id)
+		if err != nil {
+			return nil, err
+		}
+		switch sec {
+		case "ci":
+			sel.CI = m
+		case "language":
+			sel.Language = m
+		case "cloud":
+			sel.Cloud = m
+		}
+	}
+	return c.Schema(sel)
 }
 
 // applyDefaults fills missing properties from "default" values, recursing

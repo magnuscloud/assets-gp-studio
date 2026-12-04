@@ -1,0 +1,73 @@
+// API client. Every call carries the one-time token from the launch link.
+const TOKEN_KEY = "secureflow-token";
+export const TOKEN_HEADER = "X-SecureFlow-Token";
+
+let token: string | null = null;
+
+/** Reads the token from the URL fragment once, then removes it from the address bar. */
+export function initToken(): string | null {
+  const m = window.location.hash.match(/token=([0-9a-f]{64})/);
+  if (m) {
+    sessionStorage.setItem(TOKEN_KEY, m[1]);
+    history.replaceState(null, "", window.location.pathname);
+  }
+  token = sessionStorage.getItem(TOKEN_KEY);
+  return token;
+}
+
+async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { [TOKEN_HEADER]: token ?? "" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
+  return data as T;
+}
+
+export type Config = Record<string, any>;
+export type Schema = Record<string, any>;
+export interface Problem { path: string; message: string }
+
+export interface Detection {
+  dir: string;
+  language?: string;
+  ci?: string;
+  repository?: string;
+  has_dockerfile: boolean;
+  existing_pipelines: string[];
+  config?: Config;
+  config_error?: string;
+  suggested: Config;
+}
+
+export interface Info { name: string; version: string; template_set: string; detection: Detection; privacy: string }
+
+export interface Gate { Stage: string; Tool: string; Rule: string; Enforce: boolean }
+export interface Step { ID: string; Name: string; Kind: string; Tool: string; ToolVersion: string; Gate: Gate | null; PublishOnly: boolean }
+export interface Job { ID: string; Name: string; Purpose: string; Needs: string[] | null; PublishOnly: boolean; Permissions: string[]; Identity: string; Steps: Step[] }
+export interface Pipeline {
+  Project: string;
+  DefaultBranch: string;
+  CI: { ID: string; Title: string; Version: string };
+  Language: { ID: string; Title: string; Version: string };
+  Cloud: { ID: string; Title: string; Version: string };
+  Registry: string;
+  Runtime: { Name: string; Version: string };
+  Variables: { Name: string; Description: string }[] | null;
+  Jobs: Job[];
+  Identities: { Name: string; Cloud: string; Trust: string; Permissions: string[]; UsedBy: string }[];
+  Artifacts: { Name: string; Description: string }[];
+  Gates: Gate[];
+  Warnings: string[] | null;
+}
+
+export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep"; seed: boolean; content: string; diff?: string }
+export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; pipeline?: Pipeline; files?: FileView[] }
+export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; dir: string }
+
+export const api = {
+  info: () => call<Info>("GET", "/api/info"),
+  schema: (config: Config) => call<Schema>("POST", "/api/schema", { config }),
+  preview: (config: Config) => call<Preview>("POST", "/api/preview", { config }),
+  apply: (config: Config) => call<ApplyResult>("POST", "/api/apply", { config, architecture_approved: true }),
+};

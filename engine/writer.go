@@ -120,3 +120,19 @@ func WriteFiles(root string, files []File) ([]string, error) {
 	}
 	return written, nil
 }
+
+// Apply writes only files that are new or changed and returns their paths.
+// Unchanged files and existing user-owned (seed) files are not touched.
+func Apply(root string, files []File) ([]string, error) {
+	changes, err := Compare(root, files)
+	if err != nil {
+		return nil, err
+	}
+	var todo []File
+	for i, c := range changes {
+		if c.Status == Create || c.Status == Update {
+			todo = append(todo, files[i])
+		}
+	}
+	return WriteFiles(root, todo)
+}

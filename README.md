@@ -16,6 +16,17 @@ go build -o secureflow ./cmd/secureflow
 ./secureflow init --config testdata/cases/gha-java-maven-aws/config.yaml --dir /path/to/repo --dry-run
 ```
 
+Or use the local web UI (same engine, same output):
+
+```bash
+./secureflow ui --dir /path/to/repo
+```
+
+It listens on 127.0.0.1 only, opens your browser with a one-time key in the
+link, and can write only inside `--dir`. Steps: Project (auto-detected) →
+Options (forms built from the template schemas) → Architecture (confirm) →
+Files (content and diff) → Apply.
+
 `init` shows the pipeline architecture first, then the file tree and a diff,
 and writes only after you confirm (or with `--yes`). `--arch-out arch.md`
 saves the architecture as a Mermaid diagram.
@@ -33,7 +44,9 @@ cloud, through OIDC; no long-lived keys.
 | Path | Purpose |
 |---|---|
 | `engine/` | Schema validation, pipeline model, rendering, diff, guarded writes |
-| `cli/` | Thin command-line front end |
+| `cli/` | Thin command-line front end (`init`, `ui`) |
+| `server/` | Local HTTP server for the UI: 127.0.0.1 only, token, same-origin, guarded writes |
+| `web/` | React UI source; built output in `web/dist` is embedded in the binary |
 | `templates/` | Versioned template set: modules (`ci/`, `lang/`, `cloud/`), schemas, pinned tools |
 | `testdata/cases/` | Example configs (fake data) with golden output |
 
@@ -47,4 +60,10 @@ After an intended template change, refresh the golden files and review the diff:
 
 ```bash
 go test ./engine -run TestGolden -update
+```
+
+To change the UI, edit `web/src`, then rebuild and commit `web/dist`:
+
+```bash
+cd web && npm ci && npm run build
 ```

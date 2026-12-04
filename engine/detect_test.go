@@ -1,0 +1,60 @@
+package engine
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestDetect(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "Orders Service")
+	os.MkdirAll(filepath.Join(dir, ".git"), 0o755)
+	os.MkdirAll(filepath.Join(dir, ".github", "workflows"), 0o755)
+	os.WriteFile(filepath.Join(dir, "pom.xml"), []byte("<project/>"), 0o644)
+	os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("FROM scratch"), 0o644)
+	os.WriteFile(filepath.Join(dir, ".github", "workflows", "build.yml"), []byte("on: push"), 0o644)
+	os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@github.com:example-org/orders-service.git\n"), 0o644)
+
+	d, err := Detect(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Language != "java-maven" || d.CI != "github-actions" || d.Repository != "example-org/orders-service" || !d.HasDockerfile {
+		t.Fatalf("unexpected detection: %+v", d)
+	}
+	if len(d.ExistingPipelines) != 1 || d.ExistingPipelines[0] != ".github/workflows/build.yml" {
+		t.Fatalf("pipelines: %v", d.ExistingPipelines)
+	}
+	if got := lookup(d.Suggested, "project.name"); got != "orders-service" {
+		t.Fatalf("suggested name %v", got)
+	}
+	if got := lookup(d.Suggested, "container.generate_dockerfile"); got != false {
+		t.Fatalf("existing Dockerfile should not be replaced by default, got %v", got)
+	}
+}
+
+func TestConfigFileRoundTrip(t *testing.T) {
+	raw, _ := ParseConfig([]byte("project: {name: demo-app}\nci: {system: github-actions, repository: example-org/demo-app}\nlanguage: {id: node, node_version: 22}\ncloud: {provider: aws, region: ap-south-1}\n"))
+	c, err := LoadCatalog(os.DirFS("../templates"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := c.Resolve(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := ConfigFile(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := ParseConfig(f.Content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.Resolve(again); err != nil {
+		t.Fatalf("written config does not load again: %v\n%s", err, f.Content)
+	}
+	if lookup(again, "language.node_version").(interface{ String() string }).String() != "22" {
+		t.Fatalf("number not preserved:\n%s", f.Content)
+	}
+}

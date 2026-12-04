@@ -1,0 +1,205 @@
+package engine
+
+import (
+	"bufio"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/goccy/go-yaml"
+
+	"github.com/magnuscloud/secureflow/internal/brand"
+)
+
+// Detection is what the engine can tell about a repository by reading it.
+// It only reads a few well-known files and never leaves the directory.
+type Detection struct {
+	Dir               string         `json:"dir"`
+	Language          string         `json:"language,omitempty"`
+	CI                string         `json:"ci,omitempty"`
+	Repository        string         `json:"repository,omitempty"` // owner/name from the git remote
+	HasDockerfile     bool           `json:"has_dockerfile"`
+	ExistingPipelines []string       `json:"existing_pipelines"`
+	Config            map[string]any `json:"config,omitempty"` // existing secureflow.yaml, if any
+	ConfigError       string         `json:"config_error,omitempty"`
+	Suggested         map[string]any `json:"suggested"` // starting config for the form
+}
+
+// ConfigFileName is the config file name in a repo root.
+var ConfigFileName = brand.Command + ".yaml"
+
+// Detect inspects dir and suggests a starting config.
+func Detect(dir string) (*Detection, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	d := &Detection{Dir: abs, ExistingPipelines: []string{}}
+	exists := func(rel string) bool {
+		p, err := SafeJoin(abs, rel)
+		if err != nil {
+			return false
+		}
+		_, err = os.Stat(p)
+		return err == nil
+	}
+	switch {
+	case exists("pom.xml"):
+		d.Language = "java-maven"
+	case exists("package.json"):
+		d.Language = "node"
+	}
+	d.HasDockerfile = exists("Dockerfile")
+
+	for _, pat := range []string{".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", "azure-pipelines.yml", "Jenkinsfile"} {
+		matches, _ := filepath.Glob(filepath.Join(abs, filepath.FromSlash(pat)))
+		for _, m := range matches {
+			rel, _ := filepath.Rel(abs, m)
+			d.ExistingPipelines = append(d.ExistingPipelines, filepath.ToSlash(rel))
+		}
+	}
+	sort.Strings(d.ExistingPipelines)
+	d.Repository = gitHubRemote(abs)
+	if exists(".github") || d.Repository != "" {
+		d.CI = "github-actions"
+	}
+
+	if b, err := os.ReadFile(filepath.Join(abs, ConfigFileName)); err == nil {
+		if cfg, err := ParseConfig(b); err == nil {
+			d.Config = cfg
+		} else {
+			d.ConfigError = err.Error()
+		}
+	}
+
+	if d.Config != nil {
+		d.Suggested = deepCopy(d.Config).(map[string]any)
+	} else {
+		name := sanitizeName(filepath.Base(abs))
+		ci := map[string]any{"system": "github-actions"}
+		if d.Repository != "" {
+			ci["repository"] = d.Repository
+		}
+		lang := map[string]any{}
+		if d.Language != "" {
+			lang["id"] = d.Language
+		}
+		d.Suggested = map[string]any{
+			"project":  map[string]any{"name": name},
+			"ci":       ci,
+			"language": lang,
+			"cloud":    map[string]any{"provider": "aws"},
+		}
+		if d.HasDockerfile {
+			d.Suggested["container"] = map[string]any{"generate_dockerfile": false}
+		}
+	}
+	return d, nil
+}
+
+var remoteRE = regexp.MustCompile(`github\.com[:/]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(\.git)?/?$`)
+
+// gitHubRemote reads the origin URL from .git/config without running git.
+func gitHubRemote(dir string) string {
+	f, err := os.Open(filepath.Join(dir, ".git", "config"))
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	inOrigin := false
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if strings.HasPrefix(line, "[") {
+			inOrigin = line == `[remote "origin"]`
+			continue
+		}
+		if k, v, ok := strings.Cut(line, "="); inOrigin && ok && strings.TrimSpace(k) == "url" {
+			if m := remoteRE.FindStringSubmatch(strings.TrimSpace(v)); m != nil {
+				return m[1] + "/" + m[2]
+			}
+		}
+	}
+	return ""
+}
+
+func sanitizeName(s string) string {
+	s = strings.ToLower(s)
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		default:
+			b.WriteRune('-')
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if len(out) < 2 {
+		out = "my-app"
+	}
+	if len(out) > 63 {
+		out = out[:63]
+	}
+	return out
+}
+
+// ConfigFile renders a config as the repo's secureflow.yaml, sections in the
+// order people read them, so the CLI can reproduce what the UI generated.
+func ConfigFile(cfg map[string]any) (File, error) {
+	order := []string{"project", "ci", "language", "container", "security", "cloud"}
+	var ms yaml.MapSlice
+	for _, k := range order {
+		if v, ok := cfg[k]; ok {
+			ms = append(ms, yaml.MapItem{Key: k, Value: sortedSection(v)})
+		}
+	}
+	b, err := yaml.MarshalWithOptions(ms, yaml.Indent(2))
+	if err != nil {
+		return File{}, err
+	}
+	head := "# " + brand.Name + " configuration. Re-generate with: " + brand.Command + " init\n"
+	return File{Path: ConfigFileName, Content: normalize(head + string(b))}, nil
+}
+
+// sortedSection keeps the selector key first, then the rest alphabetically.
+func sortedSection(v any) any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return v
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		pi, pj := isSelector(keys[i]), isSelector(keys[j])
+		if pi != pj {
+			return pi
+		}
+		return keys[i] < keys[j]
+	})
+	var ms yaml.MapSlice
+	for _, k := range keys {
+		ms = append(ms, yaml.MapItem{Key: k, Value: plainNumber(m[k])})
+	}
+	return ms
+}
+
+// plainNumber turns json.Number into int64/float64 so YAML writes 21, not "21".
+func plainNumber(v any) any {
+	if n, ok := v.(json.Number); ok {
+		if i, err := n.Int64(); err == nil {
+			return i
+		}
+		if f, err := n.Float64(); err == nil {
+			return f
+		}
+	}
+	return v
+}
+
+func isSelector(k string) bool { return k == "system" || k == "id" || k == "provider" || k == "name" }

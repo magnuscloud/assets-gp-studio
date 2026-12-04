@@ -1,16 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "SecureFlow configuration",
-  "description": "Options that apply to every pipeline. Module-specific options are merged into the ci, language and cloud sections from each module's schema.json.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["project", "ci", "language", "cloud"],
+  "required": [
+    "project",
+    "ci",
+    "language",
+    "cloud"
+  ],
   "properties": {
     "project": {
       "title": "Project",
       "type": "object",
       "additionalProperties": false,
-      "required": ["name"],
+      "required": [
+        "name"
+      ],
       "properties": {
         "name": {
           "title": "Project name",
@@ -23,9 +29,15 @@
     "ci": {
       "title": "CI system",
       "type": "object",
-      "required": ["system"],
+      "required": [
+        "system"
+      ],
       "properties": {
-        "system": {"title": "CI system", "type": "string", "default": "github-actions"},
+        "system": {
+          "title": "CI system",
+          "type": "string",
+          "default": "github-actions"
+        },
         "default_branch": {
           "title": "Default branch",
           "description": "Only pushes to this branch publish and sign images.",
@@ -38,9 +50,14 @@
     "language": {
       "title": "Language",
       "type": "object",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "properties": {
-        "id": {"title": "Language and build tool", "type": "string"}
+        "id": {
+          "title": "Language and build tool",
+          "type": "string"
+        }
       }
     },
     "container": {
@@ -62,7 +79,12 @@
           "type": "boolean",
           "default": true
         },
-        "dockerfile": {"title": "Dockerfile path", "type": "string", "default": "Dockerfile", "pattern": "^[^/][^\\\\]*$"}
+        "dockerfile": {
+          "title": "Dockerfile path",
+          "type": "string",
+          "default": "Dockerfile",
+          "pattern": "^[^/][^\\\\]*$"
+        }
       }
     },
     "security": {
@@ -75,22 +97,37 @@
           "title": "Fail the build on",
           "description": "Lowest vulnerability severity that fails the build.",
           "type": "string",
-          "enum": ["critical", "high", "medium", "low"],
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
           "default": "high"
         },
         "mode": {
           "title": "Gate mode",
           "description": "enforce fails the build; warn reports findings without failing (use only while onboarding).",
           "type": "string",
-          "enum": ["enforce", "warn"],
+          "enum": [
+            "enforce",
+            "warn"
+          ],
           "default": "enforce"
         },
-        "secrets_scan": {"title": "Secret scanning (Gitleaks)", "type": "boolean", "default": true},
+        "secrets_scan": {
+          "title": "Secret scanning (Gitleaks)",
+          "type": "boolean",
+          "default": true
+        },
         "sast": {
           "title": "SAST tool",
           "description": "semgrep runs open-source rules. none skips SAST (not recommended).",
           "type": "string",
-          "enum": ["semgrep", "none"],
+          "enum": [
+            "semgrep",
+            "none"
+          ],
           "default": "semgrep"
         },
         "semgrep_config": {
@@ -99,26 +136,52 @@
           "type": "string",
           "default": "p/default"
         },
-        "sca": {"title": "Dependency scanning (Trivy)", "type": "boolean", "default": true},
-        "iac_scan": {"title": "IaC and Dockerfile scanning (Checkov)", "type": "boolean", "default": true},
+        "sca": {
+          "title": "Dependency scanning (Trivy)",
+          "type": "boolean",
+          "default": true
+        },
+        "iac_scan": {
+          "title": "IaC and Dockerfile scanning (Checkov)",
+          "type": "boolean",
+          "default": true
+        },
         "iac_mode": {
           "title": "IaC gate mode",
           "description": "Checkov cannot filter by severity without a commercial API key, so it defaults to warn.",
           "type": "string",
-          "enum": ["enforce", "warn"],
+          "enum": [
+            "enforce",
+            "warn"
+          ],
           "default": "warn"
         },
-        "sbom": {"title": "Generate SBOM (Syft, SPDX)", "type": "boolean", "default": true},
-        "sign": {"title": "Sign image and attest SBOM (Cosign)", "type": "boolean", "default": true}
+        "sbom": {
+          "title": "Generate SBOM (Syft, SPDX)",
+          "type": "boolean",
+          "default": true
+        },
+        "sign": {
+          "title": "Sign image and attest SBOM (Cosign)",
+          "type": "boolean",
+          "default": true
+        }
       }
     },
     "cloud": {
       "title": "Cloud",
       "type": "object",
-      "required": ["provider"],
+      "required": [
+        "provider"
+      ],
       "properties": {
-        "provider": {"title": "Cloud provider", "type": "string", "default": "aws"}
+        "provider": {
+          "title": "Cloud provider",
+          "type": "string",
+          "default": "aws"
+        }
       }
     }
-  }
+  },
+  "$comment": "Options shared by every pipeline. Module options are merged into the ci, language and cloud sections from each module's schema.json."
 }
