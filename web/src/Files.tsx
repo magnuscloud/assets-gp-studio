@@ -8,6 +8,7 @@ const MARK: Record<FileView["status"], string> = { create: "+", update: "~", unc
 export default function Files({ files }: { files: FileView[] }) {
   const [sel, setSel] = useState(files.find((f) => f.path.startsWith(".github/"))?.path ?? files[0]?.path);
   const [tab, setTab] = useState<"content" | "diff">("content");
+  const [copied, setCopied] = useState("");
   const file = files.find((f) => f.path === sel);
   const counts = files.reduce<Record<string, number>>((a, f) => ((a[f.status] = (a[f.status] ?? 0) + 1), a), {});
 
@@ -35,6 +36,7 @@ export default function Files({ files }: { files: FileView[] }) {
               <button role="tab" aria-selected={tab === "diff"} className={tab === "diff" ? "on" : ""} onClick={() => setTab("diff")} disabled={!file.diff}>
                 Diff{!file.diff ? " (no changes)" : ""}
               </button>
+              <button onClick={() => navigator.clipboard.writeText(file.content).then(() => setCopied(file.path), () => setCopied(""))}>{copied === file.path ? "Copied" : "Copy"}</button>
               {file.seed && <span className="muted small">This file is yours: created once, never overwritten.</span>}
             </div>
             {tab === "diff" && file.diff ? <DiffView diff={file.diff} /> : <CodeView path={file.path} content={file.content} />}

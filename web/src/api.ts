@@ -1,4 +1,5 @@
 // API client. Every call carries the one-time token from the launch link.
+import { saveZip, wasmApi } from "./wasm";
 const TOKEN_KEY = "secureflow-token";
 export const TOKEN_HEADER = "X-SecureFlow-Token";
 
@@ -6,6 +7,7 @@ let token: string | null = null;
 
 /** Reads the token from the URL fragment once, then removes it from the address bar. */
 export function initToken(): string | null {
+  if (__WASM__) return "browser-edition";
   const m = window.location.hash.match(/token=([0-9a-f]{64})/);
   if (m) {
     sessionStorage.setItem(TOKEN_KEY, m[1]);
@@ -65,9 +67,28 @@ export interface FileView { path: string; status: "create" | "update" | "unchang
 export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; pipeline?: Pipeline; files?: FileView[] }
 export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; dir: string }
 
-export const api = {
+/** True in the browser edition (engine compiled to WebAssembly, no local server). */
+export const BROWSER_EDITION: boolean = __WASM__;
+
+const serverApi = {
   info: () => call<Info>("GET", "/api/info"),
   schema: (config: Config) => call<Schema>("POST", "/api/schema", { config }),
   preview: (config: Config) => call<Preview>("POST", "/api/preview", { config }),
   apply: (config: Config) => call<ApplyResult>("POST", "/api/apply", { config, architecture_approved: true }),
 };
+
+/** Browser edition: same calls, answered by the in-tab engine; "apply" offers a ZIP download. */
+const browserApi: typeof serverApi = {
+  info: () => wasmApi.info(),
+  schema: (config) => wasmApi.schema(config),
+  preview: (config) => wasmApi.preview(config),
+  apply: async (config) => {
+    const z = await wasmApi.zip(config);
+    if (!z.ok) return { ok: false, problems: z.problems, written: [], dir: "" };
+    const outcome = await saveZip(z.filename, z.base64);
+    if (outcome !== "saved") throw new Error(outcome === "declined" ? "Download cancelled." : "Downloads are not available in this view. Open the page on claude.ai in a desktop browser, or copy files from the Files step.");
+    return { ok: true, written: [z.filename], dir: "your Downloads folder" };
+  },
+};
+
+export const api = BROWSER_EDITION ? browserApi : serverApi;

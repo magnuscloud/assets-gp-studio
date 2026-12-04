@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Form, { type IChangeEvent } from "@rjsf/core";
 import validator from "./validator";
 import type { ErrorSchema, UiSchema } from "@rjsf/utils";
-import { api, initToken, type ApplyResult, type Config, type Info, type Preview, type Problem, type Schema } from "./api";
+import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type Info, type Preview, type Problem, type Schema } from "./api";
 import Architecture from "./Architecture";
 import Files from "./Files";
 import CodeView from "./CodeView";
+import { loadEngine } from "./wasm";
 
 const STEPS = ["Project", "Options", "Architecture", "Files", "Apply"] as const;
 const SECTION_ORDER = ["project", "ci", "language", "container", "security", "cloud", "*"];
@@ -66,6 +67,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const schemaFor = useRef("");
+  const [engineLoaded, setEngineLoaded] = useState(!BROWSER_EDITION);
+  const [progress, setProgress] = useState("");
 
   const loadSchema = useCallback(async (cfg: Config) => {
     schemaFor.current = selectionKey(cfg);
@@ -77,7 +80,10 @@ export default function App() {
 
   useEffect(() => {
     if (!token) return;
-    api.info().then(async (i) => {
+    const start = BROWSER_EDITION
+      ? loadEngine((got, total) => setProgress(total ? `${Math.round((got / total) * 100)}%` : `${(got / 1048576).toFixed(1)} MB`)).then(() => setEngineLoaded(true))
+      : Promise.resolve();
+    start.then(() => api.info()).then(async (i) => {
       setInfo(i);
       await loadSchema(i.detection.suggested);
     }).catch((e) => setError(String(e.message ?? e)));
@@ -136,13 +142,23 @@ export default function App() {
     );
   }
 
+  if (!engineLoaded) {
+    return (
+      <main className="center">
+        <h1>SecureFlow</h1>
+        {error ? <p className="bad">{error}</p> : <p>Loading the pipeline engine into this tab… {progress}</p>}
+        <p className="muted small">It runs entirely in your browser. Nothing you enter is sent anywhere.</p>
+      </main>
+    );
+  }
+
   const d = info?.detection;
   return (
     <div className="app">
       <header className="top">
         <div className="brand">{info?.name ?? "SecureFlow"} <span className="ver">v{info?.version} · templates {info?.template_set}</span></div>
-        <div className="repo" title={d?.dir}>Repository: <code>{d?.dir}</code></div>
-        <div className="local" title={info?.privacy}>🔒 Local only · no telemetry</div>
+        {BROWSER_EDITION ? <div className="repo">Browser edition: files are downloaded as a ZIP</div> : <div className="repo" title={d?.dir}>Repository: <code>{d?.dir}</code></div>}
+        <div className="local" title={info?.privacy}>🔒 {BROWSER_EDITION ? "Runs in this tab" : "Local only"} · no telemetry</div>
       </header>
 
       <nav className="stepper" aria-label="Steps">
@@ -156,7 +172,21 @@ export default function App() {
       {error && <div className="error" role="alert">{error}</div>}
 
       <main className="content">
-        {step === 0 && d && (
+        {step === 0 && d && BROWSER_EDITION && (
+          <section aria-label="Project">
+            <h2>Project</h2>
+            <p>{info?.privacy}</p>
+            <p>
+              This is the browser edition of SecureFlow: the same engine and templates as the desktop tool, running inside this page.
+              It cannot read your repository, so you fill in the details on the next screen, and at the end you download the
+              generated files as a ZIP to unpack into the root of your repository.
+            </p>
+            <p className="muted">Until the tool is approved for client work, use fake or already-approved values only (for example <code>example-org/demo-app</code>).</p>
+            <div className="actions"><button className="primary" onClick={() => setStep(1)}>Continue to options</button></div>
+          </section>
+        )}
+
+        {step === 0 && d && !BROWSER_EDITION && (
           <section aria-label="Project">
             <h2>Project</h2>
             <p className="muted">{info?.privacy}</p>
@@ -224,10 +254,17 @@ export default function App() {
             <h2>Apply</h2>
             {!result ? (
               <>
-                <p>
-                  This writes <b>{pending}</b> files into <code>{d?.dir}</code>. Existing files you own (such as the exceptions list) are never overwritten.
-                  Nothing is committed or pushed.
-                </p>
+                {BROWSER_EDITION ? (
+                  <p>
+                    This downloads a ZIP with <b>{pending}</b> files. Unpack it into the root of your repository and review the changes with
+                    <code>git diff</code> before committing. If you already have an exceptions list (<code>.secureflow/trivyignore.yaml</code>), keep yours.
+                  </p>
+                ) : (
+                  <p>
+                    This writes <b>{pending}</b> files into <code>{d?.dir}</code>. Existing files you own (such as the exceptions list) are never overwritten.
+                    Nothing is committed or pushed.
+                  </p>
+                )}
                 <ul className="plain">
                   {preview.files.filter((f) => f.status === "create" || f.status === "update").map((f) => (
                     <li key={f.path}><span className={`mark st-${f.status}`}>{f.status === "create" ? "+" : "~"}</span> <code>{f.path}</code></li>
@@ -235,12 +272,12 @@ export default function App() {
                 </ul>
                 <div className="actions">
                   <button onClick={() => setStep(3)}>Back to files</button>
-                  <button className="primary" disabled={busy} onClick={runApply}>{busy ? "Writing…" : "Write files"}</button>
+                  <button className="primary" disabled={busy} onClick={runApply}>{busy ? "Preparing…" : BROWSER_EDITION ? "Download ZIP" : "Write files"}</button>
                 </div>
               </>
             ) : (
               <>
-                <div className="ok" role="status">✔ Wrote {result.written.length} files to <code>{result.dir}</code>.</div>
+                <div className="ok" role="status">{BROWSER_EDITION ? <>✔ Saved <code>{result.written[0]}</code> to {result.dir}. Unpack it into your repository root.</> : <>✔ Wrote {result.written.length} files to <code>{result.dir}</code>.</>}</div>
                 <ul className="plain">{result.written.map((w) => <li key={w}><code>{w}</code></li>)}</ul>
                 <h3>Next steps</h3>
                 <CodeView path="NEXT_STEPS.md" content={(preview.files.find((f) => f.path.endsWith("NEXT_STEPS.md"))?.content ?? "").replace(/^<!--[\s\S]*?-->\n/, "")} />
