@@ -1,0 +1,4 @@
+# Templates and generated golden files must keep LF endings on every OS,
+# otherwise embedded templates differ between Windows and Linux builds.
+* text=auto eol=lf
+*.png binary

@@ -1,0 +1,17 @@
+{
+  "config_sha256": "921250a154714320ef4146baadf42da6f8656d2b0c1ad24b890c1a80c547ec62",
+  "files": {
+    ".github/workflows/secureflow-ci.yml": "17d7089481f829cb37acd5e201504410cb6447612145287e4a78cbe3cb63e228",
+    ".secureflow/NEXT_STEPS.md": "f6aa45bd1b37f9b545f5233c7f3baa5dcd2af9cec13977ffde07bb46c90c1b37",
+    ".secureflow/architecture.md": "6fcaccf9ad4f971bbc84566fcca2a108788e8622ad3290bd3336e08318e42c00",
+    ".secureflow/policy.yaml": "61082906a7cb7ee7b64ea4831e115e7d7469b0a7294c517405b7982579c57f2d",
+    "infra/secureflow/aws-ci.tf": "97c667011b8eb7160f077780313ae4022bdee0c47b35a3b76d96715091b5c6fc"
+  },
+  "generator": "SecureFlow",
+  "modules": {
+    "ci": "github-actions@0.1.0",
+    "cloud": "aws@0.1.0",
+    "language": "node@0.1.0"
+  },
+  "template_set": "0.1.0"
+}

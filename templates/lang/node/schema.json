@@ -1,0 +1,12 @@
+{
+  "properties": {
+    "node_version": {"title": "Node.js version", "type": "integer", "enum": [22, 24], "default": 24},
+    "entrypoint": {
+      "title": "Start file",
+      "description": "File passed to node at start-up, relative to the repo root.",
+      "type": "string",
+      "default": "server.js",
+      "pattern": "^[^/][^\\\\\"]*\\.(js|mjs|cjs)$"
+    }
+  }
+}

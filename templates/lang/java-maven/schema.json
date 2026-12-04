@@ -1,0 +1,12 @@
+{
+  "properties": {
+    "java_version": {"title": "Java version", "type": "integer", "enum": [17, 21, 25], "default": 21},
+    "jar_path": {
+      "title": "Built JAR path",
+      "description": "Path of the runnable JAR produced by the build.",
+      "type": "string",
+      "default": "target/app.jar",
+      "pattern": "^[^/][^\\\\]*\\.jar$"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+# Onboarding profile: findings reported but not blocking, no signing. Fake data only.
+project:
+  name: legacy-portal
+ci:
+  system: github-actions
+  repository: example-org/legacy-portal
+language:
+  id: node
+container:
+  generate_dockerfile: false
+security:
+  mode: warn
+  fail_on: medium
+  sast: none
+  iac_scan: false
+  sbom: false
+  sign: false
+cloud:
+  provider: aws
+  region: us-east-1

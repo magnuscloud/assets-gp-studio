@@ -1,0 +1,122 @@
+#
+# [[ .Brand.Name ]] CI for [[ .P.Project ]]: build -> scan -> build image -> scan image -> publish, sign.
+# Every pull request runs the build and all security gates. Only pushes to
+# [[ .P.DefaultBranch ]] publish and sign the image, and only that job can reach the cloud.
+
+name: [[ .Brand.Name ]] CI
+
+on:
+  pull_request:
+    branches:
+      - [[ quote .P.DefaultBranch ]]
+  push:
+    branches:
+      - [[ quote .P.DefaultBranch ]]
+  workflow_dispatch:
+
+# Least privilege: no token permissions by default; each job asks only for what it needs.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SF_COMMIT: ${{ github.sha }}
+[[- range .P.Env ]]
+  [[ .Name ]]: [[ quote .Value ]]
+[[- end ]]
+
+jobs:
+[[- $root := . ]]
+[[- range .P.Jobs ]]
+  # [[ .Purpose ]]
+  [[ .ID ]]:
+    name: [[ quote .Name ]]
+    runs-on: [[ $root.CI.runner ]]
+    timeout-minutes: 30
+[[- if .Needs ]]
+    needs: [ [[ join .Needs ", " ]] ]
+[[- end ]]
+[[- if .PublishOnly ]]
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', [[ printf "'%s'" $root.P.DefaultBranch ]])
+[[- end ]]
+    permissions:
+[[- range .Permissions ]]
+      [[ perm . ]]
+[[- end ]]
+[[- if .Env ]]
+    env:
+[[- range .Env ]]
+      [[ .Name ]]: [[ quote .Value ]]
+[[- end ]]
+[[- end ]]
+    steps:
+[[- range .Steps ]]
+[[- if eq .Kind "checkout" ]]
+      - name: [[ quote .Name ]]
+        uses: [[ action "checkout" ]]
+        with:
+          persist-credentials: false # do not leave the token in .git/config
+[[- if .FullHistory ]]
+          fetch-depth: 0
+[[- end ]]
+[[- else if eq .Kind "setup-runtime" ]]
+[[- if eq $root.P.Runtime.Name "java" ]]
+      - name: [[ quote .Name ]]
+        uses: [[ action "setup-java" ]]
+        with:
+          distribution: [[ $root.P.Runtime.Dist ]]
+          java-version: [[ quote $root.P.Runtime.Version ]]
+          cache: [[ $root.P.Runtime.Cache ]]
+[[- else if eq $root.P.Runtime.Name "node" ]]
+      - name: [[ quote .Name ]]
+        uses: [[ action "setup-node" ]]
+        with:
+          node-version: [[ quote $root.P.Runtime.Version ]]
+          cache: [[ $root.P.Runtime.Cache ]]
+[[- end ]]
+[[- else if eq .Kind "cloud-login" ]]
+      - name: [[ quote .Name ]]
+        uses: [[ action "aws-credentials" ]]
+        with:
+          # Short-lived credentials from GitHub's OIDC token. The role only trusts
+          # this repository's [[ $root.P.DefaultBranch ]] branch (see infra/[[ $root.Brand.Command ]]/aws-ci.tf).
+          role-to-assume: ${{ vars.[[ index .With "role_var" ]] }}
+          role-session-name: [[ $root.Brand.Command ]]-${{ github.run_id }}
+          aws-region: [[ index .With "region" ]]
+[[- else if eq .Kind "registry-login" ]]
+      - name: [[ quote .Name ]]
+        id: registry-login
+        uses: [[ action "ecr-login" ]]
+      - name: Record registry address
+        run: echo "SF_REGISTRY=${{ steps.registry-login.outputs.registry }}" >> "$GITHUB_ENV"
+[[- else if eq .Kind "upload" ]]
+      - name: [[ quote .Name ]]
+[[- if .PublishOnly ]]
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', [[ printf "'%s'" $root.P.DefaultBranch ]])
+[[- end ]]
+        uses: [[ action "upload-artifact" ]]
+        with:
+          name: [[ .Artifact ]]
+          path: |
+[[- range .Paths ]]
+            [[ . ]]
+[[- end ]]
+          if-no-files-found: error
+          retention-days: [[ if .PublishOnly ]]1[[ else ]]30[[ end ]]
+[[- else if eq .Kind "download" ]]
+      - name: [[ quote .Name ]]
+        uses: [[ action "download-artifact" ]]
+        with:
+          name: [[ .Artifact ]]
+[[- else ]]
+      - name: [[ quote .Name ]]
+[[- if .Gate ]]
+        # Gate: [[ .Gate.Rule ]] -> [[ if .Gate.Enforce ]]fail the build[[ else ]]warn only[[ end ]]
+[[- end ]]
+        run: |
+[[ indent 10 .Run ]]
+[[- end ]]
+[[- end ]]
+[[ end ]]

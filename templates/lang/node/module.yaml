@@ -1,0 +1,15 @@
+id: node
+kind: language
+version: 0.1.0
+title: Node.js (npm)
+runtime: node
+build:
+  - npm ci
+  - npm test
+  - npm run build --if-present
+manifests: [package-lock.json]
+files:
+  - path: "{{dockerfile}}"
+    template: Dockerfile.tmpl
+    comment: "#"
+    when: container.generate_dockerfile

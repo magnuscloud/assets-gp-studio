@@ -1,0 +1,188 @@
+// Package cli is a thin front end over the engine: it reads flags and
+// prompts, calls the engine, and prints results. No generation logic here.
+package cli
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/magnuscloud/secureflow/engine"
+	"github.com/magnuscloud/secureflow/internal/brand"
+	"github.com/magnuscloud/secureflow/templates"
+)
+
+// Execute runs the CLI and returns the process exit code.
+func Execute() int {
+	if err := newRoot(os.Stdin, os.Stdout).Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	return 0
+}
+
+func newRoot(in io.Reader, out io.Writer) *cobra.Command {
+	root := &cobra.Command{
+		Use:           brand.Command,
+		Short:         brand.Name + " generates secure CI/CD pipelines into your repository",
+		Long:          brand.Name + " generates secure CI/CD pipelines into your repository.\nEverything runs locally: no telemetry, no credentials, nothing leaves this machine.",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Version:       brand.Version,
+	}
+	root.SetIn(in)
+	root.SetOut(out)
+	root.AddCommand(newInit())
+	return root
+}
+
+type initOpts struct {
+	config  string
+	dir     string
+	dryRun  bool
+	yes     bool
+	archOut string
+}
+
+func newInit() *cobra.Command {
+	o := &initOpts{}
+	cmd := &cobra.Command{
+		Use:   "init",
+		Short: "Generate a pipeline from a config file",
+		Long: "Generate a pipeline from a config file. Shows the pipeline architecture,\n" +
+			"then the files and a diff, and writes only after you confirm.",
+		Example: "  " + brand.Command + " init --config " + brand.Command + ".yaml --dry-run\n" +
+			"  " + brand.Command + " init --config " + brand.Command + ".yaml --yes",
+		RunE: func(cmd *cobra.Command, _ []string) error { return runInit(cmd, o) },
+	}
+	f := cmd.Flags()
+	f.StringVarP(&o.config, "config", "c", "", "config file (default <dir>/"+brand.Command+".yaml)")
+	f.StringVarP(&o.dir, "dir", "d", ".", "repository directory to write into")
+	f.BoolVar(&o.dryRun, "dry-run", false, "show architecture, file tree and diff; write nothing")
+	f.BoolVarP(&o.yes, "yes", "y", false, "do not ask for confirmation (non-interactive)")
+	f.StringVar(&o.archOut, "arch-out", "", "also write the architecture view to this file (.md = Mermaid, otherwise text)")
+	return cmd
+}
+
+func runInit(cmd *cobra.Command, o *initOpts) error {
+	out := cmd.OutOrStdout()
+	in := bufio.NewReader(cmd.InOrStdin())
+	if o.config == "" {
+		o.config = filepath.Join(o.dir, brand.Command+".yaml")
+	}
+	raw, err := os.ReadFile(o.config)
+	if errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("config %s not found (the interactive wizard arrives in a later milestone; see testdata/cases for examples)", o.config)
+	}
+	if err != nil {
+		return err
+	}
+	cfg, err := engine.ParseConfig(raw)
+	if err != nil {
+		return err
+	}
+	cat, err := engine.LoadCatalog(templates.FS)
+	if err != nil {
+		return err
+	}
+	res, err := cat.Generate(cfg)
+	if err != nil {
+		return err
+	}
+
+	fmt.Fprintln(out, res.ArchitectureText())
+	if o.archOut != "" {
+		if err := writeArch(res, o.archOut); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Architecture written to %s\n\n", o.archOut)
+	}
+	interactive := !o.yes && !o.dryRun
+	if interactive {
+		if !isTerminal(cmd.InOrStdin()) {
+			return errors.New("no terminal to confirm on: re-run with --yes or --dry-run")
+		}
+		if !confirm(out, in, "Confirm architecture?") {
+			fmt.Fprintln(out, "Stopped. Nothing was written.")
+			return nil
+		}
+	}
+
+	changes, err := engine.Compare(o.dir, res.Files)
+	if err != nil {
+		return err
+	}
+	pending := printTree(out, changes)
+	if o.dryRun {
+		for _, c := range changes {
+			if c.Diff != "" {
+				fmt.Fprintln(out, c.Diff)
+			}
+		}
+		fmt.Fprintln(out, "Dry run: nothing was written.")
+		return nil
+	}
+	if pending == 0 {
+		fmt.Fprintln(out, "Everything is up to date.")
+		return nil
+	}
+	if interactive && !confirm(out, in, "Apply?") {
+		fmt.Fprintln(out, "Stopped. Nothing was written.")
+		return nil
+	}
+	written, err := engine.WriteFiles(o.dir, res.Files)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Wrote %d files. Next: read %s/NEXT_STEPS.md\n", len(written), brand.Dir)
+	return nil
+}
+
+func writeArch(res *engine.Result, path string) error {
+	content := []byte(res.ArchitectureText())
+	if strings.EqualFold(filepath.Ext(path), ".md") {
+		for _, f := range res.Files {
+			if f.Path == brand.Dir+"/architecture.md" {
+				content = f.Content
+			}
+		}
+	}
+	return os.WriteFile(path, content, 0o644)
+}
+
+func printTree(out io.Writer, changes []engine.Change) int {
+	marks := map[string]string{engine.Create: "+", engine.Update: "~", engine.Unchanged: "=", engine.KeepSeed: "="}
+	notes := map[string]string{engine.Create: "create", engine.Update: "update", engine.Unchanged: "unchanged", engine.KeepSeed: "yours, kept"}
+	pending := 0
+	fmt.Fprintln(out, "Files:")
+	for _, c := range changes {
+		fmt.Fprintf(out, "  %s %-48s %s\n", marks[c.Status], c.Path, notes[c.Status])
+		if c.Status == engine.Create || c.Status == engine.Update {
+			pending++
+		}
+	}
+	fmt.Fprintln(out)
+	return pending
+}
+
+func confirm(out io.Writer, in *bufio.Reader, q string) bool {
+	fmt.Fprintf(out, "%s (Y/n) ", q)
+	line, _ := in.ReadString('\n')
+	a := strings.ToLower(strings.TrimSpace(line))
+	return a == "" || a == "y" || a == "yes"
+}
+
+func isTerminal(r io.Reader) bool {
+	f, ok := r.(*os.File)
+	if !ok {
+		return true // tests and pipes that are not files are treated as interactive
+	}
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}

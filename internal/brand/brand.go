@@ -1,0 +1,17 @@
+// Package brand holds the product name in one place so the tool can be renamed
+// by editing this file only (SPEC section 1: name is still OPEN).
+package brand
+
+const (
+	// Name is the display name.
+	Name = "SecureFlow"
+	// Command is the binary and command name.
+	Command = "secureflow"
+	// Dir is the per-repo folder for policy, lock and exceptions files.
+	Dir = ".secureflow"
+	// VarPrefix prefixes CI variables the generated pipelines read.
+	VarPrefix = "SECUREFLOW"
+)
+
+// Version is the binary version, set at release time with -ldflags.
+var Version = "0.1.0-dev"

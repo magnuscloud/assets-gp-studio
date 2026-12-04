@@ -1,0 +1,137 @@
+package engine
+
+import (
+	"fmt"
+	"io/fs"
+	"path"
+	"sort"
+
+	"github.com/goccy/go-yaml"
+)
+
+// Sections that select a module. Order matters: it is the order the wizard
+// and UI ask in, and the order modules are listed in headers.
+var moduleSections = []string{"ci", "language", "cloud"}
+
+// selectorKey is the property inside each section that picks the module.
+var selectorKey = map[string]string{"ci": "system", "language": "id", "cloud": "provider"}
+
+// Catalog is the loaded template set.
+type Catalog struct {
+	fsys        fs.FS
+	TemplateSet string                       `yaml:"template_set"`
+	Modules     map[string]map[string]string `yaml:"modules"` // section -> id -> dir
+	Files       []FileSpec                   `yaml:"files"`
+	Tools       Tools                        `yaml:"-"`
+}
+
+// FileSpec declares one generated file.
+type FileSpec struct {
+	Path     string `yaml:"path"`     // may contain {{dir}}, {{command}}, {{dockerfile}}
+	Template string `yaml:"template"` // relative to the module dir (or template root for common files)
+	Comment  string `yaml:"comment"`  // comment syntax for the header: "#" or "<!--"; empty = no header
+	When     string `yaml:"when"`     // dotted config path that must be true
+	Seed     bool   `yaml:"seed"`     // create once, never overwrite (user-owned)
+}
+
+// Module is one composable part (a CI system, a language, a cloud).
+type Module struct {
+	Dir          string     `yaml:"-"`
+	Section      string     `yaml:"-"`
+	ID           string     `yaml:"id"`
+	Kind         string     `yaml:"kind"`
+	Version      string     `yaml:"version"`
+	Title        string     `yaml:"title"`
+	Runtime      string     `yaml:"runtime"`
+	Build        []string   `yaml:"build"`
+	Manifests    []string   `yaml:"manifests"`
+	Registry     string     `yaml:"registry"`
+	OIDC         *OIDCSpec  `yaml:"oidc"`
+	OIDCAudience string     `yaml:"oidc_audience"`
+	Files        []FileSpec `yaml:"files"`
+	Schema       map[string]any
+}
+
+// OIDCSpec describes how a CI system's identity token looks.
+type OIDCSpec struct {
+	Issuer  string `yaml:"issuer"`
+	Subject string `yaml:"subject"`
+}
+
+// Pin is a pinned container image or GitHub Action.
+type Pin struct {
+	Image   string `yaml:"image"`
+	Repo    string `yaml:"repo"`
+	Tag     string `yaml:"tag"`
+	Digest  string `yaml:"digest"`
+	SHA     string `yaml:"sha"`
+	License string `yaml:"license"`
+}
+
+// Tools holds every pinned tool, base image and action.
+type Tools struct {
+	Images     map[string]Pin `yaml:"images"`
+	BaseImages map[string]Pin `yaml:"base_images"`
+	Actions    map[string]Pin `yaml:"actions"`
+}
+
+// LoadCatalog reads the catalog, tool pins and all module definitions.
+func LoadCatalog(fsys fs.FS) (*Catalog, error) {
+	c := &Catalog{fsys: fsys}
+	if err := readYAML(fsys, "catalog.yaml", c); err != nil {
+		return nil, err
+	}
+	if err := readYAML(fsys, "tools.yaml", &c.Tools); err != nil {
+		return nil, err
+	}
+	if c.TemplateSet == "" {
+		return nil, fmt.Errorf("catalog.yaml: template_set is required")
+	}
+	return c, nil
+}
+
+// ModuleIDs lists the module ids available for a section, sorted.
+func (c *Catalog) ModuleIDs(section string) []string {
+	var ids []string
+	for id := range c.Modules[section] {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// Module loads one module and its schema fragment.
+func (c *Catalog) Module(section, id string) (*Module, error) {
+	dir, ok := c.Modules[section][id]
+	if !ok {
+		return nil, fmt.Errorf("unknown %s %q (available: %v)", section, id, c.ModuleIDs(section))
+	}
+	m := &Module{Dir: dir, Section: section}
+	if err := readYAML(c.fsys, path.Join(dir, "module.yaml"), m); err != nil {
+		return nil, err
+	}
+	if m.ID != id {
+		return nil, fmt.Errorf("%s/module.yaml: id %q does not match catalog id %q", dir, m.ID, id)
+	}
+	schema, err := readJSON(c.fsys, path.Join(dir, "schema.json"))
+	if err != nil {
+		return nil, err
+	}
+	m.Schema = schema
+	return m, nil
+}
+
+func (c *Catalog) readFile(name string) ([]byte, error) {
+	return fs.ReadFile(c.fsys, name)
+}
+
+func readYAML(fsys fs.FS, name string, v any) error {
+	b, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return err
+	}
+	if err := yaml.Unmarshal(b, v); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return nil
+}

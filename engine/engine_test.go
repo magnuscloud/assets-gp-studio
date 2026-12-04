@@ -1,0 +1,292 @@
+package engine_test
+
+import (
+	"bytes"
+	"flag"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/magnuscloud/secureflow/engine"
+	"github.com/magnuscloud/secureflow/templates"
+)
+
+var update = flag.Bool("update", false, "rewrite golden files")
+
+const casesDir = "../testdata/cases"
+
+func catalog(t *testing.T) *engine.Catalog {
+	t.Helper()
+	c, err := engine.LoadCatalog(templates.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func generate(t *testing.T, cfgYAML string) *engine.Result {
+	t.Helper()
+	raw, err := engine.ParseConfig([]byte(cfgYAML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := catalog(t).Generate(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// TestGolden renders every case in testdata/cases and compares each file
+// (plus the architecture view) with the stored golden copy.
+// Run `go test ./engine -update` after an intended template change.
+func TestGolden(t *testing.T) {
+	cases, err := os.ReadDir(casesDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cs := range cases {
+		if !cs.IsDir() {
+			continue
+		}
+		t.Run(cs.Name(), func(t *testing.T) {
+			dir := filepath.Join(casesDir, cs.Name())
+			cfg, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := generate(t, string(cfg))
+			want := map[string][]byte{"architecture.txt": []byte(r.ArchitectureText())}
+			for _, f := range r.Files {
+				want[filepath.ToSlash(filepath.Join("files", f.Path))] = f.Content
+			}
+			golden := filepath.Join(dir, "golden")
+			if *update {
+				if err := os.RemoveAll(golden); err != nil {
+					t.Fatal(err)
+				}
+				for p, b := range want {
+					dst := filepath.Join(golden, filepath.FromSlash(p))
+					if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(dst, b, 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return
+			}
+			got := map[string]bool{}
+			err = filepath.WalkDir(golden, func(p string, d os.DirEntry, err error) error {
+				if err != nil || d.IsDir() {
+					return err
+				}
+				rel, _ := filepath.Rel(golden, p)
+				got[filepath.ToSlash(rel)] = true
+				return nil
+			})
+			if err != nil {
+				t.Fatalf("missing golden files (run go test ./engine -update): %v", err)
+			}
+			for p, b := range want {
+				g, err := os.ReadFile(filepath.Join(golden, filepath.FromSlash(p)))
+				if err != nil {
+					t.Errorf("%s: not in golden set (run with -update if intended)", p)
+					continue
+				}
+				if !bytes.Equal(g, b) {
+					t.Errorf("%s differs from golden (run with -update if intended)", p)
+				}
+				delete(got, p)
+			}
+			for p := range got {
+				t.Errorf("%s: golden file no longer generated", p)
+			}
+		})
+	}
+}
+
+func TestDeterministic(t *testing.T) {
+	cfg, _ := os.ReadFile(filepath.Join(casesDir, "gha-java-maven-aws", "config.yaml"))
+	a, b := generate(t, string(cfg)), generate(t, string(cfg))
+	if len(a.Files) != len(b.Files) {
+		t.Fatal("file count differs between runs")
+	}
+	for i := range a.Files {
+		if a.Files[i].Path != b.Files[i].Path || !bytes.Equal(a.Files[i].Content, b.Files[i].Content) {
+			t.Fatalf("%s differs between runs", a.Files[i].Path)
+		}
+	}
+}
+
+func TestGeneratedFilesUseLF(t *testing.T) {
+	cfg, _ := os.ReadFile(filepath.Join(casesDir, "gha-java-maven-aws", "config.yaml"))
+	for _, f := range generate(t, string(cfg)).Files {
+		if bytes.Contains(f.Content, []byte("\r")) {
+			t.Errorf("%s contains CR characters", f.Path)
+		}
+	}
+}
+
+// No generated file may contain anything that looks like a credential or a
+// real AWS account ID; account IDs come from the caller identity at apply time.
+func TestNoCredentialsOrAccountIDs(t *testing.T) {
+	cases, _ := os.ReadDir(casesDir)
+	for _, cs := range cases {
+		cfg, _ := os.ReadFile(filepath.Join(casesDir, cs.Name(), "config.yaml"))
+		for _, f := range generate(t, string(cfg)).Files {
+			s := string(f.Content)
+			for _, bad := range []string{"AKIA", "aws_secret_access_key", "secrets.AWS", "BEGIN PRIVATE KEY"} {
+				if strings.Contains(s, bad) {
+					t.Errorf("%s/%s contains %q", cs.Name(), f.Path, bad)
+				}
+			}
+			for _, w := range strings.FieldsFunc(s, func(r rune) bool { return r < '0' || r > '9' }) {
+				if len(w) == 12 {
+					t.Errorf("%s/%s contains a 12-digit number %s (account ID?)", cs.Name(), f.Path, w)
+				}
+			}
+		}
+	}
+}
+
+func TestLeastPrivilege(t *testing.T) {
+	cfg, _ := os.ReadFile(filepath.Join(casesDir, "gha-java-maven-aws", "config.yaml"))
+	r := generate(t, string(cfg))
+	for _, j := range r.Pipeline.Jobs {
+		hasIDToken := false
+		for _, p := range j.Permissions {
+			if strings.HasSuffix(p, ":write") && p != "id-token:write" {
+				t.Errorf("job %s has write permission %s", j.ID, p)
+			}
+			hasIDToken = hasIDToken || p == "id-token:write"
+		}
+		if hasIDToken && !j.PublishOnly {
+			t.Errorf("job %s can get cloud credentials on pull requests", j.ID)
+		}
+	}
+}
+
+func TestSchemaErrors(t *testing.T) {
+	base := `
+project: {name: demo-app}
+ci: {system: github-actions, repository: example-org/demo-app}
+language: {id: node}
+cloud: {provider: aws, region: ap-south-1}
+`
+	tests := map[string]struct{ cfg, wantErr string }{
+		"missing region":          {strings.Replace(base, ", region: ap-south-1", "", 1), "region"},
+		"unknown key":             {base + "security: {fial_on: high}\n", "fial_on"},
+		"bad enum":                {base + "security: {fail_on: severe}\n", "fail_on"},
+		"bad language":            {strings.Replace(base, "id: node", "id: cobol", 1), "unknown language"},
+		"module option typo":      {strings.Replace(base, "id: node", "id: node, node_verison: 22", 1), "node_verison"},
+		"bad project name":        {strings.Replace(base, "demo-app}", "Demo App}", 1), "project.name"},
+		"unsupported node":        {strings.Replace(base, "id: node", "id: node, node_version: 12", 1), "node_version"},
+		"traversal in dockerfile": {base + "container: {dockerfile: /etc/passwd}\n", "dockerfile"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			raw, err := engine.ParseConfig([]byte(tc.cfg))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = catalog(t).Generate(raw)
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("want error containing %q, got %v", tc.wantErr, err)
+			}
+		})
+	}
+}
+
+func TestDefaultsApplied(t *testing.T) {
+	r := generate(t, `
+project: {name: demo-app}
+ci: {system: github-actions, repository: example-org/demo-app}
+language: {id: java-maven}
+cloud: {provider: aws, region: ap-south-1}
+`)
+	checks := map[string]string{
+		"ci.default_branch":     "main",
+		"security.fail_on":      "high",
+		"security.mode":         "enforce",
+		"language.java_version": "21",
+		"cloud.kms_key_alias":   "alias/secureflow-cosign",
+		"container.dockerfile":  "Dockerfile",
+	}
+	for path, want := range checks {
+		var cur any = r.Config
+		for _, k := range strings.Split(path, ".") {
+			cur = cur.(map[string]any)[k]
+		}
+		if got := toString(cur); got != want {
+			t.Errorf("%s = %q, want %q", path, got, want)
+		}
+	}
+}
+
+func toString(v any) string {
+	if s, ok := v.(interface{ String() string }); ok {
+		return s.String()
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
+}
+
+// Every module's schema must be valid when merged, and every selectable
+// combination must generate without error.
+func TestAllCombinationsGenerate(t *testing.T) {
+	c := catalog(t)
+	for _, ci := range c.ModuleIDs("ci") {
+		for _, lang := range c.ModuleIDs("language") {
+			for _, cl := range c.ModuleIDs("cloud") {
+				cfg := "project: {name: combo}\nci: {system: " + ci + ", repository: example-org/combo}\nlanguage: {id: " + lang + "}\ncloud: {provider: " + cl + ", region: eu-west-1}\n"
+				raw, _ := engine.ParseConfig([]byte(cfg))
+				if _, err := c.Generate(raw); err != nil {
+					t.Errorf("%s/%s/%s: %v", ci, lang, cl, err)
+				}
+			}
+		}
+	}
+}
+
+// actionlint checks generated GitHub workflows when it is installed
+// (CI installs it; locally the test is skipped if it is missing).
+func TestActionlint(t *testing.T) {
+	bin, err := exec.LookPath("actionlint")
+	if err != nil {
+		if home, _ := os.UserHomeDir(); home != "" {
+			bin = filepath.Join(home, "go", "bin", "actionlint")
+			if runtime.GOOS == "windows" {
+				bin += ".exe"
+			}
+		}
+		if _, err := os.Stat(bin); err != nil {
+			t.Skip("actionlint not installed")
+		}
+	}
+	cases, _ := os.ReadDir(casesDir)
+	var names []string
+	for _, cs := range cases {
+		names = append(names, cs.Name())
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		cfg, _ := os.ReadFile(filepath.Join(casesDir, name, "config.yaml"))
+		for _, f := range generate(t, string(cfg)).Files {
+			if !strings.HasPrefix(f.Path, ".github/workflows/") {
+				continue
+			}
+			cmd := exec.Command(bin, "-")
+			cmd.Stdin = bytes.NewReader(f.Content)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Errorf("%s %s:\n%s", name, f.Path, out)
+			}
+		}
+	}
+}

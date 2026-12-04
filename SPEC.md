@@ -181,3 +181,9 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - CLI: text diagram in the terminal; `--arch-out` writes Mermaid/HTML. UI: rendered diagram (Mermaid bundled in the binary, works offline).
 - Optionally written to `.secureflow/architecture.md` (Mermaid renders natively on GitHub, GitLab and Azure DevOps).
 - Flow: options -> architecture (confirm) -> file tree + diff -> apply. Golden tests cover the architecture output too.
+
+2026-12-04: Milestone A notes
+- Generated pipelines run each scanner as a pinned container (`docker run image@digest`), which keeps the same commands portable to GitLab, Azure DevOps and Jenkins.
+- Cosign v3: private signing (no transparency log) uses a committed signing-config file without Rekor; `--tlog-upload=false` no longer works. Verification needs `--insecure-ignore-tlog=true`.
+- **OPEN (owner):** default base images. All current distroless images carry some HIGH OS findings on most days, so `fail_on: high` blocks fresh projects until upstream rebuilds. Options: keep distroless and accept, switch default (e.g. Chainguard/Wolfi: check licence for pinned tags; Red Hat UBI micro; Alpine), or default to `fail_on: critical` with `--ignore-unfixed`.
+- **To verify on a real account:** ECR `IMMUTABLE_WITH_EXCLUSION` for Cosign's `sha256-*` tags; Terraform has not been run (`terraform validate` not yet executed).

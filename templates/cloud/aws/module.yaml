@@ -1,0 +1,10 @@
+id: aws
+kind: cloud
+version: 0.1.0
+title: Amazon Web Services
+registry: Amazon ECR
+files:
+  - path: infra/{{command}}/aws-ci.tf
+    template: ci-identity.tf.tmpl
+    comment: "#"
+oidc_audience: sts.amazonaws.com

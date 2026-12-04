@@ -1,0 +1,45 @@
+SecureFlow architecture: legacy-portal                                     template set 0.1.0
+────────────────────────────────────────────────────────────────────────────
+CI   GitHub Actions · Node.js (npm) · node 24
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: contents:read, no cloud access
+   • Set up Node.js 24
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: contents:read, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = WARN
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: MEDIUM or above = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: contents:read, no cloud access
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: MEDIUM or above (vulnerabilities and embedded secrets) = WARN
+   │
+ 4 Publish and sign  (after image)  [main only]
+   permissions: id-token:write, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Log in to Amazon ECR
+   • Push image
+
+Output
+   Container image  legacy-portal in Amazon ECR, referenced by digest
+
+Identities
+   ci-push (AWS IAM role), used by: publish
+     trust: OIDC: example-org/legacy-portal, branch main only
+     can:   ecr:GetAuthorizationToken; ECR push to repository legacy-portal
+
+CI variables to set (not secrets)
+   SECUREFLOW_AWS_CI_ROLE_ARN
+
+CD   not generated yet (milestone B): deploys will verify the signature by digest.
+
+! Gate mode is warn: findings are reported but do not fail the build.
+! SAST is disabled.
+! Image signing is disabled: CD cannot verify image origin.
+! 7 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).
+────────────────────────────────────────────────────────────────────────────
+Files: 6 generated, 1 user-owned (created once, never overwritten)

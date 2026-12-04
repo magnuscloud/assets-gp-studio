@@ -1,0 +1,41 @@
+# Pinned versions of every tool and action used by generated pipelines.
+#
+# Why pin: a tag can be moved to different content (this happened in real
+# supply-chain attacks on CI actions). Pinning by digest / commit SHA means a
+# client pipeline runs exactly what was reviewed. Update pins deliberately,
+# review the changelog, and bump the template set version.
+#
+# Container images were resolved from their registries on 2026-12-04.
+# GitHub Actions still need their commit SHA filled in (sha: ""); until then
+# generated workflows reference the tag and carry a TODO comment.
+
+images:
+  gitleaks: {image: ghcr.io/gitleaks/gitleaks, tag: v8.30.1, digest: "sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f", license: MIT}
+  semgrep:  {image: docker.io/semgrep/semgrep, tag: "1.188.0", digest: "sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8", license: "LGPL-2.1 (engine); rules have their own licence"}
+  trivy:    {image: docker.io/aquasec/trivy, tag: "0.77.0", digest: "sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36", license: Apache-2.0}
+  checkov:  {image: docker.io/bridgecrew/checkov, tag: "3.4.14", digest: "sha256:3f1d4443b31f76a125764803a786f1370a0fe84627d531e8890b7b5d35f73511", license: Apache-2.0}
+  syft:     {image: docker.io/anchore/syft, tag: v1.57.2, digest: "sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a", license: Apache-2.0}
+  cosign:   {image: ghcr.io/sigstore/cosign/cosign, tag: v3.1.1, digest: "sha256:6bbe0d281d955c79f85b325f0f7e651c1bcab5a4fa4ad4903d74955178a3b2eb", license: Apache-2.0}
+
+# Base images used in generated Dockerfiles. Pinned by digest, so enable
+# Dependabot or Renovate in the client repo to receive base-image patches.
+base_images:
+  maven-temurin-17:   {image: docker.io/library/maven, tag: 3.9-eclipse-temurin-17, digest: "sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584"}
+  maven-temurin-21:   {image: docker.io/library/maven, tag: 3.9-eclipse-temurin-21, digest: "sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320"}
+  maven-temurin-25:   {image: docker.io/library/maven, tag: 3.9-eclipse-temurin-25, digest: "sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976"}
+  distroless-java17:  {image: gcr.io/distroless/java17-debian13, tag: nonroot, digest: "sha256:cbbf140705ea2bd2157840d713ba54fe3435e84223aa450c6a8c2fec69fd8409"}
+  distroless-java21:  {image: gcr.io/distroless/java21-debian13, tag: nonroot, digest: "sha256:128bd878463537eef7771b50fecf68faace9089f654a2d233f1c4f344e6817d9"}
+  distroless-java25:  {image: gcr.io/distroless/java25-debian13, tag: nonroot, digest: "sha256:4618e7a1a1f5177222985347e1ffd503076f6be5837b89c8fd02800bd8551bde"}
+  node-22:            {image: docker.io/library/node, tag: 22-bookworm-slim, digest: "sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb"}
+  node-24:            {image: docker.io/library/node, tag: 24-trixie-slim, digest: "sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143"}
+  distroless-node22:  {image: gcr.io/distroless/nodejs22-debian13, tag: nonroot, digest: "sha256:c73ddeb03e1dc2d579aa111c83d6699c6b8b487e35c0c631d4a3a20229fc25ee"}
+  distroless-node24:  {image: gcr.io/distroless/nodejs24-debian13, tag: nonroot, digest: "sha256:8beef58914f2d015cc01f24e8b004761363b7613163049cb7b751eb475cfe5a7"}
+
+actions:
+  checkout:         {repo: actions/checkout, tag: v4, sha: ""}
+  setup-java:       {repo: actions/setup-java, tag: v4, sha: ""}
+  setup-node:       {repo: actions/setup-node, tag: v4, sha: ""}
+  upload-artifact:  {repo: actions/upload-artifact, tag: v4, sha: ""}
+  download-artifact: {repo: actions/download-artifact, tag: v4, sha: ""}
+  aws-credentials:  {repo: aws-actions/configure-aws-credentials, tag: v4, sha: ""}
+  ecr-login:        {repo: aws-actions/amazon-ecr-login, tag: v2, sha: ""}

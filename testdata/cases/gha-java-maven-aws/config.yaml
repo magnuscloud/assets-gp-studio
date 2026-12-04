@@ -1,0 +1,13 @@
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: payments-api
+ci:
+  system: github-actions
+  repository: example-org/payments-api
+language:
+  id: java-maven
+  java_version: 21
+  jar_path: target/payments-api.jar
+cloud:
+  provider: aws
+  region: ap-south-1

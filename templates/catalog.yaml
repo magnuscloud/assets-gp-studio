@@ -1,0 +1,32 @@
+# Template set catalog. Bump template_set when any template output changes;
+# generated files record it so `upgrade` can show what changed.
+template_set: 0.1.0
+
+# Modules are composed: one per section (ci, language, cloud).
+modules:
+  ci:
+    github-actions: ci/github-actions
+  language:
+    java-maven: lang/java-maven
+    node: lang/node
+  cloud:
+    aws: cloud/aws
+
+# Files every pipeline gets, independent of the chosen modules.
+files:
+  - path: "{{dir}}/policy.yaml"
+    template: common/policy.yaml.tmpl
+    comment: "#"
+  - path: "{{dir}}/trivyignore.yaml"
+    template: common/trivyignore.yaml.tmpl
+    comment: "#"
+    seed: true          # user-owned exceptions file: created once, never overwritten
+  - path: "{{dir}}/cosign-signing-config.json"
+    template: common/cosign-signing-config.json.tmpl
+    when: security.sign
+  - path: "{{dir}}/architecture.md"
+    template: common/architecture.md.tmpl
+    comment: "<!--"
+  - path: "{{dir}}/NEXT_STEPS.md"
+    template: common/next-steps.md.tmpl
+    comment: "<!--"

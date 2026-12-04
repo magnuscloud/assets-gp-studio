@@ -1,0 +1,173 @@
+#
+# CI identity for [[ .P.Project ]] on AWS. Lets only the publish job of
+# [[ .CI.repository ]] (branch [[ .P.DefaultBranch ]]) push to ECR and sign with a KMS key.
+# Apply once with your normal AWS login. No access keys are created or stored.
+
+terraform {
+  required_version = ">= 1.5"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = ">= 6.0, < 7.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = [[ quote .Cloud.region ]]
+}
+
+data "aws_caller_identity" "current" {}
+data "aws_partition" "current" {}
+
+locals {
+  oidc_host   = [[ quote (printf "%s" .OIDC.Issuer | trimScheme) ]]
+  oidc_aud    = [[ quote .OIDC.Audience ]]
+  ci_subject  = [[ quote .OIDC.Subject ]] # exact match: no wildcards
+  repository  = [[ quote .Repository ]]
+  role_name   = substr([[ quote (printf "%s-ci-push-%s" .Brand.Command .P.Project) ]], 0, 64)
+  account_id  = data.aws_caller_identity.current.account_id
+  partition   = data.aws_partition.current.partition
+  oidc_arn    = [[ if .Cloud.create_oidc_provider ]]aws_iam_openid_connect_provider.ci[0].arn[[ else ]]data.aws_iam_openid_connect_provider.ci[0].arn[[ end ]]
+  repo_arn    = [[ if .Cloud.create_ecr_repository ]]aws_ecr_repository.app[0].arn[[ else ]]"arn:${local.partition}:ecr:[[ .Cloud.region ]]:${local.account_id}:repository/${local.repository}"[[ end ]]
+}
+
+# --- Trust: GitHub's OIDC token, this repository and branch only -------------
+[[ if .Cloud.create_oidc_provider ]]
+# Only one provider per issuer is allowed per account. If it already exists,
+# set cloud.create_oidc_provider: false and re-generate.
+resource "aws_iam_openid_connect_provider" "ci" {
+  count          = 1
+  url            = "https://${local.oidc_host}"
+  client_id_list = [local.oidc_aud]
+}
+[[ else ]]
+data "aws_iam_openid_connect_provider" "ci" {
+  count = 1
+  url   = "https://${local.oidc_host}"
+}
+[[ end ]]
+data "aws_iam_policy_document" "ci_trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [local.oidc_arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "${local.oidc_host}:aud"
+      values   = [local.oidc_aud]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "${local.oidc_host}:sub"
+      values   = [local.ci_subject]
+    }
+  }
+}
+
+resource "aws_iam_role" "ci_push" {
+  name                 = local.role_name
+  description          = "[[ .Brand.Name ]] CI: push and sign images for [[ .P.Project ]]"
+  assume_role_policy   = data.aws_iam_policy_document.ci_trust.json
+  max_session_duration = 3600
+}
+
+# --- Permissions: push to one repository, sign with one key ------------------
+
+data "aws_iam_policy_document" "ci_push" {
+  statement {
+    sid       = "EcrLogin"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"] # this action does not support resource-level permissions
+  }
+  statement {
+    sid = "EcrPushOneRepository"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
+      "ecr:GetDownloadUrlForLayer",
+      "ecr:InitiateLayerUpload",
+      "ecr:UploadLayerPart",
+      "ecr:CompleteLayerUpload",
+      "ecr:PutImage",
+    ]
+    resources = [local.repo_arn]
+  }
+[[- if .Security.sign ]]
+  statement {
+    sid       = "SignWithOneKey"
+    actions   = ["kms:Sign", "kms:GetPublicKey", "kms:DescribeKey"]
+    resources = [aws_kms_key.signing.arn]
+  }
+[[- end ]]
+}
+
+resource "aws_iam_role_policy" "ci_push" {
+  name   = "push-and-sign"
+  role   = aws_iam_role.ci_push.id
+  policy = data.aws_iam_policy_document.ci_push.json
+}
+[[ if .Cloud.create_ecr_repository ]]
+# --- Registry -----------------------------------------------------------------
+
+resource "aws_ecr_repository" "app" {
+  #checkov:skip=CKV_AWS_51:Tags are immutable except Cosign's sha256-* signature tags, which it must update.
+  count = 1
+  name  = local.repository
+  # Release tags can never be overwritten; deployments also pin by digest.
+  image_tag_mutability = "IMMUTABLE_WITH_EXCLUSION"
+  image_tag_mutability_exclusion_filter {
+    filter      = "sha256-*"
+    filter_type = "WILDCARD"
+  }
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+  encryption_configuration {
+    encryption_type = "KMS"
+  }
+}
+[[ end ]]
+[[- if .Security.sign ]]
+# --- Signing key (Cosign) -------------------------------------------------------
+
+data "aws_iam_policy_document" "signing_key" {
+  # This is AWS's default key policy: the account administers the key and IAM
+  # policies (like ci_push above) grant use. In a key policy "*" means this key only.
+  #checkov:skip=CKV_AWS_109:Key policy resource "*" refers to this key only.
+  #checkov:skip=CKV_AWS_111:Key policy resource "*" refers to this key only.
+  #checkov:skip=CKV_AWS_356:Key policy resource "*" refers to this key only.
+  statement {
+    sid       = "AccountAdministersKey"
+    actions   = ["kms:*"]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${local.partition}:iam::${local.account_id}:root"]
+    }
+  }
+}
+
+resource "aws_kms_key" "signing" {
+  #checkov:skip=CKV_AWS_7:Asymmetric signing keys cannot be rotated automatically; rotate by creating a new key and alias.
+  description              = "[[ .Brand.Name ]] image signing for [[ .P.Project ]]"
+  customer_master_key_spec = "ECC_NIST_P256"
+  key_usage                = "SIGN_VERIFY"
+  deletion_window_in_days  = 30
+  policy                   = data.aws_iam_policy_document.signing_key.json
+}
+
+resource "aws_kms_alias" "signing" {
+  name          = [[ quote .Cloud.kms_key_alias ]]
+  target_key_id = aws_kms_key.signing.key_id
+}
+[[- end ]]
+
+# --- Outputs ------------------------------------------------------------------
+
+output "ci_role_arn" {
+  description = "Set as the [[ index .P.Variables 0 | varName ]] repository variable."
+  value       = aws_iam_role.ci_push.arn
+}

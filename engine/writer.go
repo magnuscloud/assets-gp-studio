@@ -1,0 +1,122 @@
+package engine
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+)
+
+// checkRelPath rejects anything that is not a clean, relative, forward-slash
+// path inside the repo (absolute paths, "..", drive letters, backslashes).
+func checkRelPath(p string) error {
+	if p == "" || strings.ContainsAny(p, "\\\x00") || strings.Contains(p, ":") {
+		return fmt.Errorf("unsafe path %q", p)
+	}
+	if path.IsAbs(p) || path.Clean(p) != p || p == "." || p == ".." || strings.HasPrefix(p, "../") {
+		return fmt.Errorf("unsafe path %q", p)
+	}
+	return nil
+}
+
+// ErrOutsideRoot is returned when a write would leave the repo directory.
+var ErrOutsideRoot = errors.New("path escapes the repository directory")
+
+// SafeJoin resolves rel inside root and refuses paths that escape it,
+// including through symlinked directories or a symlink at the target.
+func SafeJoin(root, rel string) (string, error) {
+	if err := checkRelPath(rel); err != nil {
+		return "", err
+	}
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", fmt.Errorf("repository directory: %w", err)
+	}
+	realRoot, err = filepath.Abs(realRoot)
+	if err != nil {
+		return "", err
+	}
+	target := filepath.Join(realRoot, filepath.FromSlash(rel))
+
+	// Walk up to the deepest existing ancestor and resolve its real location.
+	existing := filepath.Dir(target)
+	for {
+		if _, err := os.Lstat(existing); err == nil {
+			break
+		}
+		parent := filepath.Dir(existing)
+		if parent == existing {
+			break
+		}
+		existing = parent
+	}
+	realExisting, err := filepath.EvalSymlinks(existing)
+	if err != nil {
+		return "", err
+	}
+	if !within(realRoot, realExisting) {
+		return "", ErrOutsideRoot
+	}
+	if fi, err := os.Lstat(target); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return "", fmt.Errorf("%s: %w (target is a symlink)", rel, ErrOutsideRoot)
+	}
+	return target, nil
+}
+
+func within(root, p string) bool {
+	r, err := filepath.Rel(root, p)
+	if err != nil {
+		return false
+	}
+	return r == "." || (r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)))
+}
+
+// WriteFiles writes generated files under root. Seed files that already
+// exist are left alone. Each file is written to a temp file and renamed so a
+// failure never leaves a half-written pipeline.
+func WriteFiles(root string, files []File) ([]string, error) {
+	var written []string
+	for _, f := range files {
+		dst, err := SafeJoin(root, f.Path)
+		if err != nil {
+			return written, err
+		}
+		if f.Seed {
+			if _, err := os.Lstat(dst); err == nil {
+				continue
+			}
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return written, err
+		}
+		// Re-check after creating directories (a racing symlink would be caught here).
+		if _, err := SafeJoin(root, f.Path); err != nil {
+			return written, err
+		}
+		tmp, err := os.CreateTemp(filepath.Dir(dst), ".sf-*")
+		if err != nil {
+			return written, err
+		}
+		if _, err := tmp.Write(f.Content); err != nil {
+			tmp.Close()
+			os.Remove(tmp.Name())
+			return written, err
+		}
+		if err := tmp.Close(); err != nil {
+			os.Remove(tmp.Name())
+			return written, err
+		}
+		if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+			os.Remove(tmp.Name())
+			return written, err
+		}
+		if err := os.Rename(tmp.Name(), dst); err != nil {
+			os.Remove(tmp.Name())
+			return written, err
+		}
+		written = append(written, f.Path)
+	}
+	return written, nil
+}

@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SecureFlow configuration",
+  "description": "Options that apply to every pipeline. Module-specific options are merged into the ci, language and cloud sections from each module's schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["project", "ci", "language", "cloud"],
+  "properties": {
+    "project": {
+      "title": "Project",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "title": "Project name",
+          "description": "Lowercase letters, digits and hyphens. Used for image and resource names.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        }
+      }
+    },
+    "ci": {
+      "title": "CI system",
+      "type": "object",
+      "required": ["system"],
+      "properties": {
+        "system": {"title": "CI system", "type": "string", "default": "github-actions"},
+        "default_branch": {
+          "title": "Default branch",
+          "description": "Only pushes to this branch publish and sign images.",
+          "type": "string",
+          "default": "main",
+          "pattern": "^[A-Za-z0-9._/-]+$"
+        }
+      }
+    },
+    "language": {
+      "title": "Language",
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {"title": "Language and build tool", "type": "string"}
+      }
+    },
+    "container": {
+      "title": "Container image",
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "image_name": {
+          "title": "Image name",
+          "description": "Defaults to the project name.",
+          "type": "string",
+          "default": "",
+          "pattern": "^([a-z0-9][a-z0-9._/-]*)?$"
+        },
+        "generate_dockerfile": {
+          "title": "Generate a hardened Dockerfile",
+          "description": "Multi-stage build on a pinned distroless, non-root base image. Turn off to keep your own Dockerfile.",
+          "type": "boolean",
+          "default": true
+        },
+        "dockerfile": {"title": "Dockerfile path", "type": "string", "default": "Dockerfile", "pattern": "^[^/][^\\\\]*$"}
+      }
+    },
+    "security": {
+      "title": "Security gates",
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "fail_on": {
+          "title": "Fail the build on",
+          "description": "Lowest vulnerability severity that fails the build.",
+          "type": "string",
+          "enum": ["critical", "high", "medium", "low"],
+          "default": "high"
+        },
+        "mode": {
+          "title": "Gate mode",
+          "description": "enforce fails the build; warn reports findings without failing (use only while onboarding).",
+          "type": "string",
+          "enum": ["enforce", "warn"],
+          "default": "enforce"
+        },
+        "secrets_scan": {"title": "Secret scanning (Gitleaks)", "type": "boolean", "default": true},
+        "sast": {
+          "title": "SAST tool",
+          "description": "semgrep runs open-source rules. none skips SAST (not recommended).",
+          "type": "string",
+          "enum": ["semgrep", "none"],
+          "default": "semgrep"
+        },
+        "semgrep_config": {
+          "title": "Semgrep rule set",
+          "description": "Registry rule set or path to local rules. Review the rules' licence for client use.",
+          "type": "string",
+          "default": "p/default"
+        },
+        "sca": {"title": "Dependency scanning (Trivy)", "type": "boolean", "default": true},
+        "iac_scan": {"title": "IaC and Dockerfile scanning (Checkov)", "type": "boolean", "default": true},
+        "iac_mode": {
+          "title": "IaC gate mode",
+          "description": "Checkov cannot filter by severity without a commercial API key, so it defaults to warn.",
+          "type": "string",
+          "enum": ["enforce", "warn"],
+          "default": "warn"
+        },
+        "sbom": {"title": "Generate SBOM (Syft, SPDX)", "type": "boolean", "default": true},
+        "sign": {"title": "Sign image and attest SBOM (Cosign)", "type": "boolean", "default": true}
+      }
+    },
+    "cloud": {
+      "title": "Cloud",
+      "type": "object",
+      "required": ["provider"],
+      "properties": {
+        "provider": {"title": "Cloud provider", "type": "string", "default": "aws"}
+      }
+    }
+  }
+}

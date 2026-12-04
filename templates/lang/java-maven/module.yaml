@@ -1,0 +1,13 @@
+id: java-maven
+kind: language
+version: 0.1.0
+title: Java (Maven)
+runtime: java
+build:
+  - mvn -B -ntp verify
+manifests: [pom.xml]
+files:
+  - path: "{{dockerfile}}"
+    template: Dockerfile.tmpl
+    comment: "#"
+    when: container.generate_dockerfile

@@ -1,0 +1,22 @@
+# Security policy for [[ .P.Project ]]: the gates the generated pipeline enforces.
+# This file documents the standard; `[[ .Brand.Command ]] validate` checks pipelines against it.
+version: 1
+gates:
+  mode: [[ .Security.mode ]]               # enforce | warn
+  fail_on: [[ .Security.fail_on ]]          # lowest severity that fails the build
+  secrets: [[ .Security.secrets_scan ]]
+  sast: [[ .Security.sast ]]
+  dependencies: [[ .Security.sca ]]
+  iac: [[ .Security.iac_scan ]]
+  iac_mode: [[ .Security.iac_mode ]]
+supply_chain:
+  sbom: [[ .Security.sbom ]]                # SPDX JSON via Syft
+  sign: [[ .Security.sign ]]                # Cosign, key in cloud KMS
+  transparency_log: false # no public Rekor entries, so image names stay private
+exceptions:
+  # Accepted vulnerabilities live in [[ .Brand.Dir ]]/trivyignore.yaml, each with a reason and expiry.
+  file: [[ .Brand.Dir ]]/trivyignore.yaml
+tools:
+[[- range tools ]]
+  [[ .Key ]]: [[ quote .Tag ]]
+[[- end ]]

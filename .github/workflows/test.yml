@@ -1,0 +1,34 @@
+# Tests for the SecureFlow tool itself, on Linux and Windows.
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # TODO: pin actions to commit SHAs before the first release.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install actionlint (validates generated workflows)
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
+      - name: Build
+        run: go build -o dist/ ./cmd/secureflow

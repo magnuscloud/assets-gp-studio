@@ -1,0 +1,13 @@
+id: github-actions
+kind: ci
+version: 0.1.0
+title: GitHub Actions
+files:
+  - path: ".github/workflows/{{command}}-ci.yml"
+    template: workflow.yml.tmpl
+    comment: "#"
+# How this CI system proves its identity to clouds (OIDC). The cloud module
+# turns this into a trust policy limited to one repo and the default branch.
+oidc:
+  issuer: https://token.actions.githubusercontent.com
+  subject: "repo:{{ci.repository}}:ref:refs/heads/{{ci.default_branch}}"

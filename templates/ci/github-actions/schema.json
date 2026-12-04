@@ -1,0 +1,12 @@
+{
+  "properties": {
+    "repository": {
+      "title": "GitHub repository",
+      "description": "owner/name. Used to scope the cloud trust policy to this repo and branch only.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "runner": {"title": "Runner label", "type": "string", "default": "ubuntu-24.04", "pattern": "^[A-Za-z0-9_.-]+$"}
+  },
+  "required": ["repository"]
+}

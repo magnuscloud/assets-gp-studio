@@ -1,0 +1,41 @@
+# Pipeline architecture: [[ .P.Project ]]
+
+[[ .P.CI.Title ]] · [[ .P.Language.Title ]] · [[ .P.Cloud.Title ]]. Pull requests run every job up to the image scan; only pushes to `[[ .P.DefaultBranch ]]` publish and sign.
+
+```mermaid
+flowchart LR
+  subgraph ci["[[ .P.CI.Title ]]"]
+[[- range .P.Jobs ]]
+    [[ mermaidID .ID ]]["[[ .Name ]][[ range .Tools ]]<br/>[[ . ]][[ end ]]"]
+[[- end ]]
+  end
+[[- range .P.Jobs ]][[ $j := . ]]
+[[- range .Needs ]]
+  [[ mermaidID . ]] --> [[ mermaidID $j.ID ]]
+[[- end ]]
+[[- end ]]
+  publish -- "push by digest" --> registry[("[[ .P.Registry ]]")]
+  publish -. "OIDC, [[ .P.DefaultBranch ]] only" .-> role["IAM role: ci-push"]
+  registry -. "milestone B" .-> cd["CD: verify signature, deploy"]
+```
+
+## Quality gates
+
+| Stage | Tool | Fails on | Mode |
+|---|---|---|---|
+[[- range .P.Gates ]]
+| [[ .Stage ]] | [[ .Tool ]] | [[ .Rule ]] | [[ if .Enforce ]]enforce[[ else ]]warn[[ end ]] |
+[[- end ]]
+
+## Jobs and permissions
+
+| Job | Runs | Token permissions | Cloud access |
+|---|---|---|---|
+[[- range .P.Jobs ]]
+| [[ .Name ]] | [[ if .PublishOnly ]]`[[ $.P.DefaultBranch ]]` pushes[[ else ]]every PR and push[[ end ]] | [[ join .Permissions ", " ]] | [[ if .Identity ]][[ .Identity ]][[ else ]]none[[ end ]] |
+[[- end ]]
+
+## Outputs
+
+[[ range .P.Artifacts ]]- **[[ .Name ]]**: [[ .Description ]]
+[[ end ]]
