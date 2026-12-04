@@ -1,0 +1,158 @@
+# SecureFlow: Project Spec
+
+Handoff from a design discussion. Read this fully before writing code. Items marked **DECIDED** are settled; items marked **OPEN** need confirmation from the owner before you build on them.
+
+## 1. What this is
+
+SecureFlow is a reusable DevSecOps asset for client engagements (owner works at Deloitte India). It **generates secure CI/CD pipeline templates** into an engineer's repo: pipeline files, policy config, and supporting setup (OIDC role, signing, SBOM).
+
+It is a **cross-platform CLI with an optional local web UI**. It is not a hosted service. Nothing is sent off the user's machine.
+
+Name status: SecureFlow is the working name (**OPEN**: trademark/npm/PyPI/GitHub conflict check and Deloitte naming rules are still pending). Alternatives considered: PipelineForge, GoldenPath Generator, SecureScaffold. Keep the name in one place (a constant / one config file) so it is easy to rename.
+
+## 2. Goals and non-goals
+
+Goals
+- Standardize secure delivery across a client's teams.
+- Generate correct, reviewable files into the repo (dry-run + diff before writing).
+- Same output from CLI and UI (one engine, thin front ends).
+- Work on Windows (PowerShell), Linux, macOS, and inside CI.
+
+Non-goals (for now)
+- No hosted control plane, no accounts, no telemetry.
+- No cross-account AWS access, no storing credentials or keys.
+- No catalog/marketplace integration yet (planned later as a plugin that runs this same engine).
+
+## 3. What gets generated (scope of v1 templates)
+
+| Area | Capability |
+|---|---|
+| Pipeline templates | GitHub Actions reusable workflows; Jenkins shared library / Jenkinsfile |
+| Code security | SAST, secret scanning, dependency (SCA) checks |
+| Container security | Image scan, base-image policy, image signing (Cosign) |
+| IaC security | Terraform and Kubernetes manifest scanning (e.g. Checkov / tfsec) |
+| Supply chain | SBOM generation (e.g. Syft), provenance/attestation, signature verification |
+| Quality gates | Severity thresholds (fail/warn), exceptions file |
+| Reporting | Consolidated findings summary (HTML) |
+
+User inputs: CI system, language/runtime, repo location, container registry, target environments, severity thresholds, SBOM/signing on/off.
+Outputs: generated pipeline files, `.secureflow/policy.yaml`, OIDC role setup (Terraform snippet), next-step instructions.
+
+**DECIDED (2026-12-04, owner):** CI systems: GitHub Actions, GitLab CI, Azure DevOps Pipelines, Jenkins. Deploy targets (AWS): EC2, Lambda, ECS, EKS. Languages for v1: Java (Maven) and Node; more later.
+
+Delivered in milestones (see section 8); each milestone works end to end with golden tests before the next starts.
+
+## 4. Architecture
+
+```
+secureflow (single binary)
+├── engine/      template rendering, JSON-Schema validation, policy checks, diff
+├── cli/         init, validate, upgrade, report, ui
+├── server/      HTTP server bound to 127.0.0.1 (started by `secureflow ui`)
+├── web/         built frontend, embedded in the binary
+└── templates/   versioned template set + schemas (separate dir, versioned)
+```
+
+Rules
+- **One engine.** CLI, local UI, and any future plugin are thin front ends over `engine/`. No generation logic in front ends.
+- **Schema-driven.** Each template ships a JSON Schema. The CLI wizard and the UI forms are generated from it. Do not hand-build forms.
+- **Versioned templates.** Generated files record the template version (header comment + `.secureflow/lock` file). `secureflow upgrade` shows a diff between the recorded version and the latest.
+- **Embed the frontend** into the binary so the user installs one file.
+
+## 5. CLI behaviour
+
+Commands
+- `secureflow init`: interactive wizard (arrow-key prompts) when flags are missing; fully non-interactive with flags or a config file (`--yes`, `--config secureflow.yaml`).
+- `secureflow init --dry-run`: print the file tree and a diff, write nothing.
+- `secureflow validate`: check an existing pipeline against the standard.
+- `secureflow upgrade`: move to a newer template version, showing a diff.
+- `secureflow report`: produce an HTML summary of findings.
+- `secureflow ui`: start the local web UI and open the browser.
+
+Wizard example
+```
+? CI system:        GitHub Actions
+? Language:         Java (Maven)
+? Container image:  Yes
+? Registry:         ECR
+? Fail build on:    High and above
+? Generate SBOM:    Yes
+Preview: + .github/workflows/secureflow-build.yml
+         + .secureflow/policy.yaml
+Apply? (Y/n)
+```
+
+## 6. Local web UI
+
+`secureflow ui` picks a free port, starts a server, opens the browser.
+
+Screens
+1. Project: choose repo folder; auto-detect language, CI system, existing pipelines.
+2. Options: schema-generated forms with sensible defaults.
+3. Preview: file tree, syntax-highlighted YAML, diff against existing files.
+4. Apply: write files; optionally create a branch and commit; show next steps.
+5. Report (later).
+
+API (local only): `GET /schema`, `POST /preview`, `POST /apply`.
+
+### Security requirements (must implement, not optional)
+- Bind to `127.0.0.1` only. Never `0.0.0.0`.
+- Random one-time token required by the API (guards against other browser tabs/sites calling the local server).
+- Restrict file writes to the chosen repo directory; block path traversal and symlink escape.
+- No telemetry; no repo content leaves the machine. State this in the UI.
+- Never ask for, read, or store credentials. Rely on the user's existing cloud login/OIDC.
+
+## 7. Technology
+
+- **Language: Go (DECIDED 2026-12-04).** Single static binary per OS (Windows and Linux required, macOS free), no runtime or admin rights, permissive-licensed dependencies, suits distribution to many engineers and client environments.
+- CLI framework: Cobra. Prompts: survey or huh. Templates: Go `text/template` (or a layout that keeps templates as plain files so non-Go devs can edit them).
+- Frontend (DECIDED): React + Vite + TypeScript, forms via react-jsonschema-form, YAML/diff view via CodeMirror 6, built and embedded with `go:embed`. Keep it minimal.
+- Generated files always use LF line endings on every OS. CI runs tests on Windows and Linux.
+- Tests: golden-file tests for generated output (input config -> expected files), schema validation tests, and server security tests (token required, path traversal rejected).
+- Release: GoReleaser or equivalent producing Windows/Linux/macOS binaries.
+
+## 8. Suggested build order
+
+1. Repo skeleton, `engine/` with schema loading and template rendering, and golden tests.
+2. Templates: GitHub Actions (Java/Maven), then Node, then one Jenkins template. Each with a JSON Schema and defaults.
+3. CLI: `init` (flags + wizard), `--dry-run` with diff.
+4. `validate` and `upgrade` with template version tracking.
+5. `secureflow ui`: server, token auth, `/schema` `/preview` `/apply`, minimal frontend.
+6. Polish: update check, HTML `report`, packaging/release.
+
+Do step 1 and 2 first and show the owner generated output before building the UI.
+
+## 9. Constraints and cautions
+
+- **Do not include any client-specific code, names, account IDs, or data** in templates or tests. Use clearly fake placeholders.
+- Check licenses of any scanners or tools bundled or invoked (some, such as certain SonarQube editions, have commercial terms). Prefer invoking open-source tools as pipeline steps rather than bundling them.
+- This is for an employer's client assets: keep the repo in an approved location, not personal infrastructure, before any client material is added. A personal sandbox is fine for scaffolding and fake data.
+- Pin versions of actions and tools in generated pipelines (by tag, ideally by commit SHA) and explain why in comments.
+- Generated pipelines must follow least privilege (`permissions:` set minimally, OIDC instead of long-lived keys).
+
+## 10. Future (do not build yet)
+
+- A catalog plugin that runs this engine and opens a pull request in the user's repo (part of a larger self-service platform with Terraform + GitHub Actions executors, multi-account assume-role with ExternalId, and policy-as-code guardrails).
+- Additional templates: more languages, GitLab CI, Azure DevOps, Kubernetes manifest policy packs, India regulatory policy packs (RBI, DPDP, SEBI).
+
+## 11. Open questions for the owner
+
+1. Confirm Go vs Python.
+2. Final product name and the conflict/naming-rule checks.
+3. Which CI systems and languages the first clients use (drives template order).
+4. Where the repo will live (approved GitHub Enterprise?) and how releases will be distributed.
+5. Which scanners to standardize on (e.g. Semgrep vs CodeQL for SAST, Trivy vs Grype for images).
+
+## 12. Decisions log
+
+2026-12-04 (owner)
+- Go confirmed; React + rjsf frontend embedded in the binary.
+- Purpose: Deloitte asset distributed to engineers for different client engagements and used in RFPs. The binary stays generic; client-specific settings live in a config/profile file or a local policy pack, never in the tool.
+- Scope: CI = GitHub Actions, GitLab CI, Azure DevOps, Jenkins. Targets = AWS EC2, Lambda, ECS, EKS.
+- Scanners: open-source defaults (Gitleaks, Trivy, Checkov, Syft, Cosign); SAST is pluggable (Semgrep default, CodeQL/SonarQube optional because they may need client licences). Semgrep rules licence to be reviewed by legal.
+- Release trust: signed Windows binaries (firm code-signing cert), checksums, SBOM of the tool, THIRD_PARTY_NOTICES, SECURITY.md.
+
+### Template architecture (composable)
+Pipelines are composed from modules instead of one template per combination:
+`CI adapter x language (build) x security stages x deploy target`.
+Each module ships its own JSON Schema fragment; the engine merges them into one schema per selection, renders a CI-neutral pipeline model (stages, jobs, steps), and the CI adapter renders that model into the CI's native file. Golden tests cover every combination.
