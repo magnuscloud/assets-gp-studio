@@ -18,17 +18,22 @@ type Pipeline struct {
 	RegistryLogin string // "ecr" (OIDC session) or "basic" (robot account in a CI secret)
 	RegistryHost  string // empty for ECR: the account's registry is known only at run time
 	Repository    string // repository path inside the registry
-	Mirrors       []Mirror
-	Images        []PulledImage // every image the pipeline pulls, after mirroring
-	Runtime       Runtime
-	Env           []EnvVar   // pipeline-wide environment variables (literal values)
-	Variables     []Variable // values the user sets in the CI system (not secrets)
-	Secrets       []Variable // secrets the user creates in the CI system (never seen by the tool)
-	Jobs          []Job
-	Identities    []Identity
-	Artifacts     []Artifact
-	Gates         []Gate
-	Warnings      []string
+	// Left blank in the settings: taken from these CI variables instead.
+	RegistryHostVar string
+	RepositoryVar   string
+	// CI repository left blank: the cloud identity asks for it as this input.
+	CIRepositoryInput string
+	Mirrors           []Mirror
+	Images            []PulledImage // every image the pipeline pulls, after mirroring
+	Runtime           Runtime
+	Env               []EnvVar   // pipeline-wide environment variables (literal values)
+	Variables         []Variable // values the user sets in the CI system (not secrets)
+	Secrets           []Variable // secrets the user creates in the CI system (never seen by the tool)
+	Jobs              []Job
+	Identities        []Identity
+	Artifacts         []Artifact
+	Gates             []Gate
+	Warnings          []string
 
 	baseImages map[string]string // Dockerfile stage -> image reference
 }
@@ -45,7 +50,9 @@ type Runtime struct {
 }
 
 // EnvVar is a literal environment variable.
-type EnvVar struct{ Name, Value string }
+// EnvVar is an environment variable of the pipeline or a job. With Var set,
+// the value comes from that CI variable instead of Value.
+type EnvVar struct{ Name, Value, Var string }
 
 // Variable is a non-secret value configured in the CI system's settings.
 type Variable struct{ Name, Description string }

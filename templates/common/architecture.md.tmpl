@@ -14,7 +14,7 @@ flowchart LR
   [[ mermaidID . ]] --> [[ mermaidID $j.ID ]]
 [[- end ]]
 [[- end ]]
-  publish -- "push by digest" --> registry[("[[ .P.Registry ]][[ if .P.RegistryHost ]]<br/>[[ .P.RegistryHost ]][[ end ]]")]
+  publish -- "push by digest" --> registry[("[[ .P.Registry ]][[ if .P.RegistryHost ]]<br/>[[ .P.RegistryHost ]][[ else if .P.RegistryHostVar ]]<br/>host in [[ .P.RegistryHostVar ]][[ end ]]")]
 [[- if .P.Identities ]]
   publish -. "OIDC, [[ .P.DefaultBranch ]] only" .-> role["IAM role: ci-push"]
 [[- end ]]

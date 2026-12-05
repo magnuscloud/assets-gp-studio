@@ -7,12 +7,15 @@
 [[- if .P.Identities ]]
 2. **Create the cloud resources.** From `infra/[[ .Brand.Command ]]/`, with your normal AWS login (not stored anywhere):
    `terraform init && terraform plan && terraform apply`
+[[- if .RepoInput ]]
+   The [[ .RepoHint ]] was left blank: Terraform asks for `[[ .RepoInput ]]` (or put `[[ .RepoInput ]] = "your-org/[[ .P.Project ]]"` in a `terraform.tfvars` file). The role trusts only that repository.
+[[- end ]]
    This creates the OIDC trust and [[ if $ecr ]]a push-only IAM role[[ else ]]an IAM role that can only sign[[ end ]][[ if and $ecr .Registry.create_repository ]], plus the ECR repository[[ end ]][[ if .Security.sign ]], plus the signing key[[ end ]].
 [[- else ]]
 2. **No cloud resources are needed** for this pipeline: it neither pushes to ECR nor signs with a KMS key.
 [[- end ]]
 [[- if not $ecr ]]
-   **[[ .P.Registry ]]**: create the repository `[[ .P.Repository ]]` on `[[ .P.RegistryHost ]]` (for Harbor, the project must exist) and a robot account that can push and pull there only. Give it an expiry date.
+   **[[ .P.Registry ]]**: create the repository [[ if .P.RepositoryVar ]](the path you set in `[[ .P.RepositoryVar ]]`)[[ else ]]`[[ .P.Repository ]]`[[ end ]] on [[ if .P.RegistryHostVar ]]the host you set in `[[ .P.RegistryHostVar ]]`[[ else ]]`[[ .P.RegistryHost ]]`[[ end ]] (for Harbor, the project must exist) and a robot account that can push and pull there only. Give it an expiry date.
    Runners must trust the registry's TLS certificate; with a private CA, add it to the runner image.
 [[- end ]]
 [[- if .P.Mirrors ]]

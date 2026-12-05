@@ -11,3 +11,8 @@ files:
 oidc:
   issuer: https://token.actions.githubusercontent.com
   subject: "repo:{{ci.repository}}:ref:refs/heads/{{ci.default_branch}}"
+  # ci.repository may be left blank: the cloud templates then ask for it as
+  # this input when they are applied (e.g. a Terraform variable).
+  repository_key: repository
+  repository_input: github_repository
+  repository_hint: "GitHub repository (owner/name)"

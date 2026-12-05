@@ -198,7 +198,7 @@ cloud: {provider: aws, region: ap-south-1}
 		"bad project name":        {strings.Replace(base, "demo-app}", "Demo App}", 1), "project.name"},
 		"unsupported node":        {strings.Replace(base, "id: node", "id: node, node_version: 12", 1), "node_version"},
 		"traversal in dockerfile": {base + "container: {dockerfile: /etc/passwd}\n", "dockerfile"},
-		"harbor without host":     {base + "registry: {type: harbor, repository: team/app}\n", "registry.host"},
+		"harbor host with scheme": {base + "registry: {type: harbor, host: 'https://h.example.com', repository: team/app}\n", "registry.host"},
 		"harbor without project":  {base + "registry: {type: harbor, host: harbor.example.com, repository: app}\n", "registry.repository"},
 		"unknown registry":        {base + "registry: {type: dockerhub}\n", "unknown registry"},
 		"ecr option on harbor":    {base + "registry: {type: harbor, host: h.example.com, repository: t/a, create_repository: true}\n", "create_repository"},

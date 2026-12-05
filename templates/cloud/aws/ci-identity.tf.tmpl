@@ -1,7 +1,7 @@
 [[- $ecr := eq .P.RegistryLogin "ecr" -]]
 #
 # CI identity for [[ .P.Project ]] on AWS. Lets only the publish job of
-# [[ .CI.repository ]] (branch [[ .P.DefaultBranch ]]) [[ if $ecr ]]push to ECR[[ if .Security.sign ]] and sign with a KMS key[[ end ]][[ else ]]sign with a KMS key ([[ .P.Registry ]] login is separate)[[ end ]].
+# [[ if .RepoInput ]]the repository given as var.[[ .RepoInput ]][[ else ]][[ .CI.repository ]][[ end ]] (branch [[ .P.DefaultBranch ]]) [[ if $ecr ]]push to ECR[[ if .Security.sign ]] and sign with a KMS key[[ end ]][[ else ]]sign with a KMS key ([[ .P.Registry ]] login is separate)[[ end ]].
 # Apply once with your normal AWS login. No access keys are created or stored.
 
 terraform {
@@ -18,6 +18,19 @@ provider "aws" {
   region = [[ quote .Cloud.region ]]
 }
 
+[[ if .RepoInput -]]
+# The repository was left blank when this file was generated. Terraform asks
+# for it (or set it in a .tfvars file); the role trusts only that repository.
+variable [[ quote .RepoInput ]] {
+  description = [[ quote (printf "%s allowed to use the CI role, branch %s only." .RepoHint .P.DefaultBranch) ]]
+  type        = string
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.[[ .RepoInput ]]))
+    error_message = "Use owner/name, e.g. your-org/orders-api."
+  }
+}
+
+[[ end -]]
 data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
 

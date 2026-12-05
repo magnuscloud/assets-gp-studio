@@ -1,0 +1,57 @@
+SecureFlow architecture: intake-web                                        template set 0.2.0
+────────────────────────────────────────────────────────────────────────────
+CI   GitHub Actions · Node.js (npm) · node 24
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: contents:read, no cloud access
+   • Set up Node.js 24
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: contents:read, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: contents:read, no cloud access
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: HIGH or above (vulnerabilities and embedded secrets) = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 4 Publish and sign  (after image)  [main only]
+   permissions: contents:read, id-token:write, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Log in to Harbor (robot account)
+   • Push image
+   • Sign image (Cosign, AWS KMS key)      cosign v3.1.1
+   • Attest SBOM (Cosign)                  cosign v3.1.1
+
+Output
+   Container image  the repository in SECUREFLOW_REGISTRY_REPOSITORY in Harbor (host in SECUREFLOW_REGISTRY_HOST), referenced by digest
+   SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
+   Signature        Cosign, key in AWS KMS (alias/secureflow-cosign), no public transparency log
+
+Identities
+   ci-push (AWS IAM role), used by: publish
+     trust: OIDC: repository given as github_repository at apply time, branch main only
+     can:   kms:Sign, kms:GetPublicKey on alias/secureflow-cosign
+
+CI variables to set (not secrets)
+   SECUREFLOW_AWS_CI_ROLE_ARN
+   SECUREFLOW_REGISTRY_USERNAME
+   SECUREFLOW_REGISTRY_HOST
+   SECUREFLOW_REGISTRY_REPOSITORY
+
+CI secrets to create (values never pass through SecureFlow)
+   SECUREFLOW_REGISTRY_PASSWORD
+
+CD   not generated yet (milestone B): deploys will verify the signature by digest.
+
+! Harbor login uses a long-lived robot account token (CI secret SECUREFLOW_REGISTRY_PASSWORD), not OIDC: limit it to push on the repository in SECUREFLOW_REGISTRY_REPOSITORY, set an expiry and rotate it.
+! GitHub repository (owner/name) not set: the cloud identity asks for it as github_repository when you apply it, and trusts only that repository. Set it in the settings to fill it in here.
+! 8 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).
+────────────────────────────────────────────────────────────────────────────
+Files: 8 generated, 1 user-owned (created once, never overwritten)

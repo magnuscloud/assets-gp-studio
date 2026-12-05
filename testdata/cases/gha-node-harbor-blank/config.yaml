@@ -1,0 +1,14 @@
+# Golden template with the values only the engineer knows left blank: the
+# GitHub repository (Terraform asks for github_repository at apply time) and
+# the Harbor host and repository (read from repository variables). Fake data.
+project:
+  name: intake-web
+ci:
+  system: github-actions
+language:
+  id: node
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: harbor

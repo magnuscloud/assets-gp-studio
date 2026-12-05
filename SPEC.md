@@ -235,3 +235,8 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 
 2026-12-05 (owner): delete projects
 - Each project on the start page has Delete. It moves the folder to `<output>/.deleted/<name>-<yyyymmdd-hhmmss>` instead of erasing it, because engineers may have customised the generated files there; the page offers Undo, and the folder can be emptied by hand. API: `POST /api/delete {name}`, `POST /api/restore {id}`. Names and ids are validated; symlinked folders are refused. Not offered in single-folder (`--dir`) mode, where the folder is the user's own. The browser edition removes the saved settings from local storage, with the same Undo.
+
+2026-12-05 (owner): optional repository and registry host
+- `ci.repository` is optional. Left blank, the AWS Terraform declares a required input `github_repository` (validated as owner/name, no default) and the OIDC trust subject reads it: `repo:${var.github_repository}:ref:refs/heads/<branch>`. Terraform cannot apply without it, so the role never trusts an open or guessed repository. The CI module names this input (`oidc.repository_key`, `repository_input`, `repository_hint` in module.yaml), so other CI systems can do the same.
+- Harbor and OCI `host` and `repository` are optional. Left blank, the publish job reads them from the CI variables `SECUREFLOW_REGISTRY_HOST` and `SECUREFLOW_REGISTRY_REPOSITORY` (listed in NEXT_STEPS). ECR's repository still defaults to the project name. The model carries `RegistryHostVar`, `RepositoryVar` and `CIRepositoryInput`; `EnvVar.Var` renders as a CI variable reference.
+- Golden case `gha-node-harbor-blank` covers all of these left blank.

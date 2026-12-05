@@ -2,9 +2,9 @@
   "properties": {
     "repository": {
       "title": "GitHub repository",
-      "description": "owner/name. Used to scope the cloud trust policy to this repo and branch only.",
+      "description": "owner/name. The cloud trust policy allows only this repo and branch. Optional: if blank, Terraform asks for it (github_repository) when applied.",
       "type": "string",
-      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+      "pattern": "^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?$",
       "examples": [
         "your-org/orders-api"
       ]
@@ -15,8 +15,5 @@
       "default": "ubuntu-24.04",
       "pattern": "^[A-Za-z0-9_.-]+$"
     }
-  },
-  "required": [
-    "repository"
-  ]
+  }
 }

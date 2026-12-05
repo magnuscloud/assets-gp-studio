@@ -24,7 +24,7 @@ concurrency:
 env:
   SF_COMMIT: ${{ github.sha }}
 [[- range .P.Env ]]
-  [[ .Name ]]: [[ quote .Value ]]
+  [[ .Name ]]: [[ if .Var ]]${{ vars.[[ .Var ]] }}[[ else ]][[ quote .Value ]][[ end ]]
 [[- end ]]
 
 jobs:
@@ -52,7 +52,7 @@ jobs:
 [[- if .Env ]]
     env:
 [[- range .Env ]]
-      [[ .Name ]]: [[ quote .Value ]]
+      [[ .Name ]]: [[ if .Var ]]${{ vars.[[ .Var ]] }}[[ else ]][[ quote .Value ]][[ end ]]
 [[- end ]]
 [[- end ]]
     steps:
@@ -102,7 +102,7 @@ jobs:
         # secret. The action logs out again when the job ends.
         uses: [[ action "docker-login" ]]
         with:
-          registry: [[ index .With "host" ]]
+          registry: [[ if index .With "host_var" ]]${{ vars.[[ index .With "host_var" ]] }}[[ else ]][[ index .With "host" ]][[ end ]]
           username: ${{ vars.[[ index .With "username_var" ]] }}
           password: ${{ secrets.[[ index .With "password_secret" ]] }}
 [[- end ]]

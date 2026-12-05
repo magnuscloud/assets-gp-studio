@@ -1,0 +1,20 @@
+{
+  "config_sha256": "13ac8266a78d22937ffde639918a4eb686871481c9f4a528a9a2705e4b1bed08",
+  "files": {
+    ".github/workflows/secureflow-ci.yml": "bdc32d64101071ba542adf9e97ba4d8b2e38524c7fc6834ca97b050e0f7b73d3",
+    ".secureflow/NEXT_STEPS.md": "cef05121825ac78feb67345b0e981bfd6e5432e1167e9ad73dc47e8d01fecaa8",
+    ".secureflow/architecture.md": "0ec48948af235551df4d3d0d6bfb066cb5778547940691a2a99a494e914f9f6a",
+    ".secureflow/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
+    ".secureflow/policy.yaml": "98414e06782137c57528bf2a537783019f97302d99d4c95c22da4fb5d751751f",
+    "Dockerfile": "142110a35d02bc6a7821138df8b35d2635af3c9b12496320a1191b827eda6e66",
+    "infra/secureflow/aws-ci.tf": "0eaa8a69b6cccbcee68dd07aed700ee735a44b5d19d67c3428a7202aed12de2d"
+  },
+  "generator": "SecureFlow",
+  "modules": {
+    "ci": "github-actions@0.1.0",
+    "cloud": "aws@0.1.0",
+    "language": "node@0.1.0",
+    "registry": "harbor@0.1.0"
+  },
+  "template_set": "0.2.0"
+}

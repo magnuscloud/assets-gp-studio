@@ -29,11 +29,27 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if p.ImageName == "" {
 		p.ImageName = p.Project
 	}
+	ecr := p.RegistryLogin == "ecr"
+	// Values only the engineer knows may be left blank. They are then read
+	// from CI variables (or, for the CI repository, asked for when the cloud
+	// identity is applied), never guessed.
+	if !ecr && p.RegistryHost == "" {
+		p.RegistryHostVar = brand.VarPrefix + "_REGISTRY_HOST"
+	}
 	if p.Repository == "" {
-		p.Repository = p.Project
+		if ecr {
+			p.Repository = p.Project
+		} else {
+			p.RepositoryVar = brand.VarPrefix + "_REGISTRY_REPOSITORY"
+		}
+	}
+	if o := sel.CI.OIDC; o != nil && o.RepositoryKey != "" && str("ci."+o.RepositoryKey) == "" {
+		p.CIRepositoryInput = o.RepositoryInput
 	}
 	repo := p.Repository
-	ecr := p.RegistryLogin == "ecr"
+	if p.RepositoryVar != "" {
+		repo = "the repository in " + p.RepositoryVar
+	}
 
 	// Every image the pipeline pulls goes through the mirrors, if any.
 	puller := &imagePuller{tools: c.Tools, mirrors: mirrorsFrom(cfg), seen: map[string]bool{}}
@@ -85,7 +101,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		return g
 	}
 
-	p.Env = []EnvVar{{"SF_IMAGE", p.ImageName}}
+	p.Env = []EnvVar{{Name: "SF_IMAGE", Value: p.ImageName}}
 
 	// Trivy downloads its vulnerability databases (OCI artifacts on ghcr.io)
 	// at run time; fetch them through the ghcr.io mirror too, if there is one.
@@ -225,7 +241,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	publish := Job{
 		ID: "publish", Name: "Publish and sign", Purpose: "Push to registry, sign, attest SBOM",
 		Needs: []string{"image"}, PublishOnly: true,
-		Env:   []EnvVar{{"AWS_REGION", region}, {"SF_REPOSITORY", repo}},
+		Env:   []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: "SF_REPOSITORY", Value: p.Repository, Var: p.RepositoryVar}},
 		Steps: []Step{{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"}},
 	}
 	if cloudAccess {
@@ -242,9 +258,15 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		userVar, passSecret := brand.VarPrefix+"_REGISTRY_USERNAME", brand.VarPrefix+"_REGISTRY_PASSWORD"
 		p.Variables = append(p.Variables, Variable{userVar, fmt.Sprintf("%s robot account name, with push and pull on %s only.", p.Registry, repo)})
 		p.Secrets = append(p.Secrets, Variable{passSecret, "Token of that robot account. Set an expiry and rotate it."})
-		publish.Env = append(publish.Env, EnvVar{"SF_REGISTRY", p.RegistryHost})
+		if p.RegistryHostVar != "" {
+			p.Variables = append(p.Variables, Variable{p.RegistryHostVar, p.Registry + " host name, with port if not 443, e.g. registry.example.com (left blank in the settings)."})
+		}
+		if p.RepositoryVar != "" {
+			p.Variables = append(p.Variables, Variable{p.RepositoryVar, "Repository path in " + p.Registry + " the image is pushed to (for Harbor <project>/<name>; left blank in the settings)."})
+		}
+		publish.Env = append(publish.Env, EnvVar{Name: "SF_REGISTRY", Value: p.RegistryHost, Var: p.RegistryHostVar})
 		publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to " + p.Registry + " (robot account)", Kind: StepRegistryLogin,
-			With: map[string]string{"login": "basic", "host": p.RegistryHost, "username_var": userVar, "password_secret": passSecret}})
+			With: map[string]string{"login": "basic", "host": p.RegistryHost, "host_var": p.RegistryHostVar, "username_var": userVar, "password_secret": passSecret}})
 		p.Warnings = append(p.Warnings, fmt.Sprintf("%s login uses a long-lived robot account token (CI secret %s), not OIDC: limit it to push on %s, set an expiry and rotate it.", p.Registry, passSecret, repo))
 	}
 	publish.Steps = append(publish.Steps, []Step{
@@ -330,13 +352,21 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if cloudAccess {
 		p.Identities = []Identity{{
 			Name: "ci-push", Cloud: "AWS IAM role",
-			Trust:       fmt.Sprintf("OIDC: %s, branch %s only", str("ci.repository"), p.DefaultBranch),
+			Trust:       fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository"), p.CIRepositoryInput), p.DefaultBranch),
 			Permissions: perms, UsedBy: "publish",
 		}}
 	}
 	where := p.Registry
 	if p.RegistryHost != "" {
 		where += " (" + p.RegistryHost + ")"
+	} else if p.RegistryHostVar != "" {
+		where += " (host in " + p.RegistryHostVar + ")"
+	}
+	if p.CIRepositoryInput != "" && cloudAccess {
+		p.Warnings = append(p.Warnings, fmt.Sprintf("%s not set: the cloud identity asks for it as %s when you apply it, and trusts only that repository. Set it in the settings to fill it in here.", sel.CI.OIDC.RepositoryHint, p.CIRepositoryInput))
+	}
+	if p.RegistryHostVar != "" && str("mirror.login") == "basic" && len(p.Mirrors) > 0 {
+		p.Warnings = append(p.Warnings, "The registry host is set in "+p.RegistryHostVar+": if it is the same host as the mirror, the publish job's registry account also needs pull on the mirror projects.")
 	}
 	p.Artifacts = append([]Artifact{{"Container image", fmt.Sprintf("%s in %s, referenced by digest", repo, where)}}, p.Artifacts...)
 	if sign {
@@ -449,4 +479,12 @@ func (t Tools) unpinnedActions() int {
 		}
 	}
 	return n
+}
+
+// ciRepoText names the trusted CI repository, or the input that supplies it.
+func ciRepoText(repo, input string) string {
+	if repo != "" {
+		return repo
+	}
+	return "repository given as " + input + " at apply time"
 }
