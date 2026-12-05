@@ -16,10 +16,11 @@ go build -o secureflow ./cmd/secureflow
 ./secureflow init --config testdata/cases/gha-java-maven-aws/config.yaml --dry-run
 ```
 
-Generated files go to `output/` in the folder you run the tool from (created
-if missing, and git-ignored here so client files are never committed to this
-repo). Review and adapt them there, then copy them into the project's repo.
-Use `--dir` to write somewhere else.
+Generated files go to `output/<project name>/` in the folder you run the tool
+from (created if missing, and git-ignored here so client files are never
+committed to this repo). Review and adapt them there, then copy them into the
+project's repo. Use `--dir` to write somewhere else. To re-generate later from
+the saved settings: `secureflow init --dir output/<project name>`.
 
 Or use the local web UI (same engine, same output):
 

@@ -34,11 +34,25 @@ const maxBody = 1 << 20 // 1 MiB
 
 // Server serves the embedded UI and the API for one repository.
 type Server struct {
-	cat   *engine.Catalog
-	dir   string
-	token string
-	web   fs.FS
-	port  int // set once listening; used to check Host and Origin
+	cat        *engine.Catalog
+	dir        string
+	perProject bool // write into dir/<project name> instead of dir
+	token      string
+	web        fs.FS
+	port       int // set once listening; used to check Host and Origin
+}
+
+// WritePerProject makes the server write each project into its own
+// subfolder, dir/<project name>. The name is schema-validated and checked
+// again by engine.ProjectDir, so writes still stay inside dir.
+func (s *Server) WritePerProject() { s.perProject = true }
+
+// target is the folder a result is written to.
+func (s *Server) target(res *engine.Result) (string, error) {
+	if !s.perProject {
+		return s.dir, nil
+	}
+	return engine.ProjectDir(s.dir, res)
 }
 
 // New creates a server for repo dir. web holds the built frontend.
@@ -188,6 +202,7 @@ type infoResponse struct {
 	Version     string            `json:"version"`
 	TemplateSet string            `json:"template_set"`
 	Detection   *engine.Detection `json:"detection"`
+	PerProject  bool              `json:"per_project"` // files go to <detection.dir>/<project name>
 	Privacy     string            `json:"privacy"`
 }
 
@@ -198,7 +213,7 @@ func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, infoResponse{
-		Name: brand.Name, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d,
+		Name: brand.Name, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d, PerProject: s.perProject,
 		Privacy: "Runs only on this computer. No telemetry; no repository content or credentials leave this machine.",
 	})
 }
@@ -250,6 +265,7 @@ type previewResponse struct {
 	Problems     []engine.Problem `json:"problems,omitempty"`
 	Architecture string           `json:"architecture,omitempty"`
 	Pipeline     *engine.Pipeline `json:"pipeline,omitempty"`
+	Dir          string           `json:"dir,omitempty"` // folder the files would be written to
 	Files        []fileView       `json:"files,omitempty"`
 }
 
@@ -285,12 +301,17 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, bad)
 		return
 	}
-	changes, err := engine.Compare(s.dir, files)
+	dir, err := s.target(res)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	changes, err := engine.Compare(dir, files)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	out := previewResponse{OK: true, Architecture: res.ArchitectureText(), Pipeline: res.Pipeline}
+	out := previewResponse{OK: true, Architecture: res.ArchitectureText(), Pipeline: res.Pipeline, Dir: dir}
 	for i, c := range changes {
 		out.Files = append(out.Files, fileView{Path: c.Path, Status: c.Status, Seed: files[i].Seed, Content: string(files[i].Content), Diff: c.Diff})
 	}
@@ -326,7 +347,7 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 	}
 	// Files are always regenerated here from the config; the server never
 	// writes file contents or paths sent by the browser.
-	_, files, bad, err := s.generate(req.Config)
+	res, files, bad, err := s.generate(req.Config)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -335,7 +356,12 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, applyResponse{OK: false, Problems: bad.Problems})
 		return
 	}
-	written, err := engine.Apply(s.dir, files)
+	dir, err := s.target(res)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	written, err := engine.Apply(dir, files)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -343,7 +369,7 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 	if written == nil {
 		written = []string{}
 	}
-	writeJSON(w, http.StatusOK, applyResponse{OK: true, Written: written, Dir: s.dir})
+	writeJSON(w, http.StatusOK, applyResponse{OK: true, Written: written, Dir: dir})
 }
 
 func decodeJSON(b []byte, v any) error {

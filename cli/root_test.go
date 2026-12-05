@@ -75,14 +75,19 @@ func TestApplyThenUpToDate(t *testing.T) {
 	}
 }
 
-// Without --dir, files go to ./output (created on demand), never the current folder.
+// Without --dir, files go to ./output/<project name> (created on demand),
+// never the current folder.
 func TestDefaultOutputDir(t *testing.T) {
 	cwd := t.TempDir()
 	t.Chdir(cwd)
 	cfgPath := filepath.Join(t.TempDir(), "secureflow.yaml")
 	os.WriteFile(cfgPath, []byte(cfg), 0o644)
-	if _, err := run(t, "", "init", "-c", cfgPath, "--dry-run"); err != nil {
+	out, err := run(t, "", "init", "-c", cfgPath, "--dry-run")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Output folder: "+filepath.Join("output", "demo-app")) {
+		t.Errorf("output folder not shown:\n%s", out)
 	}
 	if _, err := os.Stat(filepath.Join(cwd, "output")); !os.IsNotExist(err) {
 		t.Fatal("dry run created the output folder")
@@ -90,10 +95,19 @@ func TestDefaultOutputDir(t *testing.T) {
 	if _, err := run(t, "", "init", "-c", cfgPath, "--yes"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(cwd, "output", ".github", "workflows", "secureflow-ci.yml")); err != nil {
+	if _, err := os.Stat(filepath.Join(cwd, "output", "demo-app", ".github", "workflows", "secureflow-ci.yml")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(cwd, ".github")); !os.IsNotExist(err) {
-		t.Fatal("files written outside the output folder")
+	for _, p := range []string{".github", filepath.Join("output", ".github")} {
+		if _, err := os.Stat(filepath.Join(cwd, p)); !os.IsNotExist(err) {
+			t.Fatalf("files written outside the project folder: %s", p)
+		}
+	}
+}
+
+func TestConfigRequiredWithoutDir(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if _, err := run(t, "", "init", "--dry-run"); err == nil || !strings.Contains(err.Error(), "--config") {
+		t.Fatalf("want an error asking for --config, got %v", err)
 	}
 }

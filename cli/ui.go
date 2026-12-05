@@ -29,6 +29,11 @@ func newUI() *cobra.Command {
 			"The page is protected by a one-time key in the printed link, and it can only\n" +
 			"write inside the output directory. Nothing leaves this machine.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// Without --dir, each project gets its own folder under output/.
+			perProject := dir == ""
+			if perProject {
+				dir = brand.OutputDir
+			}
 			abs, err := filepath.Abs(dir)
 			if err != nil {
 				return err
@@ -47,6 +52,9 @@ func newUI() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if perProject {
+				srv.WritePerProject()
+			}
 			ln, err := srv.Listen(port)
 			if err != nil {
 				return err
@@ -64,7 +72,7 @@ func newUI() *cobra.Command {
 			return srv.Serve(ctx, ln)
 		},
 	}
-	cmd.Flags().StringVarP(&dir, "dir", "d", brand.OutputDir, "output directory the UI may write into (created if missing)")
+	cmd.Flags().StringVarP(&dir, "dir", "d", "", "output directory the UI may write into, created if missing (default "+brand.OutputDir+"/<project name>)")
 	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 (default: a free port)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the link but do not open a browser")
 	return cmd

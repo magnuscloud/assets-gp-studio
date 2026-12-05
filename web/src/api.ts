@@ -42,7 +42,7 @@ export interface Detection {
   suggested: Config;
 }
 
-export interface Info { name: string; version: string; template_set: string; detection: Detection; privacy: string }
+export interface Info { name: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string }
 
 export interface Gate { Stage: string; Tool: string; Rule: string; Enforce: boolean }
 export interface Step { ID: string; Name: string; Kind: string; Tool: string; ToolVersion: string; Gate: Gate | null; PublishOnly: boolean }
@@ -67,7 +67,7 @@ export interface Pipeline {
 }
 
 export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep"; seed: boolean; content: string; diff?: string }
-export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; pipeline?: Pipeline; files?: FileView[] }
+export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; pipeline?: Pipeline; dir?: string; files?: FileView[] }
 export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; dir: string }
 
 /** True in the browser edition (engine compiled to WebAssembly, no local server). */

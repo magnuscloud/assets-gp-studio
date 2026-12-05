@@ -163,7 +163,7 @@ export default function App() {
     <div className="app">
       <header className="top">
         <div className="brand">{info?.name ?? "SecureFlow"} <span className="ver">v{info?.version} · templates {info?.template_set}</span></div>
-        {BROWSER_EDITION ? <div className="repo">Browser edition: files are downloaded as a ZIP</div> : <div className="repo" title={d?.dir}>Repository: <code>{d?.dir}</code></div>}
+        {BROWSER_EDITION ? <div className="repo">Browser edition: files are downloaded as a ZIP</div> : <div className="repo" title={d?.dir}>Output: <code>{d?.dir}{info?.per_project ? "/<project>" : ""}</code></div>}
         <div className="local" title={info?.privacy}>🔒 {BROWSER_EDITION ? "Runs in this tab" : "Local only"} · no telemetry</div>
       </header>
 
@@ -198,7 +198,7 @@ export default function App() {
             <p className="muted">{info?.privacy}</p>
             <table className="kv">
               <tbody>
-                <tr><th>Folder</th><td><code>{d.dir}</code> <span className="muted small">(files are written only inside this folder; restart with <code>--dir</code> to change it)</span></td></tr>
+                <tr><th>Output folder</th><td><code>{d.dir}</code> <span className="muted small">({info?.per_project ? "each project goes into its own subfolder named after the project; " : ""}files are written only inside this folder; restart with <code>--dir</code> to change it)</span></td></tr>
                 <tr><th>Language</th><td>{d.language ?? <span className="muted">not detected</span>}</td></tr>
                 <tr><th>CI system</th><td>{d.ci ?? <span className="muted">not detected</span>}</td></tr>
                 <tr><th>GitHub repository</th><td>{d.repository ?? <span className="muted">no GitHub remote found</span>}</td></tr>
@@ -268,7 +268,7 @@ export default function App() {
                   </p>
                 ) : (
                   <p>
-                    This writes <b>{pending}</b> files into <code>{d?.dir}</code>. Existing files you own (such as the exceptions list) are never overwritten.
+                    This writes <b>{pending}</b> files into <code>{preview.dir ?? d?.dir}</code>. Existing files you own (such as the exceptions list) are never overwritten.
                     Nothing is committed or pushed.
                   </p>
                 )}

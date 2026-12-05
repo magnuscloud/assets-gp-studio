@@ -207,4 +207,4 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - **To verify on a real registry:** Harbor proxy projects serving Trivy's OCI database artifacts; Cosign signatures and attestations stored in Harbor/Artifactory.
 
 2026-12-05 (owner): output location
-- Generated files are written to `output/` under the folder the tool is run from (normally the root of this repo), not into a client repo. Engineers review and customize them there and copy them into the project repo themselves. `--dir` still overrides. `output/` is git-ignored so client-specific files never enter this repo.
+- Generated files are written to `output/<project name>/` under the folder the tool is run from (normally the root of this repo), not into a client repo. One folder per project, so projects never mix; an existing project folder that is a symlink is refused. Engineers review and customize them there and copy them into the project repo themselves. `--dir` still overrides. `output/` is git-ignored so client-specific files never enter this repo.

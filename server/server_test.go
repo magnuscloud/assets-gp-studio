@@ -170,6 +170,46 @@ func TestApplyNeedsApprovalAndWritesInsideRepo(t *testing.T) {
 	}
 }
 
+// Per-project mode writes into dir/<project name>, and refuses a project
+// folder that is a symlink to somewhere else.
+func TestApplyPerProject(t *testing.T) {
+	dir := t.TempDir()
+	s, h := newTestServer(t, dir)
+	s.WritePerProject()
+	body := strings.TrimSuffix(goodConfig, "}") + `,"architecture_approved":true}`
+	w := do(h, s, "POST", "/api/apply", body, withToken(s.Token()))
+	var r applyResponse
+	json.Unmarshal(w.Body.Bytes(), &r)
+	if w.Code != 200 || !r.OK || r.Dir != filepath.Join(dir, "demo-app") {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "demo-app", ".github", "workflows", "secureflow-ci.yml")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".github")); !os.IsNotExist(err) {
+		t.Fatal("files written outside the project folder")
+	}
+
+	if runtime.GOOS == "windows" {
+		return
+	}
+	dir2, outside := t.TempDir(), t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(dir2, "demo-app")); err != nil {
+		t.Fatal(err)
+	}
+	s2, h2 := newTestServer(t, dir2)
+	s2.WritePerProject()
+	for _, path := range []string{"/api/preview", "/api/apply"} {
+		w = do(h2, s2, "POST", path, body, withToken(s2.Token()))
+		if strings.Contains(w.Body.String(), `"ok":true`) {
+			t.Fatalf("%s: symlinked project folder accepted: %s", path, w.Body)
+		}
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Fatal("file written through a symlinked project folder")
+	}
+}
+
 func TestApplyRejectsTraversalAndSymlinks(t *testing.T) {
 	dir, outside := t.TempDir(), t.TempDir()
 	s, h := newTestServer(t, dir)

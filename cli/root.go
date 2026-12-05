@@ -62,8 +62,8 @@ func newInit() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error { return runInit(cmd, o) },
 	}
 	f := cmd.Flags()
-	f.StringVarP(&o.config, "config", "c", "", "config file (default <dir>/"+brand.Command+".yaml)")
-	f.StringVarP(&o.dir, "dir", "d", brand.OutputDir, "output directory to write into (created if missing)")
+	f.StringVarP(&o.config, "config", "c", "", "config file (required unless --dir holds a "+brand.Command+".yaml)")
+	f.StringVarP(&o.dir, "dir", "d", "", "output directory to write into, created if missing (default "+brand.OutputDir+"/<project name>)")
 	f.BoolVar(&o.dryRun, "dry-run", false, "show architecture, file tree and diff; write nothing")
 	f.BoolVarP(&o.yes, "yes", "y", false, "do not ask for confirmation (non-interactive)")
 	f.StringVar(&o.archOut, "arch-out", "", "also write the architecture view to this file (.md = Mermaid, otherwise text)")
@@ -74,6 +74,9 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 	out := cmd.OutOrStdout()
 	in := bufio.NewReader(cmd.InOrStdin())
 	if o.config == "" {
+		if o.dir == "" {
+			return fmt.Errorf("pass --config <file> (see testdata/cases for examples), or --dir <folder> that contains %s.yaml", brand.Command)
+		}
 		o.config = filepath.Join(o.dir, brand.Command+".yaml")
 	}
 	raw, err := os.ReadFile(o.config)
@@ -95,6 +98,13 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 	if err != nil {
 		return err
 	}
+	if o.dir == "" {
+		// Default: one folder per project, so projects never mix.
+		if o.dir, err = engine.ProjectDir(brand.OutputDir, res); err != nil {
+			return err
+		}
+	}
+	fmt.Fprintf(out, "Output folder: %s\n\n", o.dir)
 
 	fmt.Fprintln(out, res.ArchitectureText())
 	if o.archOut != "" {

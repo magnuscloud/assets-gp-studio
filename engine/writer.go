@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -63,6 +64,24 @@ func SafeJoin(root, rel string) (string, error) {
 		return "", fmt.Errorf("%s: %w (target is a symlink)", rel, ErrOutsideRoot)
 	}
 	return target, nil
+}
+
+var projectDirRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
+
+// ProjectDir returns root/<project name>, the default output folder for one
+// project. The name is checked again here (the schema already restricts it)
+// because it becomes a path element, and an existing folder must not be a
+// symlink, so writes cannot be redirected out of root.
+func ProjectDir(root string, r *Result) (string, error) {
+	name := r.Pipeline.Project
+	if !projectDirRE.MatchString(name) {
+		return "", fmt.Errorf("project name %q cannot be used as a folder name", name)
+	}
+	dir := filepath.Join(root, name)
+	if fi, err := os.Lstat(dir); err == nil && (fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir()) {
+		return "", fmt.Errorf("%s: %w (not a plain folder)", dir, ErrOutsideRoot)
+	}
+	return dir, nil
 }
 
 func within(root, p string) bool {
