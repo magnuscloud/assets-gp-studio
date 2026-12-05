@@ -245,7 +245,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		Steps: []Step{{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"}},
 	}
 	if cloudAccess {
-		p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (see "+brand.Dir+"/aws-permissions.md). Not a secret; kept out of the repo so no account ID is committed."})
+		p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (see " + brand.Dir + "/aws-permissions.md). Not a secret; kept out of the repo so no account ID is committed."})
 		publish.Permissions = []string{"id-token:write"}
 		publish.Identity = "ci-push"
 		publish.Steps = append(publish.Steps, Step{ID: "cloud-login", Name: "Log in to AWS (OIDC, no stored keys)", Kind: StepCloudLogin,

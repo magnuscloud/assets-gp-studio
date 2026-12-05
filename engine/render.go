@@ -195,8 +195,8 @@ type tmplContext struct {
 	OIDC        struct{ Issuer, Subject, Audience string }
 	// RepoBlank: the CI repository was left blank; the trust subject shows
 	// a placeholder.
-	RepoBlank bool
-	Repository          string
+	RepoBlank  bool
+	Repository string
 }
 
 func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplContext {
