@@ -69,6 +69,9 @@ export interface Pipeline {
 export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep"; seed: boolean; content: string; diff?: string }
 export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; pipeline?: Pipeline; dir?: string; files?: FileView[] }
 export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; dir: string }
+export interface SavedProject { name: string; dir: string }
+/** ok=false: nothing saved, problems say why. ok=true: saved; problems must still be fixed before generating. */
+export interface SaveResult { ok: boolean; problems: Problem[]; file?: string }
 
 /** True in the browser edition (engine compiled to WebAssembly, no local server). */
 export const BROWSER_EDITION: boolean = __WASM__;
@@ -78,7 +81,14 @@ const serverApi = {
   schema: (config: Config) => call<Schema>("POST", "/api/schema", { config }),
   preview: (config: Config) => call<Preview>("POST", "/api/preview", { config }),
   apply: (config: Config) => call<ApplyResult>("POST", "/api/apply", { config, architecture_approved: true }),
+  projects: () => call<{ projects: SavedProject[] }>("GET", "/api/projects").then((r) => r.projects),
+  load: (name: string) => call<{ config: Config }>("POST", "/api/load", { name }).then((r) => r.config),
+  save: (config: Config) => call<SaveResult>("POST", "/api/save", { config }),
 };
+
+/** Browser edition: settings are kept in this browser's local storage. */
+const STORE_PREFIX = "secureflow.project.";
+const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 /** Browser edition: same calls, answered by the in-tab engine; "apply" offers a ZIP download. */
 const browserApi: typeof serverApi = {
@@ -91,6 +101,27 @@ const browserApi: typeof serverApi = {
     const outcome = await saveZip(z.filename, z.base64);
     if (outcome !== "saved") throw new Error(outcome === "declined" ? "Download cancelled." : "Downloads are not available in this view. Open the page on claude.ai in a desktop browser, or copy files from the Files step.");
     return { ok: true, written: [z.filename], dir: "your Downloads folder" };
+  },
+  projects: async () =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(STORE_PREFIX))
+      .map((k) => k.slice(STORE_PREFIX.length))
+      .filter((n) => NAME_RE.test(n))
+      .sort()
+      .map((name) => ({ name, dir: "this browser" })),
+  load: async (name) => {
+    const raw = localStorage.getItem(STORE_PREFIX + name);
+    if (!raw) throw new Error(`no saved settings for ${name}`);
+    return JSON.parse(raw);
+  },
+  save: async (config) => {
+    const name = config?.project?.name ?? "";
+    if (!NAME_RE.test(name)) {
+      return { ok: false, problems: [{ path: "project.name", message: "needed to save: lowercase letters, digits and hyphens, 2-63 characters" }] };
+    }
+    localStorage.setItem(STORE_PREFIX + name, JSON.stringify(config));
+    const p = await wasmApi.preview(config);
+    return { ok: true, problems: p.ok ? [] : (p.problems ?? []), file: "this browser's local storage" };
   },
 };
 

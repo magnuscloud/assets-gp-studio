@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -235,5 +236,82 @@ func TestApplyRejectsTraversalAndSymlinks(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
 		t.Fatal("file written through symlink outside the repo")
+	}
+}
+
+func TestSaveListLoadSettings(t *testing.T) {
+	dir := t.TempDir()
+	s, h := newTestServer(t, dir)
+	s.WritePerProject()
+	tok := withToken(s.Token())
+
+	// Incomplete settings are saved; what is still missing is reported.
+	partial := `{"config":{"project":{"name":"orders-api"},"cloud":{"provider":"aws"}}}`
+	w := do(h, s, "POST", "/api/save", partial, tok)
+	var sr saveResponse
+	json.Unmarshal(w.Body.Bytes(), &sr)
+	if w.Code != 200 || !sr.OK || len(sr.Problems) == 0 {
+		t.Fatalf("save partial: %d %s", w.Code, w.Body)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "orders-api", "secureflow.yaml")); err != nil {
+		t.Fatal(err)
+	}
+
+	// A complete config saves with no remaining problems.
+	w = do(h, s, "POST", "/api/save", goodConfig, tok)
+	json.Unmarshal(w.Body.Bytes(), &sr)
+	if !sr.OK || len(sr.Problems) != 0 {
+		t.Fatalf("save complete: %s", w.Body)
+	}
+
+	w = do(h, s, "GET", "/api/projects", "", tok)
+	var pr projectsResponse
+	json.Unmarshal(w.Body.Bytes(), &pr)
+	if len(pr.Projects) != 2 || pr.Projects[0].Name != "demo-app" || pr.Projects[1].Name != "orders-api" {
+		t.Fatalf("projects: %s", w.Body)
+	}
+
+	w = do(h, s, "POST", "/api/load", `{"name":"orders-api"}`, tok)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"orders-api"`) {
+		t.Fatalf("load: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, s, "POST", "/api/load", `{"name":"missing-app"}`, tok); w.Code != http.StatusNotFound {
+		t.Fatalf("load missing: %d", w.Code)
+	}
+}
+
+func TestSaveRejectsUnsafeNames(t *testing.T) {
+	dir := t.TempDir()
+	s, h := newTestServer(t, dir)
+	s.WritePerProject()
+	tok := withToken(s.Token())
+	for _, name := range []string{"", "../escape", "Upper", "a/b", ".."} {
+		body := `{"config":{"project":{"name":` + strconv.Quote(name) + `}}}`
+		w := do(h, s, "POST", "/api/save", body, tok)
+		if strings.Contains(w.Body.String(), `"ok":true`) {
+			t.Errorf("save accepted name %q: %s", name, w.Body)
+		}
+		if w := do(h, s, "POST", "/api/load", `{"name":`+strconv.Quote(name)+`}`, tok); w.Code == 200 {
+			t.Errorf("load accepted name %q", name)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(dir), "escape")); err == nil {
+		t.Fatal("wrote outside the output folder")
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	outside := t.TempDir()
+	os.Symlink(outside, filepath.Join(dir, "linked-app"))
+	w := do(h, s, "POST", "/api/save", `{"config":{"project":{"name":"linked-app"}}}`, tok)
+	if strings.Contains(w.Body.String(), `"ok":true`) {
+		t.Fatalf("save through symlinked folder accepted: %s", w.Body)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Fatal("wrote through a symlinked project folder")
+	}
+	w = do(h, s, "GET", "/api/projects", "", tok)
+	if strings.Contains(w.Body.String(), "linked-app") {
+		t.Fatalf("symlinked folder listed: %s", w.Body)
 	}
 }

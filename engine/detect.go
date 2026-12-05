@@ -161,7 +161,7 @@ func ConfigFile(cfg map[string]any) (File, error) {
 	if err != nil {
 		return File{}, err
 	}
-	head := "# " + brand.Name + " configuration. Re-generate with: " + brand.Command + " init\n"
+	head := "# " + brand.Name + " project settings. Edit in the UI (" + brand.Command + " ui) or here; generate with: " + brand.Command + " init --dir <this folder>\n"
 	return File{Path: ConfigFileName, Content: normalize(head + string(b))}, nil
 }
 

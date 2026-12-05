@@ -208,3 +208,10 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 
 2026-12-05 (owner): output location
 - Generated files are written to `output/<project name>/` under the folder the tool is run from (normally the root of this repo), not into a client repo. One folder per project, so projects never mix; an existing project folder that is a symlink is refused. Engineers review and customize them there and copy them into the project repo themselves. `--dir` still overrides. `output/` is git-ignored so client-specific files never enter this repo.
+
+2026-12-05 (owner): settings on the home page, saved locally
+- The UI's first page holds every project setting (the schema-generated form; the old separate Project and Options steps are merged). Steps are now Project → Architecture → Files → Apply.
+- A Save button (and Ctrl+S) writes the settings to `<project folder>/secureflow.yaml`, the same file `init` reads. Incomplete settings can be saved; only a valid project name is needed (it names the folder). What is still missing is listed and blocks only generation.
+- A "Saved projects" picker lists project folders with saved settings and reopens them. The page shows unsaved changes and warns before leaving with them.
+- API: `GET /api/projects`, `POST /api/load {name}`, `POST /api/save {config}`. The browser sends only a project name, never a path; names are validated and symlinked folders refused.
+- Browser edition: settings are saved in the browser's local storage.

@@ -73,7 +73,11 @@ var projectDirRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 // because it becomes a path element, and an existing folder must not be a
 // symlink, so writes cannot be redirected out of root.
 func ProjectDir(root string, r *Result) (string, error) {
-	name := r.Pipeline.Project
+	return ProjectDirFor(root, r.Pipeline.Project)
+}
+
+// ProjectDirFor is ProjectDir for a bare project name.
+func ProjectDirFor(root, name string) (string, error) {
 	if !projectDirRE.MatchString(name) {
 		return "", fmt.Errorf("project name %q cannot be used as a folder name", name)
 	}

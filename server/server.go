@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/http"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -105,6 +106,9 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/schema", s.schema)
 	api.HandleFunc("POST /api/preview", s.preview)
 	api.HandleFunc("POST /api/apply", s.apply)
+	api.HandleFunc("GET /api/projects", s.projects)
+	api.HandleFunc("POST /api/load", s.load)
+	api.HandleFunc("POST /api/save", s.save)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", s.guardAPI(api))
@@ -211,6 +215,10 @@ func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if s.perProject {
+		// dir is the output folder, not a project: its name is no project name.
+		d.Suggested["project"] = map[string]any{"name": ""}
 	}
 	writeJSON(w, http.StatusOK, infoResponse{
 		Name: brand.Name, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d, PerProject: s.perProject,
@@ -370,6 +378,107 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 		written = []string{}
 	}
 	writeJSON(w, http.StatusOK, applyResponse{OK: true, Written: written, Dir: dir})
+}
+
+// --- Saved project settings ----------------------------------------------
+//
+// Settings are saved as <project folder>/secureflow.yaml. In per-project
+// mode the folder is <dir>/<project name>; otherwise it is <dir> itself.
+// The browser only ever sends a project name, which is validated and
+// resolved inside dir; it never sends a path.
+
+func (s *Server) projectFolder(name string) (string, error) {
+	if !s.perProject {
+		return s.dir, nil
+	}
+	return engine.ProjectDirFor(s.dir, name)
+}
+
+type projectsResponse struct {
+	Projects []engine.SavedProject `json:"projects"`
+}
+
+func (s *Server) projects(w http.ResponseWriter, _ *http.Request) {
+	var list []engine.SavedProject
+	if s.perProject {
+		var err error
+		if list, err = engine.ListProjects(s.dir); err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	} else {
+		list = []engine.SavedProject{}
+		if cfg, err := engine.LoadSettings(s.dir); err == nil {
+			name, _ := engine.ProjectName(cfg)
+			list = append(list, engine.SavedProject{Name: name, Dir: s.dir})
+		}
+	}
+	writeJSON(w, http.StatusOK, projectsResponse{Projects: list})
+}
+
+type loadRequest struct {
+	Name string `json:"name"`
+}
+
+func (s *Server) load(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeErr(w, http.StatusRequestEntityTooLarge, "request too large")
+		return
+	}
+	var req loadRequest
+	if err := decodeJSON(body, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return
+	}
+	dir, err := s.projectFolder(req.Name)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	cfg, err := engine.LoadSettings(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		writeErr(w, http.StatusNotFound, "no saved settings for "+req.Name)
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"config": cfg})
+}
+
+type saveResponse struct {
+	OK bool `json:"ok"`
+	// Problems: when OK is false, why nothing was saved; when OK is true,
+	// what must still be fixed before files can be generated.
+	Problems []engine.Problem `json:"problems"`
+	File     string           `json:"file,omitempty"`
+}
+
+func (s *Server) save(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.readConfig(w, r)
+	if !ok {
+		return
+	}
+	name, err := engine.ProjectName(cfg)
+	if err != nil {
+		var ce *engine.ConfigError
+		errors.As(err, &ce)
+		writeJSON(w, http.StatusOK, saveResponse{OK: false, Problems: ce.Problems})
+		return
+	}
+	dir, err := s.projectFolder(name)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	problems, err := s.cat.SaveSettings(dir, cfg)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, saveResponse{OK: true, Problems: problems, File: filepath.Join(dir, engine.ConfigFileName)})
 }
 
 func decodeJSON(b []byte, v any) error {

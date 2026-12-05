@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Form, { type IChangeEvent } from "@rjsf/core";
 import validator from "./validator";
-import type { ErrorSchema, IconButtonProps, UiSchema } from "@rjsf/utils";
-import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type Info, type Preview, type Problem, type Schema } from "./api";
+import { getDefaultFormState, type ErrorSchema, type IconButtonProps, type UiSchema } from "@rjsf/utils";
+import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type Info, type Preview, type Problem, type SavedProject, type Schema } from "./api";
 import Architecture from "./Architecture";
 import Files from "./Files";
 import CodeView from "./CodeView";
 import { loadEngine } from "./wasm";
 
-const STEPS = ["Project", "Options", "Architecture", "Files", "Apply"] as const;
+const STEPS = ["Project", "Architecture", "Files", "Apply"] as const;
 const SECTION_ORDER = ["project", "ci", "language", "container", "security", "cloud", "registry", "mirror", "*"];
 const SELECTORS: Record<string, string> = { ci: "system", language: "id", cloud: "provider", registry: "type" };
 
@@ -49,6 +49,16 @@ function prune(data: Config, schema: Schema): Config {
   return out;
 }
 
+/** JSON with sorted keys, so two configs compare equal whatever the key order. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  if (v && typeof v === "object") return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable((v as any)[k])}`).join(",")}}`;
+  return JSON.stringify(v ?? null);
+}
+
+/** A config with the form's defaults filled in, for "unsaved changes" checks. */
+const fingerprint = (schema: Schema, cfg: Config) => stable(getDefaultFormState(validator, schema, cfg, schema));
+
 /** Turns server problems ("cloud.region") into rjsf errors shown next to fields. */
 function toErrorSchema(problems: Problem[]): ErrorSchema {
   const root: any = {};
@@ -76,13 +86,25 @@ export default function App() {
   const [engineLoaded, setEngineLoaded] = useState(!BROWSER_EDITION);
   const [progress, setProgress] = useState("");
 
-  const loadSchema = useCallback(async (cfg: Config) => {
+  // Saved settings: the list of saved projects, which one is open, and the
+  // fingerprint of what was last loaded or saved (to show unsaved changes).
+  const [projects, setProjects] = useState<SavedProject[]>([]);
+  const [current, setCurrent] = useState("");
+  const [baseline, setBaseline] = useState("");
+  const [saved, setSaved] = useState<{ file: string; at: string; remaining: number }>();
+
+  /** Loads the form for cfg. clean=true marks the result as "no unsaved changes". */
+  const loadSchema = useCallback(async (cfg: Config, clean = false) => {
     schemaFor.current = selectionKey(cfg);
     const s = await api.schema(cfg);
     delete s["$schema"]; // the server validates against 2020-12; the form only needs the shape
+    const pruned = prune(cfg, s);
     setSchema(s);
-    setConfig(prune(cfg, s));
+    setConfig(pruned);
+    if (clean) setBaseline(fingerprint(s, pruned));
   }, []);
+
+  const refreshProjects = useCallback(() => api.projects().then(setProjects), []);
 
   useEffect(() => {
     if (!token) return;
@@ -91,17 +113,89 @@ export default function App() {
       : Promise.resolve();
     start.then(() => api.info()).then(async (i) => {
       setInfo(i);
-      await loadSchema(i.detection.suggested);
+      if (i.detection.config) setCurrent(i.detection.config?.project?.name ?? "");
+      await loadSchema(i.detection.suggested, true);
+      await refreshProjects();
     }).catch((e) => setError(String(e.message ?? e)));
-  }, [token, loadSchema]);
+  }, [token, loadSchema, refreshProjects]);
+
+  const dirty = !!schema && baseline !== "" && fingerprint(schema, config) !== baseline;
+
+  // Warn before closing the tab with unsaved settings.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const resetDerived = () => {
+    setPreview(undefined);
+    setApproved(false);
+    setResult(undefined);
+  };
 
   const onChange = (e: IChangeEvent) => {
     const next = e.formData as Config;
     setConfig(next);
-    setPreview(undefined);
-    setApproved(false);
+    resetDerived();
     if (selectionKey(next) !== schemaFor.current) loadSchema(next).catch((err) => setError(String(err.message ?? err)));
   };
+
+  const confirmDiscard = () => !dirty || window.confirm("You have unsaved changes. Discard them?");
+
+  const openProject = async (name: string) => {
+    if (!confirmDiscard()) return;
+    setError(undefined);
+    setProblems([]);
+    setSaved(undefined);
+    resetDerived();
+    try {
+      if (name === "") {
+        const fresh = structuredClone(info?.detection.suggested ?? {});
+        if (info?.per_project || BROWSER_EDITION) fresh.project = { name: "" };
+        await loadSchema(fresh, true);
+      } else {
+        await loadSchema(await api.load(name), true);
+      }
+      setCurrent(name);
+    } catch (e: any) {
+      setError(String(e.message ?? e));
+    }
+  };
+
+  const runSave = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const r = await api.save(config);
+      setProblems(r.problems);
+      if (r.ok && schema) {
+        setBaseline(fingerprint(schema, config));
+        setSaved({ file: r.file ?? "", at: new Date().toLocaleTimeString(), remaining: r.problems.length });
+        setCurrent(config.project?.name ?? "");
+        await refreshProjects();
+      }
+    } catch (e: any) {
+      setError(String(e.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Ctrl+S / Cmd+S saves on the settings page.
+  const saveRef = useRef(runSave);
+  saveRef.current = runSave;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && step === 0) {
+        e.preventDefault();
+        saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step]);
 
   const runPreview = async () => {
     setBusy(true);
@@ -110,7 +204,7 @@ export default function App() {
       const p = await api.preview(config);
       setPreview(p);
       setProblems(p.problems ?? []);
-      if (p.ok) setStep(2);
+      if (p.ok) setStep(1);
     } catch (e: any) {
       setError(String(e.message ?? e));
     } finally {
@@ -125,8 +219,16 @@ export default function App() {
       const r = await api.apply(config);
       if (!r.ok) {
         setProblems(r.problems ?? []);
-        setStep(1);
-      } else setResult(r);
+        setStep(0);
+      } else {
+        setResult(r);
+        if (!BROWSER_EDITION && schema) {
+          // Apply also writes the settings file.
+          setBaseline(fingerprint(schema, config));
+          setCurrent(config.project?.name ?? "");
+          await refreshProjects();
+        }
+      }
     } catch (e: any) {
       setError(String(e.message ?? e));
     } finally {
@@ -137,7 +239,14 @@ export default function App() {
   const extraErrors = useMemo(() => toErrorSchema(problems), [problems]);
   const uiSchema = useMemo(() => (schema ? buildUiSchema(schema) : {}), [schema]);
   const pending = (preview?.files ?? []).filter((f) => f.status === "create" || f.status === "update").length;
-  const canGo = (i: number) => i <= 1 || (i === 2 && !!preview?.ok) || (i >= 3 && approved && !!preview?.ok);
+  const canGo = (i: number) => i === 0 || (i === 1 && !!preview?.ok) || (i >= 2 && approved && !!preview?.ok);
+  const saveStatus = dirty
+    ? <span className="unsaved">● Unsaved changes</span>
+    : saved
+      ? <span className="saved-ok">✔ Saved at {saved.at}{saved.remaining > 0 ? ` · ${saved.remaining} setting${saved.remaining === 1 ? "" : "s"} still needed before generating` : ""}</span>
+      : current
+        ? <span className="muted">No unsaved changes</span>
+        : <span className="muted">Not saved yet</span>;
 
   if (!token) {
     return (
@@ -178,46 +287,40 @@ export default function App() {
       {error && <div className="error" role="alert">{error}</div>}
 
       <main className="content">
-        {step === 0 && d && BROWSER_EDITION && (
-          <section aria-label="Project">
-            <h2>Project</h2>
-            <p>{info?.privacy}</p>
-            <p>
-              This is the browser edition of SecureFlow: the same engine and templates as the desktop tool, running inside this page.
-              It cannot read your repository, so you fill in the details on the next screen, and at the end you download the
-              generated files as a ZIP to unpack into the root of your repository.
-            </p>
-            <p className="muted">Until the tool is approved for client work, use fake or already-approved values only (for example <code>example-org/demo-app</code>).</p>
-            <div className="actions"><button className="primary" onClick={() => setStep(1)}>Continue to options</button></div>
-          </section>
-        )}
-
-        {step === 0 && d && !BROWSER_EDITION && (
-          <section aria-label="Project">
-            <h2>Project</h2>
-            <p className="muted">{info?.privacy}</p>
-            <table className="kv">
-              <tbody>
-                <tr><th>Output folder</th><td><code>{d.dir}</code> <span className="muted small">({info?.per_project ? "each project goes into its own subfolder named after the project; " : ""}files are written only inside this folder; restart with <code>--dir</code> to change it)</span></td></tr>
-                <tr><th>Language</th><td>{d.language ?? <span className="muted">not detected</span>}</td></tr>
-                <tr><th>CI system</th><td>{d.ci ?? <span className="muted">not detected</span>}</td></tr>
-                <tr><th>GitHub repository</th><td>{d.repository ?? <span className="muted">no GitHub remote found</span>}</td></tr>
-                <tr><th>Dockerfile</th><td>{d.has_dockerfile ? "found (kept unless you choose to generate one)" : "none: a hardened one will be generated"}</td></tr>
-                <tr><th>Existing pipelines</th><td>{d.existing_pipelines.length ? <>{d.existing_pipelines.map((p) => <div key={p}><code>{p}</code></div>)}<span className="muted small">Left as they are. SecureFlow adds its own workflow next to them; remove old ones when you are ready.</span></> : <span className="muted">none</span>}</td></tr>
-                <tr><th>Saved settings</th><td>{d.config ? <>loaded from <code>secureflow.yaml</code></> : d.config_error ? <span className="bad">{d.config_error}</span> : <span className="muted">none, using detected values</span>}</td></tr>
-              </tbody>
-            </table>
-            <div className="actions"><button className="primary" onClick={() => setStep(1)}>Continue to options</button></div>
-          </section>
-        )}
-
-        {step === 1 && schema && (
-          <section aria-label="Options">
-            <h2>Options</h2>
-            <p className="muted">Fields come from each template's JSON Schema; the CLI asks the same questions.</p>
+        {step === 0 && d && schema && (
+          <section aria-label="Project settings">
+            <div className="home-head">
+              <div>
+                <h2>Project settings</h2>
+                <p className="muted">
+                  Every setting for this project. <b>Save</b> keeps them {BROWSER_EDITION
+                    ? <>in this browser</>
+                    : <>in <code>{info?.per_project ? `${d.dir}/<project name>` : d.dir}/secureflow.yaml</code>, the same file <code>secureflow init</code> reads</>}.
+                </p>
+              </div>
+              <label className="picker">
+                <span>Saved projects</span>
+                <select value={current} onChange={(e) => openProject(e.target.value)} aria-label="Saved projects">
+                  <option value="">New project</option>
+                  {projects.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+                </select>
+              </label>
+            </div>
+            {BROWSER_EDITION && (
+              <p className="muted small">
+                Browser edition: the engine runs inside this page and cannot read your repository. Settings stay in this browser; at the end you
+                download the generated files as a ZIP. Until the tool is approved for client work, use fake or already-approved values only.
+              </p>
+            )}
+            {!BROWSER_EDITION && !info?.per_project && (d.language || d.repository || d.existing_pipelines.length > 0) && (
+              <p className="muted small">
+                Detected in <code>{d.dir}</code>: {[d.language && `language ${d.language}`, d.repository && `repository ${d.repository}`, d.existing_pipelines.length > 0 && `${d.existing_pipelines.length} existing pipeline file(s), left as they are`].filter(Boolean).join(" · ")}
+              </p>
+            )}
+            {d.config_error && <div className="error" role="alert">Saved settings could not be read: {d.config_error}</div>}
             {problems.length > 0 && (
-              <div className="error" role="alert">
-                <b>Please fix:</b>
+              <div className={saved && !dirty ? "warnings" : "error"} role="alert">
+                <b>{saved && !dirty ? "Saved. Still needed before files can be generated:" : "Please fix:"}</b>
                 <ul>{problems.map((p) => <li key={p.path + p.message}><code>{p.path || "config"}</code>: {p.message}</li>)}</ul>
               </div>
             )}
@@ -232,31 +335,35 @@ export default function App() {
               noHtml5Validate
               showErrorList={false}
             />
-            <div className="actions"><button className="primary" disabled={busy} onClick={runPreview}>{busy ? "Checking…" : "Preview architecture"}</button></div>
+            <div className="savebar">
+              <div className="status" role="status">{saveStatus}</div>
+              <button onClick={runSave} disabled={busy} title="Save settings (Ctrl+S)">{busy ? "Saving…" : "Save"}</button>
+              <button className="primary" disabled={busy} onClick={runPreview}>{busy ? "Checking…" : "Preview architecture"}</button>
+            </div>
           </section>
         )}
 
-        {step === 2 && preview?.pipeline && (
+        {step === 1 && preview?.pipeline && (
           <>
             <Architecture pipeline={preview.pipeline} text={preview.architecture ?? ""} />
             <div className="actions">
-              <button onClick={() => setStep(1)}>Back to options</button>
-              <button className="primary" onClick={() => { setApproved(true); setStep(3); }}>Confirm architecture</button>
+              <button onClick={() => setStep(0)}>Back to settings</button>
+              <button className="primary" onClick={() => { setApproved(true); setStep(2); }}>Confirm architecture</button>
+            </div>
+          </>
+        )}
+
+        {step === 2 && preview?.files && (
+          <>
+            <Files files={preview.files} />
+            <div className="actions">
+              <button onClick={() => setStep(1)}>Back to architecture</button>
+              <button className="primary" disabled={pending === 0} onClick={() => setStep(3)}>{pending ? `Review and apply ${pending} changes` : "Nothing to change"}</button>
             </div>
           </>
         )}
 
         {step === 3 && preview?.files && (
-          <>
-            <Files files={preview.files} />
-            <div className="actions">
-              <button onClick={() => setStep(2)}>Back to architecture</button>
-              <button className="primary" disabled={pending === 0} onClick={() => setStep(4)}>{pending ? `Review and apply ${pending} changes` : "Nothing to change"}</button>
-            </div>
-          </>
-        )}
-
-        {step === 4 && preview?.files && (
           <section aria-label="Apply">
             <h2>Apply</h2>
             {!result ? (
@@ -278,7 +385,7 @@ export default function App() {
                   ))}
                 </ul>
                 <div className="actions">
-                  <button onClick={() => setStep(3)}>Back to files</button>
+                  <button onClick={() => setStep(2)}>Back to files</button>
                   <button className="primary" disabled={busy} onClick={runApply}>{busy ? "Preparing…" : BROWSER_EDITION ? "Download ZIP" : "Write files"}</button>
                 </div>
               </>

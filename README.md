@@ -29,9 +29,16 @@ Or use the local web UI (same engine, same output):
 ```
 
 It listens on 127.0.0.1 only, opens your browser with a one-time key in the
-link, and can write only inside the output folder. Steps: Project → Options
-(forms built from the template schemas) → Architecture (confirm) → Files
-(content and diff) → Apply.
+link, and can write only inside the output folder. Steps: Project (all
+settings, built from the template schemas, with **Save**) → Architecture
+(confirm) → Files (content and diff) → Apply.
+
+**Save** (or Ctrl+S) stores the settings in `output/<project name>/secureflow.yaml`,
+even if some are still missing; the page lists what is still needed before
+files can be generated. Reopen any project from **Saved projects**. The page
+warns before you leave with unsaved changes. The CLI reads the same file:
+`secureflow init --dir output/<project name>`. (The browser edition keeps
+saved settings in the browser's local storage.)
 
 `init` shows the pipeline architecture first, then the file tree and a diff,
 and writes only after you confirm (or with `--yes`). `--arch-out arch.md`
