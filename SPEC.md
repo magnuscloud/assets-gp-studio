@@ -40,6 +40,8 @@ Outputs: generated pipeline files, `.secureflow/policy.yaml`, OIDC role setup (T
 
 **DECIDED (2026-12-04, owner):** CI systems: GitHub Actions, GitLab CI, Azure DevOps Pipelines, Jenkins. Deploy targets (AWS): EC2, Lambda, ECS, EKS. Languages for v1: Java (Maven) and Node; more later.
 
+**DECIDED (2026-12-05, owner):** packages and deploy targets are listed in the 2026-12-05 "CI/CD layout, packages and deploy targets" entry of the decisions log (section 12). Pipelines only deploy updated packages; the target infrastructure already exists, created by other IaC.
+
 Delivered in milestones (see section 8); each milestone works end to end with golden tests before the next starts.
 
 ## 4. Architecture
@@ -142,6 +144,9 @@ Do step 1 and 2 first and show the owner generated output before building the UI
 3. Which CI systems and languages the first clients use (drives template order).
 4. Where the repo will live (approved GitHub Enterprise?) and how releases will be distributed.
 5. Which scanners to standardize on (e.g. Semgrep vs CodeQL for SAST, Trivy vs Grype for images).
+6. **OPEN (2026-12-05):** With target infrastructure owned by other IaC, should SecureFlow still generate the CI identity Terraform (`infra/secureflow/aws-ci.tf`: OIDC provider, CI role, ECR repository, KMS signing key), or only reference it (role ARNs and key alias as CI variables, plus a policy document listing the exact permissions each role needs, for the platform team's IaC)? Recommended: reference only, with the Terraform kept as an optional "example identity" file.
+7. **OPEN (2026-12-05):** Candidate stage details. Recommended defaults: candidate repository separate from the release repository (e.g. `<name>-candidate`, or an Artifactory `-candidate` repo); dev smoke test = HTTP health-check URL with an optional test command; CD starts automatically after CI promotes, with GitHub environment approvals before INT and before PROD.
+8. **OPEN (2026-12-05):** Build order for the targets. Recommended: ECS, then EKS (Argo CD, Flux), then zip packages with Lambda, EC2 and AMI, then static sites.
 
 ## 12. Decisions log
 
@@ -240,3 +245,29 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - `ci.repository` is optional. Left blank, the AWS Terraform declares a required input `github_repository` (validated as owner/name, no default) and the OIDC trust subject reads it: `repo:${var.github_repository}:ref:refs/heads/<branch>`. Terraform cannot apply without it, so the role never trusts an open or guessed repository. The CI module names this input (`oidc.repository_key`, `repository_input`, `repository_hint` in module.yaml), so other CI systems can do the same.
 - Harbor and OCI `host` and `repository` are optional. Left blank, the publish job reads them from the CI variables `SECUREFLOW_REGISTRY_HOST` and `SECUREFLOW_REGISTRY_REPOSITORY` (listed in NEXT_STEPS). ECR's repository still defaults to the project name. The model carries `RegistryHostVar`, `RepositoryVar` and `CIRepositoryInput`; `EnvVar.Var` renders as a CI variable reference.
 - Golden case `gha-node-harbor-blank` covers all of these left blank.
+
+2026-12-05 (owner): CI/CD layout, packages and deploy targets
+- **Scope:** pipelines deploy updated packages only. The target infrastructure (clusters, services, functions, Auto Scaling groups, buckets, CloudFront distributions) already exists, created and owned by other IaC. Generated pipelines never create or change it; they take its names and ARNs as settings or CI variables.
+- **Layout (owner's flow, adopted):**
+  - CI (on push to the default branch): build and test → security scans → build package (+ package scan, SBOM) → push to a **candidate** location → deploy to **DEV** by digest + smoke test → only if DEV passes, **promote**: sign, attest SBOM, and copy the same digest/file to the **release** location.
+  - CD (separate pipeline): take the released package, verify signature and SBOM, deploy to **INT**, then **PROD**, each behind an environment approval.
+  - Build once: DEV, INT and PROD run the identical package (same digest or checksum). Pull requests build and scan but never deploy.
+  - Identities: CI role = push candidate, deploy DEV, sign, promote. INT and PROD deploy roles are separate and used only by CD; CI never holds INT/PROD access. OIDC everywhere, no stored cloud keys.
+- **Packages:**
+  - Container image → container registry (ECR, Harbor, other OCI). Signed with Cosign (KMS key).
+  - Zip → Artifactory (generic repository). Signed with `cosign sign-blob` (KMS key); signature, SBOM and checksum stored next to the zip.
+  - AMI → baked by Packer from the released zip, in CD; records the zip's checksum. An AMI is a package, not a deploy target.
+  - Static site bundle → zip in Artifactory (same signing as zips).
+  - Optional: Helm chart as an OCI artifact for EKS.
+- **Deploy targets (AWS):**
+  | Target | Package | Deploy step |
+  |---|---|---|
+  | ECS | image | new task definition revision with the image digest, update service, wait for steady state |
+  | EKS | image (+ Helm chart) | GitOps: update the image digest in the environment's manifests; Argo CD or Flux syncs. The pipeline holds no cluster credentials |
+  | Lambda | zip or image | update function code, publish a version, move the environment alias |
+  | EC2 (in place) | zip | SSM Run Command or CodeDeploy pulls the zip on the instances |
+  | EC2 via AMI | AMI | new launch template version, Auto Scaling group instance refresh |
+  | Static site | site bundle | sync to the S3 bucket, CloudFront invalidation |
+- **Per target, as settings (not new targets):** rollout strategy (rolling default; blue/green for ECS and ASG; canary for Lambda via alias weights), automatic rollback on failed health checks (ECS circuit breaker, ASG refresh rollback, Lambda alias, previous S3 version), optional database-migration step before deploy (separate role).
+- **Not in scope for now:** App Runner, Elastic Beanstalk, Batch, Docker on plain EC2, library publishing.
+- Open items: section 11, questions 6-8.
