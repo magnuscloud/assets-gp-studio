@@ -1,32 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Form, { type IChangeEvent } from "@rjsf/core";
 import validator from "./validator";
-import { getDefaultFormState, type ErrorSchema, type IconButtonProps, type UiSchema } from "@rjsf/utils";
+import type { IconButtonProps } from "@rjsf/utils";
 import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type Info, type Preview, type Problem, type SavedProject, type Schema } from "./api";
 import Architecture from "./Architecture";
 import Files from "./Files";
 import CodeView from "./CodeView";
+import Home from "./Home";
+import Review from "./Review";
 import { loadEngine } from "./wasm";
+import {
+  fingerprint, pageSchema, pageUiSchema, problemsIn, prune, sectionsFor, selectionKey, SELECTORS, toErrorSchema, withDefaults, withoutProjectValues,
+} from "./settings";
 
-const STEPS = ["Project", "Architecture", "Files", "Apply"] as const;
-const SECTION_ORDER = ["project", "ci", "language", "container", "security", "cloud", "registry", "mirror", "*"];
-const SELECTORS: Record<string, string> = { ci: "system", language: "id", cloud: "provider", registry: "type" };
-
-/**
- * Field order inside each section: the module selector, then required fields,
- * then other choices, with on/off switches last. Derived from the schema, so
- * new modules need no UI changes.
- */
-function buildUiSchema(schema: Schema): UiSchema {
-  const ui: UiSchema = { "ui:order": SECTION_ORDER, "ui:submitButtonOptions": { norender: true } };
-  for (const [sec, def] of Object.entries<any>(schema.properties ?? {})) {
-    if (!def.properties) continue;
-    const req = new Set<string>(def.required ?? []);
-    const rank = (k: string) => (k === SELECTORS[sec] ? 0 : req.has(k) ? 1 : def.properties[k].type === "boolean" ? 3 : 2);
-    ui[sec] = { "ui:order": Object.keys(def.properties).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)) };
-  }
-  return ui;
-}
+type View = "home" | "settings" | "architecture" | "files" | "apply";
+const STEPS: { view: View; label: string }[] = [
+  { view: "settings", label: "Settings" },
+  { view: "architecture", label: "Architecture" },
+  { view: "files", label: "Files" },
+  { view: "apply", label: "Apply" },
+];
+const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 /** rjsf's default add/remove buttons use an icon font this page does not load; use text. */
 const textButton = (label: string) => (props: IconButtonProps) => (
@@ -34,45 +28,13 @@ const textButton = (label: string) => (props: IconButtonProps) => (
 );
 const FORM_TEMPLATES = { ButtonTemplates: { AddButton: textButton("+ Add"), RemoveButton: textButton("Remove") } };
 
-/** Which modules a config selects; a change means the form's schema must be refetched. */
-const selectionKey = (c: Config) => Object.entries(SELECTORS).map(([s, k]) => c?.[s]?.[k] ?? "").join("|");
-
-/** Drops values the current schema does not define (e.g. Java options after switching to Node). */
-function prune(data: Config, schema: Schema): Config {
-  const out: Config = {};
-  for (const [sec, def] of Object.entries<any>(schema.properties ?? {})) {
-    if (data[sec] === undefined) continue;
-    if (def.type === "object" && def.properties && typeof data[sec] === "object") {
-      out[sec] = Object.fromEntries(Object.entries(data[sec]).filter(([k]) => k in def.properties));
-    } else out[sec] = data[sec];
-  }
-  return out;
-}
-
-/** JSON with sorted keys, so two configs compare equal whatever the key order. */
-function stable(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
-  if (v && typeof v === "object") return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable((v as any)[k])}`).join(",")}}`;
-  return JSON.stringify(v ?? null);
-}
-
-/** A config with the form's defaults filled in, for "unsaved changes" checks. */
-const fingerprint = (schema: Schema, cfg: Config) => stable(getDefaultFormState(validator, schema, cfg, schema));
-
-/** Turns server problems ("cloud.region") into rjsf errors shown next to fields. */
-function toErrorSchema(problems: Problem[]): ErrorSchema {
-  const root: any = {};
-  for (const p of problems) {
-    let node = root;
-    for (const part of p.path ? p.path.split(".") : []) node = node[part] ??= {};
-    (node.__errors ??= []).push(p.message);
-  }
-  return root;
-}
+const errText = (e: any) => String(e?.message ?? e);
 
 export default function App() {
   const [token] = useState(() => initToken());
-  const [step, setStep] = useState(0);
+  const [view, setView] = useState<View>("home");
+  const [page, setPage] = useState(0); // wizard page; pages.length is the Review page
+  const [checked, setChecked] = useState<Set<string>>(new Set()); // pages whose errors are shown
   const [info, setInfo] = useState<Info>();
   const [schema, setSchema] = useState<Schema>();
   const [config, setConfig] = useState<Config>({});
@@ -82,29 +44,36 @@ export default function App() {
   const [result, setResult] = useState<ApplyResult>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
   const schemaFor = useRef("");
   const [engineLoaded, setEngineLoaded] = useState(!BROWSER_EDITION);
   const [progress, setProgress] = useState("");
 
-  // Saved settings: the list of saved projects, which one is open, and the
-  // fingerprint of what was last loaded or saved (to show unsaved changes).
+  // Saved settings: saved projects, which one is open, and the fingerprint of
+  // what was last loaded or saved (to show unsaved changes).
   const [projects, setProjects] = useState<SavedProject[]>([]);
+  const [defaults, setDefaults] = useState<Config | null>(null);
   const [current, setCurrent] = useState("");
   const [baseline, setBaseline] = useState("");
-  const [saved, setSaved] = useState<{ file: string; at: string; remaining: number }>();
+  const [saved, setSaved] = useState<{ at: string }>();
+
+  const canUseDefaults = BROWSER_EDITION || !!info?.per_project;
 
   /** Loads the form for cfg. clean=true marks the result as "no unsaved changes". */
   const loadSchema = useCallback(async (cfg: Config, clean = false) => {
     schemaFor.current = selectionKey(cfg);
     const s = await api.schema(cfg);
-    delete s["$schema"]; // the server validates against 2020-12; the form only needs the shape
+    delete s["$schema"]; // the engine validates against 2020-12; the form only needs the shape
     const pruned = prune(cfg, s);
     setSchema(s);
     setConfig(pruned);
     if (clean) setBaseline(fingerprint(s, pruned));
   }, []);
 
-  const refreshProjects = useCallback(() => api.projects().then(setProjects), []);
+  const refreshHome = useCallback(async () => {
+    setProjects(await api.projects());
+    setDefaults(await api.defaults().catch(() => null));
+  }, []);
 
   useEffect(() => {
     if (!token) return;
@@ -113,13 +82,14 @@ export default function App() {
       : Promise.resolve();
     start.then(() => api.info()).then(async (i) => {
       setInfo(i);
-      if (i.detection.config) setCurrent(i.detection.config?.project?.name ?? "");
       await loadSchema(i.detection.suggested, true);
-      await refreshProjects();
-    }).catch((e) => setError(String(e.message ?? e)));
-  }, [token, loadSchema, refreshProjects]);
+      await refreshHome();
+    }).catch((e) => setError(errText(e)));
+  }, [token, loadSchema, refreshHome]);
 
-  const dirty = !!schema && baseline !== "" && fingerprint(schema, config) !== baseline;
+  const pages = useMemo(() => (schema ? sectionsFor(schema) : []), [schema]);
+  const reviewPage = pages.length;
+  const dirty = view !== "home" && !!schema && baseline !== "" && fingerprint(schema, config) !== baseline;
 
   // Warn before closing the tab with unsaved settings.
   useEffect(() => {
@@ -135,118 +105,199 @@ export default function App() {
     setResult(undefined);
   };
 
-  const onChange = (e: IChangeEvent) => {
-    const next = e.formData as Config;
-    setConfig(next);
-    resetDerived();
-    if (selectionKey(next) !== schemaFor.current) loadSchema(next).catch((err) => setError(String(err.message ?? err)));
-  };
-
   const confirmDiscard = () => !dirty || window.confirm("You have unsaved changes. Discard them?");
 
-  const openProject = async (name: string) => {
-    if (!confirmDiscard()) return;
-    setError(undefined);
-    setProblems([]);
-    setSaved(undefined);
-    resetDerived();
-    try {
-      if (name === "") {
-        const fresh = structuredClone(info?.detection.suggested ?? {});
-        if (info?.per_project || BROWSER_EDITION) fresh.project = { name: "" };
-        await loadSchema(fresh, true);
-      } else {
-        await loadSchema(await api.load(name), true);
-      }
-      setCurrent(name);
-    } catch (e: any) {
-      setError(String(e.message ?? e));
-    }
-  };
-
-  const runSave = async () => {
+  /** Wraps an async action with the busy flag and error reporting. */
+  const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(undefined);
     try {
-      const r = await api.save(config);
-      setProblems(r.problems);
-      if (r.ok && schema) {
-        setBaseline(fingerprint(schema, config));
-        setSaved({ file: r.file ?? "", at: new Date().toLocaleTimeString(), remaining: r.problems.length });
-        setCurrent(config.project?.name ?? "");
-        await refreshProjects();
-      }
-    } catch (e: any) {
-      setError(String(e.message ?? e));
+      await fn();
+    } catch (e) {
+      setError(errText(e));
     } finally {
       setBusy(false);
     }
   };
 
-  // Ctrl+S / Cmd+S saves on the settings page.
+  /** Opens the wizard on cfg. Existing projects are checked at once so every page shows its status. */
+  const startProject = async (cfg: Config, name: string, existing: boolean) => {
+    resetDerived();
+    setSaved(undefined);
+    setNotice(undefined);
+    await loadSchema(cfg, true);
+    setCurrent(name);
+    setPage(0);
+    if (existing) {
+      const p = await api.preview(cfg);
+      setProblems(p.problems ?? []);
+      setChecked(new Set(sectionsFor(await api.schema(cfg)).map((s) => s.id)));
+    } else {
+      setProblems([]);
+      setChecked(new Set());
+    }
+    setView("settings");
+    window.scrollTo(0, 0);
+  };
+
+  const newProject = () => run(async () => {
+    const base = structuredClone(defaults ?? info?.detection.suggested ?? {});
+    if (canUseDefaults) base.project = { ...(base.project ?? {}), name: "" };
+    await startProject(base, "", false);
+  });
+  const openProject = (name: string) => run(async () => startProject(await api.load(name), name, true));
+  const copyProject = (name: string) => run(async () => startProject(withoutProjectValues(await api.load(name)), "", false));
+
+  const goHome = () => {
+    if (!confirmDiscard()) return;
+    setView("home");
+    setError(undefined);
+    refreshHome().catch((e) => setError(errText(e)));
+  };
+
+  const onChange = (e: IChangeEvent) => {
+    const next = { ...config, ...(e.formData as Config) };
+    setConfig(next);
+    resetDerived();
+    setSaved(undefined);
+    if (selectionKey(next) !== schemaFor.current) loadSchema(next).catch((err) => setError(errText(err)));
+  };
+
+  /** Saves when there is something to save and a valid name, then returns what still stops generation. */
+  const saveAndCheck = async (force = false): Promise<Problem[]> => {
+    const name = config.project?.name ?? "";
+    if ((dirty || force) && NAME_RE.test(name)) {
+      const r = await api.save(config);
+      if (r.ok && schema) {
+        setBaseline(fingerprint(schema, config));
+        setSaved({ at: new Date().toLocaleTimeString() });
+        setCurrent(name);
+      }
+      setProblems(r.problems);
+      return r.problems;
+    }
+    const p = await api.preview(config);
+    setProblems(p.problems ?? []);
+    return p.problems ?? [];
+  };
+
+  const runSave = () => run(async () => {
+    const name = config.project?.name ?? "";
+    if (!NAME_RE.test(name)) {
+      setProblems([{ path: "project.name", message: "needed to save: lowercase letters, digits and hyphens, 2-63 characters" }]);
+      setChecked((c) => new Set(c).add(pages[0].id));
+      setPage(0);
+      return;
+    }
+    await saveAndCheck(true);
+  });
+
+  const goPage = (i: number) => run(async () => {
+    if (i === reviewPage) {
+      await saveAndCheck();
+      setChecked(new Set(pages.map((p) => p.id)));
+    }
+    setPage(i);
+    window.scrollTo(0, 0);
+  });
+
+  /** Next: save, check this page, and move on only if it has nothing to fix. */
+  const next = () => run(async () => {
+    const found = await saveAndCheck();
+    const pg = pages[page];
+    setChecked((c) => new Set(c).add(pg.id));
+    if (problemsIn(found, pg, page === 0).length === 0) {
+      const to = page + 1;
+      if (to === reviewPage) setChecked(new Set(pages.map((p) => p.id)));
+      setPage(to);
+      window.scrollTo(0, 0);
+    }
+  });
+
+  // Ctrl+S / Cmd+S saves while editing settings.
   const saveRef = useRef(runSave);
   saveRef.current = runSave;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && step === 0) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && view === "settings") {
         e.preventDefault();
         saveRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [step]);
+  }, [view]);
 
-  const runPreview = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const p = await api.preview(config);
-      setPreview(p);
-      setProblems(p.problems ?? []);
-      if (p.ok) setStep(1);
-    } catch (e: any) {
-      setError(String(e.message ?? e));
-    } finally {
-      setBusy(false);
+  const firstPageWithProblems = (ps: Problem[]) => Math.max(0, pages.findIndex((pg, i) => problemsIn(ps, pg, i === 0).length > 0));
+
+  const runPreview = () => run(async () => {
+    await saveAndCheck();
+    const p = await api.preview(config);
+    setPreview(p);
+    setProblems(p.problems ?? []);
+    if (p.ok) setView("architecture");
+    else setPage(firstPageWithProblems(p.problems ?? []));
+  });
+
+  const useAsDefaults = () => run(async () => {
+    if (!schema) return;
+    const d = withoutProjectValues(withDefaults(schema, config));
+    const where = await api.setDefaults(d);
+    setDefaults(d);
+    setNotice(`New projects will now start with these settings (saved in ${where}). Project name, repository and image name are left out.`);
+  });
+
+  const clearDefaults = () => run(async () => {
+    if (!window.confirm("New projects will start from the built-in defaults again. Continue?")) return;
+    await api.setDefaults(null);
+    setDefaults(null);
+  });
+
+  const runApply = () => run(async () => {
+    const r = await api.apply(config);
+    if (!r.ok) {
+      setProblems(r.problems ?? []);
+      setPage(firstPageWithProblems(r.problems ?? []));
+      setView("settings");
+      return;
     }
-  };
-
-  const runApply = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const r = await api.apply(config);
-      if (!r.ok) {
-        setProblems(r.problems ?? []);
-        setStep(0);
-      } else {
-        setResult(r);
-        if (!BROWSER_EDITION && schema) {
-          // Apply also writes the settings file.
-          setBaseline(fingerprint(schema, config));
-          setCurrent(config.project?.name ?? "");
-          await refreshProjects();
-        }
-      }
-    } catch (e: any) {
-      setError(String(e.message ?? e));
-    } finally {
-      setBusy(false);
+    setResult(r);
+    if (!BROWSER_EDITION && schema) {
+      // Apply also writes the settings file.
+      setBaseline(fingerprint(schema, config));
+      setCurrent(config.project?.name ?? "");
     }
-  };
+  });
 
-  const extraErrors = useMemo(() => toErrorSchema(problems), [problems]);
-  const uiSchema = useMemo(() => (schema ? buildUiSchema(schema) : {}), [schema]);
+  const pg = page < reviewPage ? pages[page] : undefined;
+  const pgSchema = useMemo(() => (schema && pg ? pageSchema(schema, pg) : undefined), [schema, pg]);
+  const pgUi = useMemo(() => (schema && pg ? pageUiSchema(schema, pg) : {}), [schema, pg]);
+  const pgData = useMemo(() => (pg ? Object.fromEntries(pg.keys.filter((k) => config[k] !== undefined).map((k) => [k, config[k]])) : {}), [pg, config]);
+  const pgErrors = useMemo(() => (pg && checked.has(pg.id) ? toErrorSchema(problemsIn(problems, pg, page === 0)) : {}), [pg, checked, problems, page]);
+  const full = useMemo(() => (schema ? withDefaults(schema, config) : {}), [schema, config]);
   const pending = (preview?.files ?? []).filter((f) => f.status === "create" || f.status === "update").length;
-  const canGo = (i: number) => i === 0 || (i === 1 && !!preview?.ok) || (i >= 2 && approved && !!preview?.ok);
+  const canGo = (v: View) => v === "settings" || (v === "architecture" && !!preview?.ok) || ((v === "files" || v === "apply") && approved && !!preview?.ok);
+
+  const d = info?.detection;
+  const where = BROWSER_EDITION ? "this browser" : info?.per_project ? `${d?.dir}/<project>/secureflow.yaml` : `${d?.dir}/secureflow.yaml`;
+  const defaultsSummary = useMemo(() => {
+    if (!defaults || !schema) return "";
+    return Object.entries(SELECTORS)
+      .map(([s, k]) => {
+        const id = defaults?.[s]?.[k];
+        return schema.properties?.[s]?.properties?.[k]?.oneOf?.find((o: any) => o.const === id)?.title ?? id;
+      })
+      .filter(Boolean)
+      .join(" · ");
+  }, [defaults, schema]);
+
   const saveStatus = dirty
     ? <span className="unsaved">● Unsaved changes</span>
     : saved
-      ? <span className="saved-ok">✔ Saved at {saved.at}{saved.remaining > 0 ? ` · ${saved.remaining} setting${saved.remaining === 1 ? "" : "s"} still needed before generating` : ""}</span>
+      ? <span className="saved-ok">✔ Saved at {saved.at}</span>
       : current
-        ? <span className="muted">No unsaved changes</span>
-        : <span className="muted">Not saved yet</span>;
+        ? <span className="muted">Saved</span>
+        : <span className="muted">Not saved yet · saved automatically once the project has a name</span>;
 
   if (!token) {
     return (
@@ -267,103 +318,150 @@ export default function App() {
     );
   }
 
-  const d = info?.detection;
+  const title = current || config.project?.name || "New project";
   return (
     <div className="app">
       <header className="top">
-        <div className="brand">{info?.name ?? "SecureFlow"} <span className="ver">v{info?.version} · templates {info?.template_set}</span></div>
+        <button className="brand" onClick={goHome} title="Back to the start page">{info?.name ?? "SecureFlow"}</button>
+        <span className="ver">v{info?.version} · templates {info?.template_set}</span>
+        {view !== "home" && <span className="crumb">› {title}</span>}
+        <span className="grow" />
         {BROWSER_EDITION ? <div className="repo">Browser edition: files are downloaded as a ZIP</div> : <div className="repo" title={d?.dir}>Output: <code>{d?.dir}{info?.per_project ? "/<project>" : ""}</code></div>}
         <div className="local" title={info?.privacy}>🔒 {BROWSER_EDITION ? "Runs in this tab" : "Local only"} · no telemetry</div>
       </header>
 
-      <nav className="stepper" aria-label="Steps">
-        {STEPS.map((s, i) => (
-          <button key={s} className={`stp ${i === step ? "cur" : ""} ${i < step ? "done" : ""}`} disabled={!canGo(i)} onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined}>
-            <span className="num">{i + 1}</span> {s}
-          </button>
-        ))}
-      </nav>
+      {view !== "home" && (
+        <nav className="stepper" aria-label="Steps">
+          <button className="stp home-link" onClick={goHome}>← All projects</button>
+          {STEPS.map((s, i) => (
+            <button key={s.view} className={`stp ${s.view === view ? "cur" : ""}`} disabled={!canGo(s.view) || busy} onClick={() => setView(s.view)} aria-current={s.view === view ? "step" : undefined}>
+              <span className="num">{i + 1}</span> {s.label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {error && <div className="error" role="alert">{error}</div>}
 
       <main className="content">
-        {step === 0 && d && schema && (
-          <section aria-label="Project settings">
-            <div className="home-head">
-              <div>
-                <h2>Project settings</h2>
-                <p className="muted">
-                  Every setting for this project. <b>Save</b> keeps them {BROWSER_EDITION
-                    ? <>in this browser</>
-                    : <>in <code>{info?.per_project ? `${d.dir}/<project name>` : d.dir}/secureflow.yaml</code>, the same file <code>secureflow init</code> reads</>}.
-                </p>
-              </div>
-              <label className="picker">
-                <span>Saved projects</span>
-                <select value={current} onChange={(e) => openProject(e.target.value)} aria-label="Saved projects">
-                  <option value="">New project</option>
-                  {projects.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
-                </select>
-              </label>
-            </div>
+        {view === "home" && (
+          <>
+            {d?.config_error && <div className="error" role="alert">Saved settings could not be read: {d.config_error}</div>}
             {BROWSER_EDITION && (
-              <p className="muted small">
-                Browser edition: the engine runs inside this page and cannot read your repository. Settings stay in this browser; at the end you
-                download the generated files as a ZIP. Until the tool is approved for client work, use fake or already-approved values only.
+              <p className="muted small banner">
+                Browser edition: the engine runs inside this page. Settings stay in this browser; at the end you download the files as a ZIP.
+                Until the tool is approved for client work, use fake or already-approved values only.
               </p>
             )}
-            {!BROWSER_EDITION && !info?.per_project && (d.language || d.repository || d.existing_pipelines.length > 0) && (
-              <p className="muted small">
-                Detected in <code>{d.dir}</code>: {[d.language && `language ${d.language}`, d.repository && `repository ${d.repository}`, d.existing_pipelines.length > 0 && `${d.existing_pipelines.length} existing pipeline file(s), left as they are`].filter(Boolean).join(" · ")}
-              </p>
-            )}
-            {d.config_error && <div className="error" role="alert">Saved settings could not be read: {d.config_error}</div>}
-            {problems.length > 0 && (
-              <div className={saved && !dirty ? "warnings" : "error"} role="alert">
-                <b>{saved && !dirty ? "Saved. Still needed before files can be generated:" : "Please fix:"}</b>
-                <ul>{problems.map((p) => <li key={p.path + p.message}><code>{p.path || "config"}</code>: {p.message}</li>)}</ul>
-              </div>
-            )}
-            <Form
-              schema={schema}
-              uiSchema={uiSchema}
-              formData={config}
-              validator={validator}
-              onChange={onChange}
-              extraErrors={extraErrors}
-              templates={FORM_TEMPLATES}
-              noHtml5Validate
-              showErrorList={false}
+            <Home
+              projects={projects}
+              defaults={defaults}
+              defaultsSummary={defaultsSummary}
+              canUseDefaults={canUseDefaults}
+              where={where}
+              busy={busy}
+              onNew={newProject}
+              onOpen={openProject}
+              onCopy={copyProject}
+              onClearDefaults={clearDefaults}
             />
-            <div className="savebar">
-              <div className="status" role="status">{saveStatus}</div>
-              <button onClick={runSave} disabled={busy} title="Save settings (Ctrl+S)">{busy ? "Saving…" : "Save"}</button>
-              <button className="primary" disabled={busy} onClick={runPreview}>{busy ? "Checking…" : "Preview architecture"}</button>
-            </div>
-          </section>
+          </>
         )}
 
-        {step === 1 && preview?.pipeline && (
+        {view === "settings" && schema && (
+          <div className="wizard">
+            <ol className="sections" aria-label="Sections">
+              {[...pages, { id: "review", title: "Review", keys: [], intro: "" }].map((s, i) => {
+                const n = i < reviewPage ? problemsIn(problems, s, i === 0).length : 0;
+                const state = i === page ? "cur" : i < reviewPage && checked.has(s.id) ? (n ? "bad" : "ok") : "";
+                return (
+                  <li key={s.id}>
+                    <button className={`sec ${state}`} onClick={() => goPage(i)} disabled={busy} aria-current={i === page ? "step" : undefined}>
+                      <span className="dot">{state === "ok" ? "✓" : state === "bad" ? "!" : i + 1}</span>
+                      <span>{s.title}</span>
+                      {state === "bad" && <span className="count">{n}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <section className="page" aria-label={pg?.title ?? "Review"}>
+              {pg && pgSchema ? (
+                <>
+                  <h2>{pg.title}</h2>
+                  <p className="muted intro">{pg.intro}</p>
+                  {checked.has(pg.id) && problemsIn(problems, pg, page === 0).length > 0 && (
+                    <div className="error" role="alert">Please fix the highlighted fields to continue.</div>
+                  )}
+                  <Form
+                    key={pg.id}
+                    schema={pgSchema}
+                    uiSchema={pgUi}
+                    formData={pgData}
+                    validator={validator}
+                    onChange={onChange}
+                    extraErrors={pgErrors}
+                    templates={FORM_TEMPLATES}
+                    noHtml5Validate
+                    showErrorList={false}
+                  />
+                </>
+              ) : (
+                <>
+                  <div className="review-top">
+                    <div>
+                      <h2>Review</h2>
+                      <p className="muted intro">
+                        {problems.length === 0 ? "Everything needed is filled in. Check the values, then preview the pipeline." : `${problems.length} setting${problems.length === 1 ? "" : "s"} still need${problems.length === 1 ? "s" : ""} attention before files can be generated.`}
+                      </p>
+                    </div>
+                    {canUseDefaults && (
+                      <button onClick={useAsDefaults} disabled={busy} title="New projects will start with these choices; project name, repository and image name are left out">
+                        Use as starting settings
+                      </button>
+                    )}
+                  </div>
+                  {notice && <div className="ok small-ok" role="status">{notice}</div>}
+                  <Review schema={schema} config={full} pages={pages} problems={problems} onEdit={(i) => goPage(i)} />
+                </>
+              )}
+
+              <div className="savebar">
+                <div className="status" role="status">{saveStatus}</div>
+                <button onClick={runSave} disabled={busy} title="Save settings (Ctrl+S)">Save</button>
+                {page > 0 && <button onClick={() => goPage(page - 1)} disabled={busy}>Back</button>}
+                {page < reviewPage ? (
+                  <button className="primary" onClick={next} disabled={busy}>{busy ? "Checking…" : page === reviewPage - 1 ? "Review" : "Next"}</button>
+                ) : (
+                  <button className="primary" onClick={runPreview} disabled={busy || problems.length > 0}>{busy ? "Checking…" : "Preview pipeline"}</button>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {view === "architecture" && preview?.pipeline && (
           <>
             <Architecture pipeline={preview.pipeline} text={preview.architecture ?? ""} />
             <div className="actions">
-              <button onClick={() => setStep(0)}>Back to settings</button>
-              <button className="primary" onClick={() => { setApproved(true); setStep(2); }}>Confirm architecture</button>
+              <button onClick={() => setView("settings")}>Back to settings</button>
+              <button className="primary" onClick={() => { setApproved(true); setView("files"); }}>Confirm architecture</button>
             </div>
           </>
         )}
 
-        {step === 2 && preview?.files && (
+        {view === "files" && preview?.files && (
           <>
             <Files files={preview.files} />
             <div className="actions">
-              <button onClick={() => setStep(1)}>Back to architecture</button>
-              <button className="primary" disabled={pending === 0} onClick={() => setStep(3)}>{pending ? `Review and apply ${pending} changes` : "Nothing to change"}</button>
+              <button onClick={() => setView("architecture")}>Back to architecture</button>
+              <button className="primary" disabled={pending === 0} onClick={() => setView("apply")}>{pending ? `Review and apply ${pending} changes` : "Nothing to change"}</button>
             </div>
           </>
         )}
 
-        {step === 3 && preview?.files && (
+        {view === "apply" && preview?.files && (
           <section aria-label="Apply">
             <h2>Apply</h2>
             {!result ? (
@@ -385,7 +483,7 @@ export default function App() {
                   ))}
                 </ul>
                 <div className="actions">
-                  <button onClick={() => setStep(2)}>Back to files</button>
+                  <button onClick={() => setView("files")}>Back to files</button>
                   <button className="primary" disabled={busy} onClick={runApply}>{busy ? "Preparing…" : BROWSER_EDITION ? "Download ZIP" : "Write files"}</button>
                 </div>
               </>
@@ -395,6 +493,9 @@ export default function App() {
                 <ul className="plain">{result.written.map((w) => <li key={w}><code>{w}</code></li>)}</ul>
                 <h3>Next steps</h3>
                 <CodeView path="NEXT_STEPS.md" content={(preview.files.find((f) => f.path.endsWith("NEXT_STEPS.md"))?.content ?? "").replace(/^<!--[\s\S]*?-->\n/, "")} />
+                <div className="actions">
+                  <button onClick={goHome}>Back to all projects</button>
+                </div>
               </>
             )}
           </section>

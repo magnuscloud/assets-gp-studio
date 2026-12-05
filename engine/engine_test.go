@@ -190,7 +190,7 @@ language: {id: node}
 cloud: {provider: aws, region: ap-south-1}
 `
 	tests := map[string]struct{ cfg, wantErr string }{
-		"missing region":          {strings.Replace(base, ", region: ap-south-1", "", 1), "region"},
+		"bad region":              {strings.Replace(base, "region: ap-south-1", "region: mars", 1), "region"},
 		"unknown key":             {base + "security: {fial_on: high}\n", "fial_on"},
 		"bad enum":                {base + "security: {fail_on: severe}\n", "fail_on"},
 		"bad language":            {strings.Replace(base, "id: node", "id: cobol", 1), "unknown language"},

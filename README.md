@@ -29,16 +29,27 @@ Or use the local web UI (same engine, same output):
 ```
 
 It listens on 127.0.0.1 only, opens your browser with a one-time key in the
-link, and can write only inside the output folder. Steps: Project (all
-settings, built from the template schemas, with **Save**) → Architecture
-(confirm) → Files (content and diff) → Apply.
+link, and can write only inside the output folder.
 
-**Save** (or Ctrl+S) stores the settings in `output/<project name>/secureflow.yaml`,
-even if some are still missing; the page lists what is still needed before
-files can be generated. Reopen any project from **Saved projects**. The page
-warns before you leave with unsaved changes. The CLI reads the same file:
+- **Start page:** New project, and a list of saved projects with Open and
+  **Copy to new** (same settings, without the project name, repository and
+  image name).
+- **Settings, one section at a time:** Project → Build → Cloud and registry →
+  Image mirror (optional) → Security gates → Review. Every field has a default
+  except the few only you can know (project name, GitHub repository, and the
+  host of a Harbor or other registry); those show an example. **Next** saves
+  and checks the section; the left-hand list shows which sections are done or
+  need attention, and you can jump to any of them.
+- **Review** lists every setting with an Edit link, then **Preview pipeline**
+  → Architecture (confirm) → Files (content and diff) → Apply.
+- **Starting settings:** on Review, *Use as starting settings* makes new
+  projects start with the same CI, cloud, registry, mirror and security
+  choices (saved in `output/secureflow-defaults.yaml`).
+
+Settings are saved in `output/<project name>/secureflow.yaml` (also with Save
+or Ctrl+S), even if incomplete. The CLI reads the same file:
 `secureflow init --dir output/<project name>`. (The browser edition keeps
-saved settings in the browser's local storage.)
+everything in the browser's local storage.)
 
 ### Windows laptops that block unsigned programs
 

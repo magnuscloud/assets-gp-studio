@@ -113,6 +113,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/projects", s.projects)
 	api.HandleFunc("POST /api/load", s.load)
 	api.HandleFunc("POST /api/save", s.save)
+	api.HandleFunc("GET /api/defaults", s.getDefaults)
+	api.HandleFunc("POST /api/defaults", s.setDefaults)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", s.guardAPI(api))
@@ -410,11 +412,16 @@ func (s *Server) projects(w http.ResponseWriter, _ *http.Request) {
 			writeErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		for i := range list {
+			if cfg, err := engine.LoadSettings(list[i].Dir); err == nil {
+				list[i].Summary = s.cat.Summary(cfg)
+			}
+		}
 	} else {
 		list = []engine.SavedProject{}
 		if cfg, err := engine.LoadSettings(s.dir); err == nil {
 			name, _ := engine.ProjectName(cfg)
-			list = append(list, engine.SavedProject{Name: name, Dir: s.dir})
+			list = append(list, engine.SavedProject{Name: name, Dir: s.dir, Summary: s.cat.Summary(cfg)})
 		}
 	}
 	writeJSON(w, http.StatusOK, projectsResponse{Projects: list})
@@ -483,6 +490,45 @@ func (s *Server) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, saveResponse{OK: true, Problems: problems, File: filepath.Join(dir, engine.ConfigFileName)})
+}
+
+// Starting settings for new projects live in the output folder, so they are
+// only offered when each project has its own subfolder.
+
+func (s *Server) getDefaults(w http.ResponseWriter, _ *http.Request) {
+	if !s.perProject {
+		writeJSON(w, http.StatusOK, map[string]any{"config": nil})
+		return
+	}
+	cfg, err := engine.LoadDefaults(s.dir)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "starting settings could not be read: "+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"config": cfg})
+}
+
+// setDefaults saves the starting settings; an empty config clears them.
+func (s *Server) setDefaults(w http.ResponseWriter, r *http.Request) {
+	if !s.perProject {
+		writeErr(w, http.StatusBadRequest, "starting settings are only available with the default output folder")
+		return
+	}
+	cfg, ok := s.readConfig(w, r)
+	if !ok {
+		return
+	}
+	var err error
+	if len(cfg) == 0 {
+		err = engine.ClearDefaults(s.dir)
+	} else {
+		err = engine.SaveDefaults(s.dir, cfg)
+	}
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "file": filepath.Join(s.dir, engine.DefaultsFileName)})
 }
 
 func decodeJSON(b []byte, v any) error {

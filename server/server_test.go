@@ -270,6 +270,9 @@ func TestSaveListLoadSettings(t *testing.T) {
 	if len(pr.Projects) != 2 || pr.Projects[0].Name != "demo-app" || pr.Projects[1].Name != "orders-api" {
 		t.Fatalf("projects: %s", w.Body)
 	}
+	if !strings.Contains(pr.Projects[0].Summary, "GitHub Actions") || pr.Projects[0].Updated.IsZero() {
+		t.Fatalf("project summary: %s", w.Body)
+	}
 
 	w = do(h, s, "POST", "/api/load", `{"name":"orders-api"}`, tok)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"orders-api"`) {
@@ -313,5 +316,40 @@ func TestSaveRejectsUnsafeNames(t *testing.T) {
 	w = do(h, s, "GET", "/api/projects", "", tok)
 	if strings.Contains(w.Body.String(), "linked-app") {
 		t.Fatalf("symlinked folder listed: %s", w.Body)
+	}
+}
+
+func TestStartingSettings(t *testing.T) {
+	dir := t.TempDir()
+	s, h := newTestServer(t, dir)
+	s.WritePerProject()
+	tok := withToken(s.Token())
+
+	if w := do(h, s, "GET", "/api/defaults", "", tok); w.Code != 200 || !strings.Contains(w.Body.String(), `"config":null`) {
+		t.Fatalf("no defaults yet: %d %s", w.Code, w.Body)
+	}
+	w := do(h, s, "POST", "/api/defaults", `{"config":{"cloud":{"provider":"aws","region":"eu-west-1"}}}`, tok)
+	if w.Code != 200 {
+		t.Fatalf("save defaults: %d %s", w.Code, w.Body)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "secureflow-defaults.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if w := do(h, s, "GET", "/api/defaults", "", tok); !strings.Contains(w.Body.String(), "eu-west-1") {
+		t.Fatalf("load defaults: %s", w.Body)
+	}
+	// The defaults file is not a project.
+	if w := do(h, s, "GET", "/api/projects", "", tok); strings.Contains(w.Body.String(), "defaults") {
+		t.Fatalf("defaults listed as a project: %s", w.Body)
+	}
+	// An empty config clears them.
+	do(h, s, "POST", "/api/defaults", `{"config":{}}`, tok)
+	if _, err := os.Stat(filepath.Join(dir, "secureflow-defaults.yaml")); err == nil {
+		t.Fatal("defaults not cleared")
+	}
+	// Without a per-project output folder they are not offered.
+	s2, h2 := newTestServer(t, t.TempDir())
+	if w := do(h2, s2, "POST", "/api/defaults", `{"config":{"cloud":{"provider":"aws"}}}`, withToken(s2.Token())); w.Code == 200 {
+		t.Fatal("defaults saved into a repo folder")
 	}
 }

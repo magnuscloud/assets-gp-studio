@@ -220,3 +220,10 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - Application-control policies can block a locally built `secureflow.exe` and `go run`, while allowing the signed `node.exe`. `node secureflow.cjs <command>` builds `cmd/secureflow-node` to WebAssembly (`dist-node/`, git-ignored) and runs it in Node.
 - For `ui`, Node only listens on 127.0.0.1 and passes each request to the existing `server` handler, so the token, Host/Origin checks, headers, body limit and guarded writes are the same code as the binary. No generation logic in JavaScript.
 - Go's js/wasm port uses POSIX paths; on Windows the launcher maps `C:\x` to `/C:/x` for Go and back for Node's file calls.
+
+2026-12-05 (owner): settings wizard, defaults and reuse
+- The UI opens on a start page: New project, saved projects (Open, Copy to new), and optional starting settings for new projects.
+- Settings are asked one section at a time (Project, Build, Cloud and registry, Image mirror, Security gates), then a Review page lists every value with Edit links. Pages are built from the schema's top-level sections, so new modules need no UI changes; a section no page claims gets an "Other" page.
+- Next saves (once the project has a valid name) and checks the section; it moves on only when that section has nothing to fix.
+- Every field has a default, except values only the engineer can know (project name, GitHub repository, Harbor/registry host and path). Those carry a schema `examples` value shown as a hint, never filled in, so a pipeline never trusts an example repository. New defaults: `language.id` java-maven, `cloud.region` us-east-1.
+- Starting settings: `output/secureflow-defaults.yaml`, saved from the Review page without project-specific values (project name, CI repository, registry repository, image name). Only offered with the default per-project output folder. API: `GET/POST /api/defaults` (an empty config clears them). Saved projects now carry a summary and last-saved time.

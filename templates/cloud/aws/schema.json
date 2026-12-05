@@ -3,7 +3,9 @@
     "region": {
       "title": "AWS region",
       "type": "string",
-      "pattern": "^[a-z]{2}(-[a-z]+)+-[0-9]$"
+      "pattern": "^[a-z]{2}(-[a-z]+)+-[0-9]$",
+      "default": "us-east-1",
+      "description": "Region for the ECR repository, signing key and CI role."
     },
     "create_oidc_provider": {
       "title": "Create the GitHub OIDC provider in Terraform",

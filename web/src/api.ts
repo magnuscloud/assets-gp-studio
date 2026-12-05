@@ -69,7 +69,7 @@ export interface Pipeline {
 export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep"; seed: boolean; content: string; diff?: string }
 export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; pipeline?: Pipeline; dir?: string; files?: FileView[] }
 export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; dir: string }
-export interface SavedProject { name: string; dir: string }
+export interface SavedProject { name: string; dir: string; summary?: string; updated?: string }
 /** ok=false: nothing saved, problems say why. ok=true: saved; problems must still be fixed before generating. */
 export interface SaveResult { ok: boolean; problems: Problem[]; file?: string }
 
@@ -84,10 +84,17 @@ const serverApi = {
   projects: () => call<{ projects: SavedProject[] }>("GET", "/api/projects").then((r) => r.projects),
   load: (name: string) => call<{ config: Config }>("POST", "/api/load", { name }).then((r) => r.config),
   save: (config: Config) => call<SaveResult>("POST", "/api/save", { config }),
+  /** Starting settings for new projects, or null if none are saved. */
+  defaults: () => call<{ config: Config | null }>("GET", "/api/defaults").then((r) => r.config),
+  /** Saves starting settings; null clears them. */
+  setDefaults: (config: Config | null) => call<{ ok: boolean; file: string }>("POST", "/api/defaults", { config: config ?? {} }).then((r) => r.file),
 };
 
 /** Browser edition: settings are kept in this browser's local storage. */
 const STORE_PREFIX = "secureflow.project.";
+const DEFAULTS_KEY = "secureflow.defaults";
+const STAMP_PREFIX = "secureflow.updated.";
+const SELECTORS: [string, string][] = [["ci", "system"], ["language", "id"], ["cloud", "provider"], ["registry", "type"]];
 const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 /** Browser edition: same calls, answered by the in-tab engine; "apply" offers a ZIP download. */
@@ -108,7 +115,14 @@ const browserApi: typeof serverApi = {
       .map((k) => k.slice(STORE_PREFIX.length))
       .filter((n) => NAME_RE.test(n))
       .sort()
-      .map((name) => ({ name, dir: "this browser" })),
+      .map((name) => {
+        let summary = "";
+        try {
+          const c = JSON.parse(localStorage.getItem(STORE_PREFIX + name) ?? "{}");
+          summary = SELECTORS.map(([s, k]) => c?.[s]?.[k]).filter(Boolean).join(" · ");
+        } catch { /* unreadable entry: list it without a summary */ }
+        return { name, dir: "this browser", summary, updated: localStorage.getItem(STAMP_PREFIX + name) ?? undefined };
+      }),
   load: async (name) => {
     const raw = localStorage.getItem(STORE_PREFIX + name);
     if (!raw) throw new Error(`no saved settings for ${name}`);
@@ -120,8 +134,18 @@ const browserApi: typeof serverApi = {
       return { ok: false, problems: [{ path: "project.name", message: "needed to save: lowercase letters, digits and hyphens, 2-63 characters" }] };
     }
     localStorage.setItem(STORE_PREFIX + name, JSON.stringify(config));
+    localStorage.setItem(STAMP_PREFIX + name, new Date().toISOString());
     const p = await wasmApi.preview(config);
     return { ok: true, problems: p.ok ? [] : (p.problems ?? []), file: "this browser's local storage" };
+  },
+  defaults: async () => {
+    const raw = localStorage.getItem(DEFAULTS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  },
+  setDefaults: async (config) => {
+    if (config) localStorage.setItem(DEFAULTS_KEY, JSON.stringify(config));
+    else localStorage.removeItem(DEFAULTS_KEY);
+    return "this browser's local storage";
   },
 };
 

@@ -22,7 +22,10 @@
           "title": "Project name",
           "description": "Lowercase letters, digits and hyphens. Used for image and resource names.",
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "examples": [
+            "orders-api"
+          ]
         }
       }
     },
@@ -56,7 +59,8 @@
       "properties": {
         "id": {
           "title": "Language and build tool",
-          "type": "string"
+          "type": "string",
+          "default": "java-maven"
         }
       }
     },
