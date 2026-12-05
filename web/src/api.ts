@@ -85,6 +85,9 @@ const serverApi = {
   /** recovered: the project had no settings file; modules were read from its lock file. */
   load: (name: string) => call<{ config: Config; recovered?: boolean }>("POST", "/api/load", { name }),
   save: (config: Config) => call<SaveResult>("POST", "/api/save", { config }),
+  /** Moves a project out of the list; returns an id for restore. */
+  remove: (name: string) => call<{ id: string; moved_to: string }>("POST", "/api/delete", { name }),
+  restore: (id: string) => call<{ name: string }>("POST", "/api/restore", { id }).then((r) => r.name),
   /** Starting settings for new projects, or null if none are saved. */
   defaults: () => call<{ config: Config | null }>("GET", "/api/defaults").then((r) => r.config),
   /** Saves starting settings; null clears them. */
@@ -95,6 +98,7 @@ const serverApi = {
 const STORE_PREFIX = "secureflow.project.";
 const DEFAULTS_KEY = "secureflow.defaults";
 const STAMP_PREFIX = "secureflow.updated.";
+const DELETED_PREFIX = "secureflow.deleted.";
 const SELECTORS: [string, string][] = [["ci", "system"], ["language", "id"], ["cloud", "provider"], ["registry", "type"]];
 const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
@@ -138,6 +142,23 @@ const browserApi: typeof serverApi = {
     localStorage.setItem(STAMP_PREFIX + name, new Date().toISOString());
     const p = await wasmApi.preview(config);
     return { ok: true, problems: p.ok ? [] : (p.problems ?? []), file: "this browser's local storage" };
+  },
+  remove: async (name) => {
+    const id = `${name}@${Date.now()}`;
+    localStorage.setItem(DELETED_PREFIX + id, JSON.stringify({ name, config: localStorage.getItem(STORE_PREFIX + name), at: localStorage.getItem(STAMP_PREFIX + name) }));
+    localStorage.removeItem(STORE_PREFIX + name);
+    localStorage.removeItem(STAMP_PREFIX + name);
+    return { id, moved_to: "" };
+  },
+  restore: async (id) => {
+    const raw = localStorage.getItem(DELETED_PREFIX + id);
+    if (!raw) throw new Error("nothing to restore");
+    const d = JSON.parse(raw);
+    if (localStorage.getItem(STORE_PREFIX + d.name)) throw new Error(`a project named ${d.name} exists again`);
+    if (d.config) localStorage.setItem(STORE_PREFIX + d.name, d.config);
+    if (d.at) localStorage.setItem(STAMP_PREFIX + d.name, d.at);
+    localStorage.removeItem(DELETED_PREFIX + id);
+    return d.name;
   },
   defaults: async () => {
     const raw = localStorage.getItem(DEFAULTS_KEY);

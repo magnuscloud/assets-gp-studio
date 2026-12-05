@@ -54,6 +54,7 @@ export default function App() {
   const [projects, setProjects] = useState<SavedProject[]>([]);
   const [defaults, setDefaults] = useState<Config | null>(null);
   const [current, setCurrent] = useState("");
+  const [deleted, setDeleted] = useState<{ name: string; id: string; movedTo: string }>();
   const [baseline, setBaseline] = useState("");
   const [saved, setSaved] = useState<{ at: string }>();
   const [autoState, setAutoState] = useState<"" | "saving" | "failed">("");
@@ -150,6 +151,7 @@ export default function App() {
 
   /** Opens the wizard on cfg. Existing projects are checked at once so every page shows its status. */
   const startProject = async (cfg: Config, name: string, existing: boolean, note?: string) => {
+    setDeleted(undefined);
     resetDerived();
     setSaved(undefined);
     setAutoState("");
@@ -293,6 +295,23 @@ export default function App() {
     setNotice(`New projects will now start with these settings (saved in ${where}). Project name, repository and image name are left out.`);
   });
 
+  const deleteProject = (name: string) => run(async () => {
+    const msg = BROWSER_EDITION
+      ? `Delete project "${name}"? Its saved settings are removed from this browser. You can undo this right after.`
+      : `Delete project "${name}"?\n\nIts folder (settings and generated files, including any edits you made there) is moved to ${info?.detection.dir}/.deleted. You can undo this right after, or get the folder back from there later.`;
+    if (!window.confirm(msg)) return;
+    const r = await api.remove(name);
+    setDeleted({ name, id: r.id, movedTo: r.moved_to });
+    await refreshHome();
+  });
+
+  const undoDelete = () => run(async () => {
+    if (!deleted) return;
+    await api.restore(deleted.id);
+    setDeleted(undefined);
+    await refreshHome();
+  });
+
   const clearDefaults = () => run(async () => {
     if (!window.confirm("New projects will start from the built-in defaults again. Continue?")) return;
     await api.setDefaults(null);
@@ -416,6 +435,9 @@ export default function App() {
               onNew={newProject}
               onOpen={openProject}
               onCopy={copyProject}
+              onDelete={canUseDefaults ? deleteProject : undefined}
+              deleted={deleted}
+              onUndo={undoDelete}
               onClearDefaults={clearDefaults}
             />
           </>

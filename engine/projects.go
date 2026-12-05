@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -201,4 +202,80 @@ func ClearDefaults(root string) error {
 		return err
 	}
 	return nil
+}
+
+// Deleting a project moves its folder into <root>/.deleted/<name>-<time>
+// rather than erasing it: engineers may have edited the generated files
+// there. The UI offers Undo; the folder can be emptied by hand later.
+
+// DeletedDir is the folder, inside the output folder, that holds deleted projects.
+const DeletedDir = ".deleted"
+
+var deletedIDRE = regexp.MustCompile(`^([a-z0-9][a-z0-9-]{1,62})-[0-9]{8}-[0-9]{6}$`)
+
+// DeleteProject moves the project folder name out of the list and returns
+// the id that RestoreProject takes.
+func DeleteProject(root, name string) (string, error) {
+	dir, err := ProjectDirFor(root, name)
+	if err != nil {
+		return "", err
+	}
+	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() {
+		return "", fmt.Errorf("no project %q: %w", name, os.ErrNotExist)
+	}
+	bin, err := deletedFolder(root)
+	if err != nil {
+		return "", err
+	}
+	id := name + "-" + time.Now().Format("20060102-150405")
+	for i := 1; ; i++ { // two deletes in the same second
+		if _, err := os.Lstat(filepath.Join(bin, id)); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		id = fmt.Sprintf("%s-%s", name, time.Now().Add(time.Duration(i)*time.Second).Format("20060102-150405"))
+	}
+	if err := os.Rename(dir, filepath.Join(bin, id)); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+// RestoreProject moves a deleted project back, unless a project with the
+// same name has been created since.
+func RestoreProject(root, id string) (string, error) {
+	m := deletedIDRE.FindStringSubmatch(id)
+	if m == nil {
+		return "", fmt.Errorf("unknown deleted project %q", id)
+	}
+	bin, err := deletedFolder(root)
+	if err != nil {
+		return "", err
+	}
+	src := filepath.Join(bin, id)
+	if fi, err := os.Lstat(src); err != nil || !fi.IsDir() {
+		return "", fmt.Errorf("deleted project %q not found", id)
+	}
+	dst, err := ProjectDirFor(root, m[1])
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Lstat(dst); err == nil {
+		return "", fmt.Errorf("a project named %s exists again; rename or delete it first", m[1])
+	}
+	if err := os.Rename(src, dst); err != nil {
+		return "", err
+	}
+	return m[1], nil
+}
+
+// deletedFolder returns <root>/.deleted, created if missing; a symlink there is refused.
+func deletedFolder(root string) (string, error) {
+	bin := filepath.Join(root, DeletedDir)
+	if fi, err := os.Lstat(bin); err == nil {
+		if fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir() {
+			return "", fmt.Errorf("%s: %w (not a plain folder)", bin, ErrOutsideRoot)
+		}
+		return bin, nil
+	}
+	return bin, os.MkdirAll(bin, 0o755)
 }

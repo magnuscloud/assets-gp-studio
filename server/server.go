@@ -113,6 +113,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/projects", s.projects)
 	api.HandleFunc("POST /api/load", s.load)
 	api.HandleFunc("POST /api/save", s.save)
+	api.HandleFunc("POST /api/delete", s.deleteProject)
+	api.HandleFunc("POST /api/restore", s.restoreProject)
 	api.HandleFunc("GET /api/defaults", s.getDefaults)
 	api.HandleFunc("POST /api/defaults", s.setDefaults)
 
@@ -500,6 +502,63 @@ func (s *Server) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, saveResponse{OK: true, Problems: problems, File: filepath.Join(dir, engine.ConfigFileName)})
+}
+
+// Delete moves a project folder to <output>/.deleted, and restore moves it
+// back. Only with per-project folders: a single --dir folder is the user's
+// own and is never moved.
+
+type nameRequest struct {
+	Name string `json:"name"`
+	ID   string `json:"id"`
+}
+
+func (s *Server) readName(w http.ResponseWriter, r *http.Request) (nameRequest, bool) {
+	var req nameRequest
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeErr(w, http.StatusRequestEntityTooLarge, "request too large")
+		return req, false
+	}
+	if err := decodeJSON(body, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return req, false
+	}
+	if !s.perProject {
+		writeErr(w, http.StatusBadRequest, "projects can only be deleted from the default output folder")
+		return req, false
+	}
+	return req, true
+}
+
+func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) {
+	req, ok := s.readName(w, r)
+	if !ok {
+		return
+	}
+	id, err := engine.DeleteProject(s.dir, req.Name)
+	if err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, fs.ErrNotExist) {
+			code = http.StatusNotFound
+		}
+		writeErr(w, code, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "moved_to": filepath.Join(s.dir, engine.DeletedDir, id)})
+}
+
+func (s *Server) restoreProject(w http.ResponseWriter, r *http.Request) {
+	req, ok := s.readName(w, r)
+	if !ok {
+		return
+	}
+	name, err := engine.RestoreProject(s.dir, req.ID)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name})
 }
 
 // Starting settings for new projects live in the output folder, so they are

@@ -232,3 +232,6 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 
 2026-12-05 (owner): fixed UI port
 - The local UI listens on 127.0.0.1:8000 by default (binary and Node launcher), so the address stays the same between runs. If the port cannot be used, an interactive terminal is offered the next free port or can type another; without a terminal the tool stops and names a free port for `--port`. `--port 0` still picks any free port. The one-time token is unchanged, so a predictable port does not weaken access control.
+
+2026-12-05 (owner): delete projects
+- Each project on the start page has Delete. It moves the folder to `<output>/.deleted/<name>-<yyyymmdd-hhmmss>` instead of erasing it, because engineers may have customised the generated files there; the page offers Undo, and the folder can be emptied by hand. API: `POST /api/delete {name}`, `POST /api/restore {id}`. Names and ids are validated; symlinked folders are refused. Not offered in single-folder (`--dir`) mode, where the folder is the user's own. The browser edition removes the saved settings from local storage, with the same Undo.

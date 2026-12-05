@@ -175,3 +175,7 @@ button.link.strong { font-weight: 600; text-decoration: none; }
 .projects tr.clickable { cursor: pointer; }
 .projects tr.clickable:hover td { background: #f3f7f5; }
 .tag { margin-left: 8px; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); }
+button.danger { color: var(--fail); border-color: #f5c2bd; }
+button.danger:hover:not(:disabled) { background: var(--fail-bg); }
+.deleted-note { margin: 8px 0; padding: 8px 12px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); }
+.deleted-note code { background: rgba(0,0,0,.05); }

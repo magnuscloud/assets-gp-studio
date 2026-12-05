@@ -37,7 +37,9 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
 - **Start page (My projects):** every project in the output folder, newest
   first. Click one to open its overview and edit any section; changes are
   saved as you make them. **Copy to new** starts a project with the same
-  settings, without the project name, repository and image name. Projects
+  settings, without the project name, repository and image name. **Delete**
+  moves the project folder to `output/.deleted/<name>-<date>` (with Undo on
+  the page); empty that folder yourself when you no longer need it. Projects
   generated before settings were saved are listed too: opening one recovers
   its CI system, language, cloud and registry from `.secureflow/lock`.
 - **Settings, one section at a time:** Project → Build → Cloud and registry →

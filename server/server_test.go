@@ -373,3 +373,49 @@ func TestOlderProjectsListedAndRecovered(t *testing.T) {
 		t.Fatalf("recover: %d %s", w.Code, w.Body)
 	}
 }
+
+func TestDeleteAndRestoreProject(t *testing.T) {
+	dir := t.TempDir()
+	s, h := newTestServer(t, dir)
+	s.WritePerProject()
+	tok := withToken(s.Token())
+	do(h, s, "POST", "/api/save", goodConfig, tok)
+	os.WriteFile(filepath.Join(dir, "demo-app", "my-edit.txt"), []byte("kept"), 0o644)
+
+	w := do(h, s, "POST", "/api/delete", `{"name":"demo-app"}`, tok)
+	var dr struct{ ID string }
+	json.Unmarshal(w.Body.Bytes(), &dr)
+	if w.Code != 200 || dr.ID == "" {
+		t.Fatalf("delete: %d %s", w.Code, w.Body)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "demo-app")); err == nil {
+		t.Fatal("project folder still there")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, ".deleted", dr.ID, "my-edit.txt")); string(b) != "kept" {
+		t.Fatal("deleted project's files not kept")
+	}
+	if w := do(h, s, "GET", "/api/projects", "", tok); strings.Contains(w.Body.String(), "demo-app") {
+		t.Fatalf("deleted project still listed: %s", w.Body)
+	}
+	if w := do(h, s, "POST", "/api/restore", `{"id":"`+dr.ID+`"}`, tok); w.Code != 200 {
+		t.Fatalf("restore: %d %s", w.Code, w.Body)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "demo-app", "my-edit.txt")); string(b) != "kept" {
+		t.Fatal("restore lost files")
+	}
+	for _, bad := range []string{`{"name":"../x"}`, `{"name":".deleted"}`, `{"name":"missing-app"}`, `{"name":""}`} {
+		if w := do(h, s, "POST", "/api/delete", bad, tok); w.Code == 200 {
+			t.Errorf("delete accepted %s", bad)
+		}
+	}
+	for _, bad := range []string{`{"id":"../../etc"}`, `{"id":"demo-app"}`} {
+		if w := do(h, s, "POST", "/api/restore", bad, tok); w.Code == 200 {
+			t.Errorf("restore accepted %s", bad)
+		}
+	}
+	// A single --dir folder is never deleted.
+	s2, h2 := newTestServer(t, t.TempDir())
+	if w := do(h2, s2, "POST", "/api/delete", `{"name":"demo-app"}`, withToken(s2.Token())); w.Code == 200 {
+		t.Fatal("deleted in single-folder mode")
+	}
+}

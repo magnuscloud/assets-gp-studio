@@ -11,6 +11,9 @@ interface Props {
   onNew: () => void;
   onOpen: (name: string) => void;
   onCopy: (name: string) => void;
+  onDelete?: (name: string) => void; // absent when deleting is not offered
+  deleted?: { name: string; movedTo: string };
+  onUndo: () => void;
   onClearDefaults: () => void;
 }
 
@@ -21,7 +24,7 @@ const when = (iso?: string) => {
 };
 
 /** Start page: new project, saved projects, starting settings. */
-export default function Home({ projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onClearDefaults }: Props) {
+export default function Home({ projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
   return (
     <section className="home" aria-label="Start">
       <div className="home-hero">
@@ -55,6 +58,12 @@ export default function Home({ projects, defaults, defaultsSummary, canUseDefaul
         <h3>My projects{projects.length > 0 && <span className="muted"> ({projects.length})</span>}</h3>
         <span className="muted small">Click a project to view and edit its settings. Changes are saved as you make them.</span>
       </div>
+      {deleted && (
+        <div className="deleted-note" role="status">
+          Deleted <b>{deleted.name}</b>.{deleted.movedTo && <> Its folder was moved to <code>{deleted.movedTo}</code>.</>}{" "}
+          <button className="link" onClick={onUndo} disabled={busy}>Undo</button>
+        </div>
+      )}
       {projects.length === 0 ? (
         <p className="muted">
           No projects yet in <code>{folder}</code>. Projects appear here once saved. If you created projects elsewhere, start the tool from the
@@ -77,6 +86,9 @@ export default function Home({ projects, defaults, defaultsSummary, canUseDefaul
                 <td className="row-actions">
                   <button onClick={(e) => { e.stopPropagation(); onOpen(p.name); }} disabled={busy}>Edit</button>
                   <button onClick={(e) => { e.stopPropagation(); onCopy(p.name); }} disabled={busy} title="Start a new project with these settings">Copy to new</button>
+                  {onDelete && (
+                    <button className="danger" onClick={(e) => { e.stopPropagation(); onDelete(p.name); }} disabled={busy} title="Remove this project from the list (can be undone)">Delete</button>
+                  )}
                 </td>
               </tr>
             ))}
