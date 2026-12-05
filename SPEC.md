@@ -36,7 +36,7 @@ Non-goals (for now)
 | Reporting | Consolidated findings summary (HTML) |
 
 User inputs: CI system, language/runtime, repo location, container registry, target environments, severity thresholds, SBOM/signing on/off.
-Outputs: generated pipeline files, `.secureflow/policy.yaml`, OIDC role setup (Terraform snippet), next-step instructions.
+Outputs: generated pipeline files, `.secureflow/policy.yaml`, `.secureflow/aws-permissions.md` (what the OIDC role, registry and signing key must provide; no infrastructure code), next-step instructions.
 
 **DECIDED (2026-12-04, owner):** CI systems: GitHub Actions, GitLab CI, Azure DevOps Pipelines, Jenkins. Deploy targets (AWS): EC2, Lambda, ECS, EKS. Languages for v1: Java (Maven) and Node; more later.
 
@@ -144,7 +144,7 @@ Do step 1 and 2 first and show the owner generated output before building the UI
 3. Which CI systems and languages the first clients use (drives template order).
 4. Where the repo will live (approved GitHub Enterprise?) and how releases will be distributed.
 5. Which scanners to standardize on (e.g. Semgrep vs CodeQL for SAST, Trivy vs Grype for images).
-6. **OPEN (2026-12-05):** With target infrastructure owned by other IaC, should SecureFlow still generate the CI identity Terraform (`infra/secureflow/aws-ci.tf`: OIDC provider, CI role, ECR repository, KMS signing key), or only reference it (role ARNs and key alias as CI variables, plus a policy document listing the exact permissions each role needs, for the platform team's IaC)? Recommended: reference only, with the Terraform kept as an optional "example identity" file.
+6. **DECIDED (2026-12-05, owner):** SecureFlow generates no Terraform or other infrastructure code. See the decisions log.
 7. **OPEN (2026-12-05):** Candidate stage details. Recommended defaults: candidate repository separate from the release repository (e.g. `<name>-candidate`, or an Artifactory `-candidate` repo); dev smoke test = HTTP health-check URL with an optional test command; CD starts automatically after CI promotes, with GitHub environment approvals before INT and before PROD.
 8. **OPEN (2026-12-05):** Build order for the targets. Recommended: ECS, then EKS (Argo CD, Flux), then zip packages with Lambda, EC2 and AMI, then static sites.
 
@@ -271,3 +271,10 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - **Per target, as settings (not new targets):** rollout strategy (rolling default; blue/green for ECS and ASG; canary for Lambda via alias weights), automatic rollback on failed health checks (ECS circuit breaker, ASG refresh rollback, Lambda alias, previous S3 version), optional database-migration step before deploy (separate role).
 - **Not in scope for now:** App Runner, Elastic Beanstalk, Batch, Docker on plain EC2, library publishing.
 - Open items: section 11, questions 6-8.
+
+2026-12-05 (owner): no infrastructure code
+- SecureFlow generates no Terraform files (or any other IaC). `infra/secureflow/aws-ci.tf` is gone; the options `cloud.create_oidc_provider` and `registry.create_repository` are retired (saved settings that still hold them load and generate; the values are ignored).
+- Instead, when the pipeline needs AWS access, `.secureflow/aws-permissions.md` lists what the owning IaC must provide: the GitHub OIDC provider, the CI role's trust policy (exact subject, no wildcards) and permissions policy as JSON, the ECR repository settings and the KMS signing key spec. Account IDs and key IDs appear as `<ACCOUNT_ID>` / `<KEY_ID>` placeholders.
+- A blank `ci.repository` now shows `<owner>/<name>` in the trust policy to fill in (supersedes the Terraform `github_repository` input of the earlier entry).
+- Template set 0.3.0 (aws 0.2.0, ecr 0.2.0, github-actions 0.2.0).
+- Earlier entries that mention Terraform describe the 0.2.0 template set.

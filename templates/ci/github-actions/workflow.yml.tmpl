@@ -85,7 +85,7 @@ jobs:
         uses: [[ action "aws-credentials" ]]
         with:
           # Short-lived credentials from GitHub's OIDC token. The role only trusts
-          # this repository's [[ $root.P.DefaultBranch ]] branch (see infra/[[ $root.Brand.Command ]]/aws-ci.tf).
+          # this repository's [[ $root.P.DefaultBranch ]] branch (see [[ $root.Brand.Dir ]]/aws-permissions.md).
           role-to-assume: ${{ vars.[[ index .With "role_var" ]] }}
           role-session-name: [[ $root.Brand.Command ]]-${{ github.run_id }}
           aws-region: [[ index .With "region" ]]

@@ -44,7 +44,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		}
 	}
 	if o := sel.CI.OIDC; o != nil && o.RepositoryKey != "" && str("ci."+o.RepositoryKey) == "" {
-		p.CIRepositoryInput = o.RepositoryInput
+		p.CIRepositoryBlank = true
 	}
 	repo := p.Repository
 	if p.RepositoryVar != "" {
@@ -245,7 +245,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		Steps: []Step{{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"}},
 	}
 	if cloudAccess {
-		p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (Terraform output ci_role_arn). Not a secret; kept out of the repo so no account ID is committed."})
+		p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (see "+brand.Dir+"/aws-permissions.md). Not a secret; kept out of the repo so no account ID is committed."})
 		publish.Permissions = []string{"id-token:write"}
 		publish.Identity = "ci-push"
 		publish.Steps = append(publish.Steps, Step{ID: "cloud-login", Name: "Log in to AWS (OIDC, no stored keys)", Kind: StepCloudLogin,
@@ -352,7 +352,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if cloudAccess {
 		p.Identities = []Identity{{
 			Name: "ci-push", Cloud: "AWS IAM role",
-			Trust:       fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository"), p.CIRepositoryInput), p.DefaultBranch),
+			Trust:       fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository")), p.DefaultBranch),
 			Permissions: perms, UsedBy: "publish",
 		}}
 	}
@@ -362,8 +362,8 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	} else if p.RegistryHostVar != "" {
 		where += " (host in " + p.RegistryHostVar + ")"
 	}
-	if p.CIRepositoryInput != "" && cloudAccess {
-		p.Warnings = append(p.Warnings, fmt.Sprintf("%s not set: the cloud identity asks for it as %s when you apply it, and trusts only that repository. Set it in the settings to fill it in here.", sel.CI.OIDC.RepositoryHint, p.CIRepositoryInput))
+	if p.CIRepositoryBlank && cloudAccess {
+		p.Warnings = append(p.Warnings, sel.CI.OIDC.RepositoryHint+" not set: the role's trust policy in "+brand.Dir+"/aws-permissions.md shows <owner>/<name> to fill in. Set it in the settings to fill it in for you.")
 	}
 	if p.RegistryHostVar != "" && str("mirror.login") == "basic" && len(p.Mirrors) > 0 {
 		p.Warnings = append(p.Warnings, "The registry host is set in "+p.RegistryHostVar+": if it is the same host as the mirror, the publish job's registry account also needs pull on the mirror projects.")
@@ -481,10 +481,10 @@ func (t Tools) unpinnedActions() int {
 	return n
 }
 
-// ciRepoText names the trusted CI repository, or the input that supplies it.
-func ciRepoText(repo, input string) string {
+// ciRepoText names the trusted CI repository, or says it is still to be filled in.
+func ciRepoText(repo string) string {
 	if repo != "" {
 		return repo
 	}
-	return "repository given as " + input + " at apply time"
+	return "<owner>/<name> (to fill in)"
 }

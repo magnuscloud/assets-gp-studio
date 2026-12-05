@@ -1,4 +1,4 @@
-SecureFlow architecture: intake-web                                        template set 0.2.0
+SecureFlow architecture: intake-web                                        template set 0.3.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -36,7 +36,7 @@ Output
 
 Identities
    ci-push (AWS IAM role), used by: publish
-     trust: OIDC: repository given as github_repository at apply time, branch main only
+     trust: OIDC: <owner>/<name> (to fill in), branch main only
      can:   kms:Sign, kms:GetPublicKey on alias/secureflow-cosign
 
 CI variables to set (not secrets)
@@ -51,7 +51,7 @@ CI secrets to create (values never pass through SecureFlow)
 CD   not generated yet (milestone B): deploys will verify the signature by digest.
 
 ! Harbor login uses a long-lived robot account token (CI secret SECUREFLOW_REGISTRY_PASSWORD), not OIDC: limit it to push on the repository in SECUREFLOW_REGISTRY_REPOSITORY, set an expiry and rotate it.
-! GitHub repository (owner/name) not set: the cloud identity asks for it as github_repository when you apply it, and trusts only that repository. Set it in the settings to fill it in here.
+! GitHub repository (owner/name) not set: the role's trust policy in .secureflow/aws-permissions.md shows <owner>/<name> to fill in. Set it in the settings to fill it in for you.
 ! 8 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).
 ────────────────────────────────────────────────────────────────────────────
 Files: 8 generated, 1 user-owned (created once, never overwritten)

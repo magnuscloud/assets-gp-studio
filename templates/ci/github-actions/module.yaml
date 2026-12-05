@@ -1,6 +1,6 @@
 id: github-actions
 kind: ci
-version: 0.1.0
+version: 0.2.0
 title: GitHub Actions
 files:
   - path: ".github/workflows/{{command}}-ci.yml"
@@ -11,8 +11,7 @@ files:
 oidc:
   issuer: https://token.actions.githubusercontent.com
   subject: "repo:{{ci.repository}}:ref:refs/heads/{{ci.default_branch}}"
-  # ci.repository may be left blank: the cloud templates then ask for it as
-  # this input when they are applied (e.g. a Terraform variable).
+  # ci.repository may be left blank: the subject then shows <owner>/<name>
+  # for whoever creates the role to fill in.
   repository_key: repository
-  repository_input: github_repository
   repository_hint: "GitHub repository (owner/name)"

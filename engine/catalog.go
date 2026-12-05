@@ -59,11 +59,9 @@ type OIDCSpec struct {
 	Issuer  string `yaml:"issuer"`
 	Subject string `yaml:"subject"`
 	// RepositoryKey is the ci option the subject names (e.g. repository).
-	// When it is blank, cloud templates take it as the input
-	// RepositoryInput at apply time instead of guessing.
-	RepositoryKey   string `yaml:"repository_key"`
-	RepositoryInput string `yaml:"repository_input"`
-	RepositoryHint  string `yaml:"repository_hint"`
+	// When it is blank the subject shows a placeholder to fill in.
+	RepositoryKey  string `yaml:"repository_key"`
+	RepositoryHint string `yaml:"repository_hint"`
 }
 
 // Pin is a pinned container image or GitHub Action.

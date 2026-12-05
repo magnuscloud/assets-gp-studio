@@ -2,7 +2,7 @@
   "properties": {
     "repository": {
       "title": "GitHub repository",
-      "description": "owner/name. The cloud trust policy allows only this repo and branch. Optional: if blank, Terraform asks for it (github_repository) when applied.",
+      "description": "owner/name. The cloud trust policy allows only this repo and branch. Optional: if blank, the permissions page shows <owner>/<name> to fill in.",
       "type": "string",
       "pattern": "^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?$",
       "examples": [

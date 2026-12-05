@@ -193,9 +193,9 @@ type tmplContext struct {
 	Security    map[string]any
 	P           *Pipeline
 	OIDC        struct{ Issuer, Subject, Audience string }
-	// RepoInput is the apply-time input for a blank CI repository, and
-	// RepoHint describes it (e.g. "GitHub repository (owner/name)").
-	RepoInput, RepoHint string
+	// RepoBlank: the CI repository was left blank; the trust subject shows
+	// a placeholder.
+	RepoBlank bool
 	Repository          string
 }
 
@@ -211,16 +211,15 @@ func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplC
 	if sel.CI.OIDC != nil {
 		ctx.OIDC.Issuer = sel.CI.OIDC.Issuer
 		sub := cfg
-		if p.CIRepositoryInput != "" {
-			// Blank repository: the subject reads it from the apply-time input.
+		if p.CIRepositoryBlank {
 			sub = deepCopy(cfg).(map[string]any)
 			ci, _ := sub["ci"].(map[string]any)
 			if ci == nil {
 				ci = map[string]any{}
 				sub["ci"] = ci
 			}
-			ci[sel.CI.OIDC.RepositoryKey] = "${var." + p.CIRepositoryInput + "}"
-			ctx.RepoInput, ctx.RepoHint = p.CIRepositoryInput, sel.CI.OIDC.RepositoryHint
+			ci[sel.CI.OIDC.RepositoryKey] = "<owner>/<name>"
+			ctx.RepoBlank = true
 		}
 		ctx.OIDC.Subject = expandConfigRefs(sel.CI.OIDC.Subject, sub)
 	}

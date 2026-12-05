@@ -1,18 +1,18 @@
 {
-  "config_sha256": "7461e14782ab9d444039f5d72265482414649bcb9a710babae91e0d1ece6fcd0",
+  "config_sha256": "d5f81dc926404a558e1085676391e11d210c74a41156602370e214d9deb2fb47",
   "files": {
-    ".github/workflows/secureflow-ci.yml": "dff8a214a7aec5d1b9dfbdfd386d81690f6fe759492b91c90e47cea4ad98609b",
-    ".secureflow/NEXT_STEPS.md": "3468f4fe023a20d40ba0bc87e1755a80d970ab601d86183137dcecb117944cd4",
-    ".secureflow/architecture.md": "f6873f2f0964886594a34d16189e64f1db8b7e36fcc8c9250fc3a7593bc72a19",
-    ".secureflow/policy.yaml": "03fd8d53c7b8617aadc4790abf0159909a61d2a281028dc20e23c7aa7ef15ca2",
-    "infra/secureflow/aws-ci.tf": "68bb3fa20af6676136ed29c05ed2f3ff3bfaa0d5c47372ad1aa7e93c7fb63824"
+    ".github/workflows/secureflow-ci.yml": "a2f21f7fa07eccbd58baab620a4531bb4f688495fdeb9077aad8cce1cbe5bfc2",
+    ".secureflow/NEXT_STEPS.md": "820bbe343b5c96e749355432c7b241ff3dcc63799167e836cecf533668d24052",
+    ".secureflow/architecture.md": "a2eccbec3de98990941035f8429d930a395566542570c6e9e4306d181d642996",
+    ".secureflow/aws-permissions.md": "d85c827339775d013ffaa10bef84dd3dd6f5af89fcfe28efd5af9c8f2eee7f89",
+    ".secureflow/policy.yaml": "15f514cdddd7d5e50c91fb09f51ee0d27db186f680e3f8d3b86e7c1e07e9461e"
   },
   "generator": "SecureFlow",
   "modules": {
-    "ci": "github-actions@0.1.0",
-    "cloud": "aws@0.1.0",
+    "ci": "github-actions@0.2.0",
+    "cloud": "aws@0.2.0",
     "language": "node@0.1.0",
-    "registry": "ecr@0.1.0"
+    "registry": "ecr@0.2.0"
   },
-  "template_set": "0.2.0"
+  "template_set": "0.3.0"
 }

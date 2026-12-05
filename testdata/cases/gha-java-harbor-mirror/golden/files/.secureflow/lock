@@ -1,20 +1,20 @@
 {
-  "config_sha256": "30841115fd410f9115cab4a410e4351d39b52caea3900414cb1cd25317646d95",
+  "config_sha256": "cef4d949db22d3c01a0b9f65a199638b6e802566fff9f05e2fdd50e4dc100bfe",
   "files": {
-    ".github/workflows/secureflow-ci.yml": "935eea1d8f1dc426430e09941dc21aa93cdfd2d647b71bef058a355e19dff8a0",
-    ".secureflow/NEXT_STEPS.md": "5ec8fe8f1638aaaad49b0c809422a413984289ffeff914c244113935d7876feb",
-    ".secureflow/architecture.md": "cd2ebc4bd86dc77ba001f264b372aa654e805bd1953b9e1dd05e48f41293bbe6",
+    ".github/workflows/secureflow-ci.yml": "62d090de87ad8c809b690702de93ad8ffd04e8c1aa67d41cd0bd5bade14642ff",
+    ".secureflow/NEXT_STEPS.md": "e1164a1c8c363059980e5aa46942145162c8cceceaa0dfcd2c45ae4631031a41",
+    ".secureflow/architecture.md": "43aca2630a781d3488100af46f957bf792606fd2c6e4ec04a3c73750c284d9c5",
+    ".secureflow/aws-permissions.md": "88c3d118ceb8e85e7e5044ab38ece07ce1eb1d676d3c850fc0f840b1895cd273",
     ".secureflow/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".secureflow/policy.yaml": "1038ab7a196c89fd225d3a4b4c6a882ef9ec489c4539002f05082d91d76e1d7d",
-    "Dockerfile": "118596b3c911a0358d72dc8069fff2c4b9a9d97c8aca7c3be33dda0e49c458df",
-    "infra/secureflow/aws-ci.tf": "05f13fe3dd7b1f808165ea06162257cf46abd1dc3b5d6eec3d050307f94a2dec"
+    ".secureflow/policy.yaml": "5ed7c3756703fa3710e2359e93aae938a27637e6168e55794f557a96304ec671",
+    "Dockerfile": "7def99a7fad6a88103a0bf359d1366286cd53ea554e2710ed32ecb04c17aa3ee"
   },
   "generator": "SecureFlow",
   "modules": {
-    "ci": "github-actions@0.1.0",
-    "cloud": "aws@0.1.0",
+    "ci": "github-actions@0.2.0",
+    "cloud": "aws@0.2.0",
     "language": "java-maven@0.1.0",
     "registry": "harbor@0.1.0"
   },
-  "template_set": "0.2.0"
+  "template_set": "0.3.0"
 }

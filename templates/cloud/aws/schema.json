@@ -7,17 +7,12 @@
       "default": "us-east-1",
       "description": "Region for the ECR repository, signing key and CI role."
     },
-    "create_oidc_provider": {
-      "title": "Create the GitHub OIDC provider in Terraform",
-      "description": "Turn off if the account already has one (only one is allowed per account).",
-      "type": "boolean",
-      "default": true
-    },
     "kms_key_alias": {
       "title": "KMS key alias for image signing",
       "type": "string",
       "default": "alias/secureflow-cosign",
-      "pattern": "^alias/[A-Za-z0-9/_-]+$"
+      "pattern": "^alias/[A-Za-z0-9/_-]+$",
+      "description": "Alias of the existing KMS signing key (ECC_NIST_P256, SIGN_VERIFY)."
     }
   },
   "required": [

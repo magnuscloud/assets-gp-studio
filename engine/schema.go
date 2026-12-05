@@ -109,10 +109,27 @@ func (c *Catalog) Schema(sel Selection) (map[string]any, error) {
 	return s, nil
 }
 
+// retired lists options earlier template sets had. Saved settings may still
+// hold them (the UI saves every value), so they are dropped, not rejected.
+var retired = []string{
+	"cloud.create_oidc_provider", // 0.3.0: no infrastructure code is generated
+	"registry.create_repository", // 0.3.0: idem
+}
+
+func dropRetired(cfg map[string]any) {
+	for _, path := range retired {
+		sec, key, _ := strings.Cut(path, ".")
+		if m, ok := cfg[sec].(map[string]any); ok {
+			delete(m, key)
+		}
+	}
+}
+
 // Resolve validates a raw config, applies schema defaults, and returns the
 // final config together with the selected modules.
 func (c *Catalog) Resolve(raw map[string]any) (map[string]any, Selection, error) {
 	cfg := deepCopy(raw).(map[string]any)
+	dropRetired(cfg)
 	base, err := c.BaseSchema()
 	if err != nil {
 		return nil, Selection{}, err

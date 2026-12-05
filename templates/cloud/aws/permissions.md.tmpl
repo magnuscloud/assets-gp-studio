@@ -1,0 +1,103 @@
+[[- $ecr := eq .P.RegistryLogin "ecr" -]]
+# AWS access needed by the [[ .P.Project ]] pipeline
+
+[[ .Brand.Name ]] creates nothing in AWS. The pipeline expects these resources
+to exist already, created by the infrastructure-as-code that owns your AWS
+accounts. This page lists exactly what that code must provide. Replace the
+values in angle brackets; no account IDs are written here.
+
+| Resource | Needed for | Value the pipeline uses |
+|---|---|---|
+| GitHub OIDC identity provider (`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`) | keyless sign-in from GitHub Actions | - |
+| IAM role for CI | [[ if $ecr ]]push to ECR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with KMS[[ end ]] | repository variable `[[ index .P.Variables 0 | varName ]]` (role ARN) |
+[[- if $ecr ]]
+| ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | image storage | found from the role's account at run time |
+[[- end ]]
+[[- if .Security.sign ]]
+| KMS key, alias `[[ .Cloud.kms_key_alias ]]` in [[ .Cloud.region ]] | Cosign signatures | the alias, written into the workflow |
+[[- end ]]
+
+## IAM role for CI
+
+Trust policy. Only the [[ .P.DefaultBranch ]] branch of [[ if .RepoBlank ]]the repository (fill in `<owner>/<name>`)[[ else ]]`[[ .CI.repository ]]`[[ end ]] can use the role; pull requests and other branches cannot.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "Federated": "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/[[ trimScheme .OIDC.Issuer ]]" },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "[[ trimScheme .OIDC.Issuer ]]:aud": "[[ .OIDC.Audience ]]",
+          "[[ trimScheme .OIDC.Issuer ]]:sub": "[[ .OIDC.Subject ]]"
+        }
+      }
+    }
+  ]
+}
+```
+
+The subject must match exactly: no wildcards. Keep the maximum session duration at 1 hour.
+
+Permissions policy[[ if $ecr ]] (push to one repository[[ if .Security.sign ]], sign with one key[[ end ]])[[ else ]] (sign with one key; [[ .P.Registry ]] login uses its own robot account)[[ end ]]:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+[[- if $ecr ]]
+    {
+      "Sid": "EcrLogin",
+      "Effect": "Allow",
+      "Action": "ecr:GetAuthorizationToken",
+      "Resource": "*"
+    },
+    {
+      "Sid": "EcrPushOneRepository",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:InitiateLayerUpload",
+        "ecr:UploadLayerPart",
+        "ecr:CompleteLayerUpload",
+        "ecr:PutImage"
+      ],
+      "Resource": "arn:aws:ecr:[[ .Cloud.region ]]:<ACCOUNT_ID>:repository/[[ .Repository ]]"
+    }[[ if .Security.sign ]],[[ end ]]
+[[- end ]]
+[[- if .Security.sign ]]
+    {
+      "Sid": "SignWithOneKey",
+      "Effect": "Allow",
+      "Action": ["kms:Sign", "kms:GetPublicKey", "kms:DescribeKey"],
+      "Resource": "arn:aws:kms:[[ .Cloud.region ]]:<ACCOUNT_ID>:key/<KEY_ID>"
+    }
+[[- end ]]
+  ]
+}
+```
+[[- if $ecr ]]
+`ecr:GetAuthorizationToken` does not support resource-level permissions, so it needs `"*"`.
+[[- end ]]
+[[- if $ecr ]]
+
+## ECR repository
+
+- Name `[[ .Repository ]]`, region [[ .Cloud.region ]].
+- Tag immutability on, with an exclusion for `sha256-*` (Cosign stores signatures under those tags and must update them). Deployments pin images by digest.
+- Scan on push on; encryption with KMS.
+[[- end ]]
+[[- if .Security.sign ]]
+
+## KMS signing key
+
+- Key spec `ECC_NIST_P256`, key usage `SIGN_VERIFY`, alias `[[ .Cloud.kms_key_alias ]]`.
+- Key policy: the account administers the key; IAM policies (like the one above) grant its use.
+- Asymmetric keys cannot rotate automatically: rotate by creating a new key and moving the alias.
+- Anyone verifying images needs `kms:GetPublicKey` on this key.
+[[- end ]]

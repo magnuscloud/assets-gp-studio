@@ -46,7 +46,7 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   Image mirror (optional) → Security gates → Review. Every field has a default
   except the project name. The GitHub repository and a Harbor or other
   registry's host and path are optional and show an example: left blank,
-  Terraform asks for `github_repository` when applied, and the pipeline reads
+  the role's trust policy shows `<owner>/<name>` to fill in, and the pipeline reads
   the registry host and path from the repository variables
   `SECUREFLOW_REGISTRY_HOST` and `SECUREFLOW_REGISTRY_REPOSITORY`. **Next** saves
   and checks the section; the left-hand list shows which sections are done or
@@ -95,6 +95,12 @@ Build and test → secret scan (Gitleaks) → SAST (Semgrep) → dependency scan
 → on the default branch only: push to the registry by digest, sign with a
 cloud KMS key and attest the SBOM (Cosign). Only the publish job can reach the
 cloud, through OIDC; no long-lived keys.
+
+**No infrastructure code is generated.** The AWS resources the pipeline uses
+(the CI role, the ECR repository, the KMS signing key) come from the IaC that
+owns your accounts. `.secureflow/aws-permissions.md` lists exactly what that
+code must provide: the role's trust and permission policies as JSON, and the
+repository and key settings. No account IDs are written into any file.
 
 ## Your own registry and image mirror
 

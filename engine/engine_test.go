@@ -201,7 +201,7 @@ cloud: {provider: aws, region: ap-south-1}
 		"harbor host with scheme": {base + "registry: {type: harbor, host: 'https://h.example.com', repository: team/app}\n", "registry.host"},
 		"harbor without project":  {base + "registry: {type: harbor, host: harbor.example.com, repository: app}\n", "registry.repository"},
 		"unknown registry":        {base + "registry: {type: dockerhub}\n", "unknown registry"},
-		"ecr option on harbor":    {base + "registry: {type: harbor, host: h.example.com, repository: t/a, create_repository: true}\n", "create_repository"},
+		"ecr option on harbor":    {base + "registry: {type: harbor, host: h.example.com, repository: t/a, image_tag: latest}\n", "image_tag"},
 		"unknown mirror source":   {base + "mirror: {registries: {example.org: m.example.com/x}}\n", "mirror.registries"},
 		"mirror with scheme":      {base + "mirror: {registries: {docker.io: 'https://m.example.com'}}\n", "mirror.registries"},
 		"mirror login, no mirror": {base + "mirror: {login: basic}\n", "mirror.registries"},
@@ -318,8 +318,8 @@ func TestMirrorRequiredPullsNothingPublic(t *testing.T) {
 	}
 }
 
-// Without a cloud identity (non-ECR registry, no signing) no Terraform is
-// generated and no job can request an OIDC token.
+// Without a cloud identity (non-ECR registry, no signing) no AWS permissions
+// page is generated and no job can request an OIDC token.
 func TestNoCloudIdentityWithoutNeed(t *testing.T) {
 	cfg, _ := os.ReadFile(filepath.Join(casesDir, "gha-node-oci-partial-mirror", "config.yaml"))
 	r := generate(t, string(cfg))
@@ -327,7 +327,7 @@ func TestNoCloudIdentityWithoutNeed(t *testing.T) {
 		t.Errorf("identities: %+v", r.Pipeline.Identities)
 	}
 	for _, f := range r.Files {
-		if strings.HasSuffix(f.Path, ".tf") {
+		if strings.HasSuffix(f.Path, "aws-permissions.md") {
 			t.Errorf("unexpected %s", f.Path)
 		}
 		if strings.Contains(string(f.Content), "id-token") {
@@ -369,5 +369,23 @@ func TestActionlint(t *testing.T) {
 				t.Errorf("%s %s:\n%s", name, f.Path, out)
 			}
 		}
+	}
+}
+
+// No infrastructure code is generated, and settings saved by earlier
+// versions (with the retired Terraform options) still generate.
+func TestNoInfrastructureCode(t *testing.T) {
+	cfg, _ := os.ReadFile(filepath.Join(casesDir, "gha-node-aws", "config.yaml"))
+	if !strings.Contains(string(cfg), "create_oidc_provider") {
+		t.Fatal("case should keep a retired option")
+	}
+	r := generate(t, string(cfg))
+	for _, f := range r.Files {
+		if strings.HasSuffix(f.Path, ".tf") || strings.HasSuffix(f.Path, ".tfvars") {
+			t.Errorf("infrastructure code generated: %s", f.Path)
+		}
+	}
+	if _, ok := r.Config["cloud"].(map[string]any)["create_oidc_provider"]; ok {
+		t.Error("retired option kept in the resolved config")
 	}
 }

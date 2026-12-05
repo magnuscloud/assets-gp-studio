@@ -1,11 +1,13 @@
 id: aws
 kind: cloud
-version: 0.1.0
+version: 0.2.0
 title: Amazon Web Services
 files:
-  - path: infra/{{command}}/aws-ci.tf
-    template: ci-identity.tf.tmpl
-    comment: "#"
+  # SecureFlow generates no infrastructure code: the AWS resources come from
+  # the IaC that owns the accounts. This page lists what that code must provide.
+  - path: "{{dir}}/aws-permissions.md"
+    template: permissions.md.tmpl
+    comment: "<!--"
     # Only when the pipeline needs an AWS identity (ECR push or KMS signing).
     when: pipeline.cloud_identity
 oidc_audience: sts.amazonaws.com

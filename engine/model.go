@@ -21,8 +21,8 @@ type Pipeline struct {
 	// Left blank in the settings: taken from these CI variables instead.
 	RegistryHostVar string
 	RepositoryVar   string
-	// CI repository left blank: the cloud identity asks for it as this input.
-	CIRepositoryInput string
+	// CI repository left blank: the trust policy shows a placeholder.
+	CIRepositoryBlank bool
 	Mirrors           []Mirror
 	Images            []PulledImage // every image the pipeline pulls, after mirroring
 	Runtime           Runtime
