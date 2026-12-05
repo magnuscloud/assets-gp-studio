@@ -56,6 +56,8 @@ export default function App() {
   const [current, setCurrent] = useState("");
   const [baseline, setBaseline] = useState("");
   const [saved, setSaved] = useState<{ at: string }>();
+  const [autoState, setAutoState] = useState<"" | "saving" | "failed">("");
+  const [autoError, setAutoError] = useState("");
 
   const canUseDefaults = BROWSER_EDITION || !!info?.per_project;
 
@@ -98,6 +100,32 @@ export default function App() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  // Every change is saved automatically, shortly after typing stops, once
+  // the project has been saved under its name. A new project is first saved
+  // by Next or Save (so half-typed names do not create folders), and a
+  // renamed project by Save (which saves it under the new name).
+  const name = config.project?.name ?? "";
+  const autoSave = view === "settings" && dirty && current !== "" && name === current;
+  const latest = useRef(config);
+  latest.current = config;
+  useEffect(() => {
+    if (!autoSave) return;
+    const t = window.setTimeout(async () => {
+      setAutoState("saving");
+      try {
+        const snapshot = latest.current;
+        const r = await writeSettings(snapshot);
+        if (!r.ok) throw new Error(r.problems.map((p) => `${p.path}: ${p.message}`).join("; "));
+        setProblems(r.problems);
+      } catch (e) {
+        setAutoState("failed");
+        setAutoError(errText(e));
+      }
+    }, 700);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSave, config]);
 
   const resetDerived = () => {
     setPreview(undefined);
@@ -148,12 +176,13 @@ export default function App() {
   const openProject = (name: string) => run(async () => startProject(await api.load(name), name, true));
   const copyProject = (name: string) => run(async () => startProject(withoutProjectValues(await api.load(name)), "", false));
 
-  const goHome = () => {
-    if (!confirmDiscard()) return;
+  const goHome = () => run(async () => {
+    if (dirty && NAME_RE.test(name) && (current === "" || name === current)) {
+      await writeSettings(config); // leaving saves, it never discards
+    } else if (!confirmDiscard()) return;
     setView("home");
-    setError(undefined);
-    refreshHome().catch((e) => setError(errText(e)));
-  };
+    await refreshHome();
+  });
 
   const onChange = (e: IChangeEvent) => {
     const next = { ...config, ...(e.formData as Config) };
@@ -163,16 +192,23 @@ export default function App() {
     if (selectionKey(next) !== schemaFor.current) loadSchema(next).catch((err) => setError(errText(err)));
   };
 
+  /** Writes cfg with every default filled in, so the saved file lists each value. */
+  const writeSettings = async (cfg: Config) => {
+    const r = await api.save(schema ? withDefaults(schema, cfg) : cfg);
+    if (r.ok && schema) {
+      setBaseline(fingerprint(schema, cfg));
+      setSaved({ at: new Date().toLocaleTimeString() });
+      setCurrent(cfg.project?.name ?? "");
+      setAutoState("");
+    }
+    return r;
+  };
+
   /** Saves when there is something to save and a valid name, then returns what still stops generation. */
   const saveAndCheck = async (force = false): Promise<Problem[]> => {
     const name = config.project?.name ?? "";
     if ((dirty || force) && NAME_RE.test(name)) {
-      const r = await api.save(config);
-      if (r.ok && schema) {
-        setBaseline(fingerprint(schema, config));
-        setSaved({ at: new Date().toLocaleTimeString() });
-        setCurrent(name);
-      }
+      const r = await writeSettings(config);
       setProblems(r.problems);
       return r.problems;
     }
@@ -291,13 +327,19 @@ export default function App() {
       .join(" · ");
   }, [defaults, schema]);
 
-  const saveStatus = dirty
-    ? <span className="unsaved">● Unsaved changes</span>
+  const saveStatus = autoState === "failed"
+    ? <span className="bad">✖ Could not save: {autoError}</span>
+    : autoState === "saving" || (autoSave && dirty)
+    ? <span className="muted">Saving…</span>
+    : dirty && current !== "" && name !== current
+    ? <span className="unsaved">● Project renamed · press Save to save it as {name || "…"}</span>
+    : dirty
+    ? <span className="unsaved">● Not saved yet · press Next or Save to create the project</span>
     : saved
       ? <span className="saved-ok">✔ Saved at {saved.at}</span>
       : current
         ? <span className="muted">Saved</span>
-        : <span className="muted">Not saved yet · saved automatically once the project has a name</span>;
+        : <span className="muted">Not saved yet · press Next or Save to create the project</span>;
 
   if (!token) {
     return (

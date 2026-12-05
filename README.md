@@ -46,8 +46,10 @@ link, and can write only inside the output folder.
   projects start with the same CI, cloud, registry, mirror and security
   choices (saved in `output/secureflow-defaults.yaml`).
 
-Settings are saved in `output/<project name>/secureflow.yaml` (also with Save
-or Ctrl+S), even if incomplete. The CLI reads the same file:
+Settings are saved in `output/<project name>/secureflow.yaml`, even if
+incomplete. A new project is first saved by Next or Save; after that every
+change is saved automatically, and leaving the project saves too. Renaming a
+saved project needs Save (it is saved under the new name). The CLI reads the same file:
 `secureflow init --dir output/<project name>`. (The browser edition keeps
 everything in the browser's local storage.)
 
