@@ -1,13 +1,18 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"fmt"
+	"io"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -33,11 +38,11 @@ func newUI() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ln, err := srv.Listen(port)
+			out := cmd.OutOrStdout()
+			ln, err := listen(srv, port, cmd.InOrStdin(), out)
 			if err != nil {
 				return err
 			}
-			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "%s UI for %s\n\n  %s\n\n", brand.Name, abs, srv.URL())
 			fmt.Fprintln(out, "Listening on 127.0.0.1 only. Keep this link private; press Ctrl+C to stop.")
 			if !noOpen {
@@ -51,7 +56,7 @@ func newUI() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVarP(&dir, "dir", "d", "", "output directory the UI may write into, created if missing (default "+brand.OutputDir+"/<project name>)")
-	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 (default: a free port)")
+	cmd.Flags().IntVar(&port, "port", brand.DefaultPort, "port on 127.0.0.1; 0 picks any free port")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the link but do not open a browser")
 	return cmd
 }
@@ -86,6 +91,53 @@ func NewUIServer(dir string) (*server.Server, string, error) {
 		srv.WritePerProject()
 	}
 	return srv, abs, nil
+}
+
+// listen binds to port. If the port cannot be used (usually because it is
+// in use) it offers the next free port and lets the user type another; with
+// no terminal to ask on, it explains how to pick one.
+func listen(srv *server.Server, port int, in io.Reader, out io.Writer) (net.Listener, error) {
+	r := bufio.NewReader(in)
+	for {
+		ln, err := srv.Listen(port)
+		if err == nil {
+			return ln, nil
+		}
+		free := freePort(port + 1)
+		if !isTerminal(in) {
+			return nil, fmt.Errorf("cannot use port %d (%v); run again with --port %d, or --port 0 for any free port", port, err, free)
+		}
+		fmt.Fprintf(out, "Port %d is not available (it may be in use by another program).\n", port)
+		for {
+			fmt.Fprintf(out, "Port to use [%d]: ", free)
+			line, rerr := r.ReadString('\n')
+			line = strings.TrimSpace(line)
+			if line == "" {
+				if rerr != nil {
+					return nil, fmt.Errorf("cannot use port %d; run again with --port %d", port, free)
+				}
+				port = free
+				break
+			}
+			if n, err := strconv.Atoi(line); err == nil && n >= 1 && n <= 65535 {
+				port = n
+				break
+			}
+			fmt.Fprintln(out, "Enter a number from 1 to 65535, or press Enter for the suggested port.")
+		}
+	}
+}
+
+// freePort returns the first port from start that can be bound on
+// 127.0.0.1, or 0 (any free port) if none of the next 100 can.
+func freePort(start int) int {
+	for p := start; p < start+100 && p <= 65535; p++ {
+		if ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(p))); err == nil {
+			ln.Close()
+			return p
+		}
+	}
+	return 0
 }
 
 // openBrowser opens url with the platform's default browser. The URL is

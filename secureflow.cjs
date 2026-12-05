@@ -9,7 +9,8 @@
 //   node secureflow.cjs ui                 local web UI (same as `secureflow ui`)
 //   node secureflow.cjs <command> [flags]  any other CLI command, e.g. `list`
 //
-// Launcher flags (ui only): --port N, --no-open. Global: --no-build skips
+// Launcher flags (ui only): --port N (default 8000; 0 = any free port),
+// --no-open. Global: --no-build skips
 // rebuilding dist-node/secureflow.wasm (needs Go only when building).
 //
 // For `ui`, Node listens on 127.0.0.1 and passes every request to the same
@@ -36,7 +37,8 @@ function fail(msg) {
 
 // Split launcher flags from the arguments passed to SecureFlow.
 const argv = process.argv.slice(2);
-const opts = { port: 0, open: true, build: true };
+const DEFAULT_PORT = 8000; // same as the binary, so the address stays the same
+const opts = { port: DEFAULT_PORT, open: true, build: true };
 const args = [];
 const isUI = argv.filter((a) => a !== "--no-build")[0] === "ui";
 for (let i = 0; i < argv.length; i++) {
@@ -122,6 +124,36 @@ function openBrowser(url) {
   }
 }
 
+// freePort returns the first port from start that can be bound on
+// 127.0.0.1, or 0 (any free port) if none of the next 100 can.
+async function freePort(start) {
+  for (let p = start; p < start + 100 && p <= 65535; p++) {
+    const ok = await new Promise((resolve) => {
+      const t = http.createServer();
+      t.once("error", () => resolve(false));
+      t.listen(p, "127.0.0.1", () => t.close(() => resolve(true)));
+    });
+    if (ok) return p;
+  }
+  return 0;
+}
+
+function askPort(suggested) {
+  const rl = require("readline").createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolve) => {
+    const ask = () =>
+      rl.question(`Port to use [${suggested}]: `, (a) => {
+        a = a.trim();
+        if (a === "") { rl.close(); return resolve(suggested); }
+        const n = Number(a);
+        if (Number.isInteger(n) && n >= 1 && n <= 65535) { rl.close(); return resolve(n); }
+        console.log("Enter a number from 1 to 65535, or press Enter for the suggested port.");
+        ask();
+      });
+    ask();
+  });
+}
+
 function serveUI() {
   const ui = globalThis.secureflowUI;
   const server = http.createServer((req, res) => {
@@ -152,13 +184,23 @@ function serveUI() {
       }
     });
   });
-  server.on("error", (e) => fail(e.message));
-  server.listen(opts.port, "127.0.0.1", () => {
+  server.on("listening", () => {
     const info = JSON.parse(ui.start(server.address().port));
     console.log(`SecureFlow UI for ${info.dir}\n\n  ${info.url}\n`);
     console.log("Listening on 127.0.0.1 only. Keep this link private; press Ctrl+C to stop.");
     if (opts.open) openBrowser(info.url);
   });
+  // Port busy (or not allowed): offer the next free port, or let the user type one.
+  server.on("error", async (e) => {
+    if (!["EADDRINUSE", "EACCES"].includes(e.code)) fail(e.message);
+    const port = opts.port;
+    const free = await freePort(port + 1);
+    if (!process.stdin.isTTY) fail(`cannot use port ${port} (${e.code}); run again with --port ${free}, or --port 0 for any free port`);
+    console.log(`Port ${port} is not available (it may be in use by another program).`);
+    opts.port = await askPort(free);
+    server.listen(opts.port, "127.0.0.1");
+  });
+  server.listen(opts.port, "127.0.0.1");
   process.on("SIGINT", () => process.exit(0));
 }
 

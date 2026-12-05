@@ -14,6 +14,9 @@ const (
 	// OutputDir is where generated files go unless --dir says otherwise,
 	// relative to the folder the tool is run from.
 	OutputDir = "output"
+	// DefaultPort is where the local UI listens unless --port says otherwise,
+	// so the address stays the same between runs.
+	DefaultPort = 8000
 )
 
 // Version is the binary version, set at release time with -ldflags.

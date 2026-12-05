@@ -29,7 +29,10 @@ Or use the local web UI (same engine, same output):
 ```
 
 It listens on 127.0.0.1 only, opens your browser with a one-time key in the
-link, and can write only inside the output folder.
+link, and can write only inside the output folder. It uses port **8000**
+(`http://127.0.0.1:8000`). If that port is in use, it suggests the next free
+one (press Enter) or lets you type another; `--port 8080` picks one up front,
+`--port 0` any free port.
 
 - **Start page (My projects):** every project in the output folder, newest
   first. Click one to open its overview and edit any section; changes are
@@ -69,7 +72,7 @@ node secureflow.cjs ui
 ```
 
 Same UI, same security checks (127.0.0.1 only, one-time key, writes only
-inside `output\`). Options: `--port 8080`, `--no-open`, `--dir <folder>`, and
+inside `output\`). Options: `--port 8080` (default 8000), `--no-open`, `--dir <folder>`, and
 `--no-build` to reuse the last build in `dist-node\`. Other commands work too,
 for example `node secureflow.cjs init --config secureflow.yaml --dry-run`
 (`init` needs `--yes` or `--dry-run`, as it cannot prompt). Paths in the UI
