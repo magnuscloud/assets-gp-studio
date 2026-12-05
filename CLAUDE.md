@@ -12,3 +12,4 @@ Read `SPEC.md` first. It holds the decisions, scope, architecture, security requ
 - Add golden-file tests for every template. Run tests before reporting a step done.
 - Follow the build order in SPEC.md section 8. Show generated output after steps 1-2 before building the UI.
 - Ask the owner before changing anything marked OPEN in SPEC.md.
+- Git: commit and push directly to `main`. Do not create other branches.
