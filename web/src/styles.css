@@ -170,3 +170,8 @@ button.link.strong { font-weight: 600; text-decoration: none; }
 .warnings ul, .error ul { margin: 4px 0 0; padding-left: 18px; }
 .rjsf input::placeholder { color: #9aa3b0; }
 @media (max-width: 860px) { .wizard { grid-template-columns: 1fr; } .sections { position: static; display: flex; flex-wrap: wrap; } }
+.projects-head { display: flex; align-items: baseline; gap: 12px; margin-top: 8px; }
+.projects-head h3 { margin: 0; }
+.projects tr.clickable { cursor: pointer; }
+.projects tr.clickable:hover td { background: #f3f7f5; }
+.tag { margin-left: 8px; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); }

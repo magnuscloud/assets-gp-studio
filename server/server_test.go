@@ -353,3 +353,23 @@ func TestStartingSettings(t *testing.T) {
 		t.Fatal("defaults saved into a repo folder")
 	}
 }
+
+func TestOlderProjectsListedAndRecovered(t *testing.T) {
+	dir := t.TempDir()
+	s, h := newTestServer(t, dir)
+	s.WritePerProject()
+	tok := withToken(s.Token())
+	// A folder generated without a settings file: only the lock file is there.
+	os.MkdirAll(filepath.Join(dir, "old-app", ".secureflow"), 0o755)
+	lock := `{"modules":{"ci":"github-actions@0.1.0","language":"node@0.1.0","cloud":"aws@0.1.0","registry":"ecr@0.1.0"}}`
+	os.WriteFile(filepath.Join(dir, "old-app", ".secureflow", "lock"), []byte(lock), 0o644)
+
+	w := do(h, s, "GET", "/api/projects", "", tok)
+	if !strings.Contains(w.Body.String(), `"name":"old-app"`) || !strings.Contains(w.Body.String(), `"no_settings":true`) || !strings.Contains(w.Body.String(), "Node.js") {
+		t.Fatalf("older project not listed: %s", w.Body)
+	}
+	w = do(h, s, "POST", "/api/load", `{"name":"old-app"}`, tok)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"recovered":true`) || !strings.Contains(w.Body.String(), `"id":"node"`) || !strings.Contains(w.Body.String(), `"name":"old-app"`) {
+		t.Fatalf("recover: %d %s", w.Code, w.Body)
+	}
+}

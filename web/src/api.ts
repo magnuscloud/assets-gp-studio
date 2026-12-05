@@ -69,7 +69,7 @@ export interface Pipeline {
 export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep"; seed: boolean; content: string; diff?: string }
 export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; pipeline?: Pipeline; dir?: string; files?: FileView[] }
 export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; dir: string }
-export interface SavedProject { name: string; dir: string; summary?: string; updated?: string }
+export interface SavedProject { name: string; dir: string; summary?: string; updated?: string; no_settings?: boolean }
 /** ok=false: nothing saved, problems say why. ok=true: saved; problems must still be fixed before generating. */
 export interface SaveResult { ok: boolean; problems: Problem[]; file?: string }
 
@@ -82,7 +82,8 @@ const serverApi = {
   preview: (config: Config) => call<Preview>("POST", "/api/preview", { config }),
   apply: (config: Config) => call<ApplyResult>("POST", "/api/apply", { config, architecture_approved: true }),
   projects: () => call<{ projects: SavedProject[] }>("GET", "/api/projects").then((r) => r.projects),
-  load: (name: string) => call<{ config: Config }>("POST", "/api/load", { name }).then((r) => r.config),
+  /** recovered: the project had no settings file; modules were read from its lock file. */
+  load: (name: string) => call<{ config: Config; recovered?: boolean }>("POST", "/api/load", { name }),
   save: (config: Config) => call<SaveResult>("POST", "/api/save", { config }),
   /** Starting settings for new projects, or null if none are saved. */
   defaults: () => call<{ config: Config | null }>("GET", "/api/defaults").then((r) => r.config),
@@ -126,7 +127,7 @@ const browserApi: typeof serverApi = {
   load: async (name) => {
     const raw = localStorage.getItem(STORE_PREFIX + name);
     if (!raw) throw new Error(`no saved settings for ${name}`);
-    return JSON.parse(raw);
+    return { config: JSON.parse(raw), recovered: false };
   },
   save: async (config) => {
     const name = config?.project?.name ?? "";

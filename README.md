@@ -31,9 +31,12 @@ Or use the local web UI (same engine, same output):
 It listens on 127.0.0.1 only, opens your browser with a one-time key in the
 link, and can write only inside the output folder.
 
-- **Start page:** New project, and a list of saved projects with Open and
-  **Copy to new** (same settings, without the project name, repository and
-  image name).
+- **Start page (My projects):** every project in the output folder, newest
+  first. Click one to open its overview and edit any section; changes are
+  saved as you make them. **Copy to new** starts a project with the same
+  settings, without the project name, repository and image name. Projects
+  generated before settings were saved are listed too: opening one recovers
+  its CI system, language, cloud and registry from `.secureflow/lock`.
 - **Settings, one section at a time:** Project → Build → Cloud and registry →
   Image mirror (optional) → Security gates → Review. Every field has a default
   except the few only you can know (project name, GitHub repository, and the
@@ -72,7 +75,8 @@ for example `node secureflow.cjs init --config secureflow.yaml --dry-run`
 (`init` needs `--yes` or `--dry-run`, as it cannot prompt). Paths in the UI
 appear as `/C:/Users/...`; that is the same folder.
 
-`init` shows the pipeline architecture first, then the file tree and a diff,
+`init` also saves `secureflow.yaml` in the output folder, so the project
+appears in the UI. `init` shows the pipeline architecture first, then the file tree and a diff,
 and writes only after you confirm (or with `--yes`). `--arch-out arch.md`
 saves the architecture as a Mermaid diagram.
 

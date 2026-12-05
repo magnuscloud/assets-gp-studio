@@ -149,17 +149,21 @@ export default function App() {
   };
 
   /** Opens the wizard on cfg. Existing projects are checked at once so every page shows its status. */
-  const startProject = async (cfg: Config, name: string, existing: boolean) => {
+  const startProject = async (cfg: Config, name: string, existing: boolean, note?: string) => {
     resetDerived();
     setSaved(undefined);
-    setNotice(undefined);
+    setAutoState("");
+    setNotice(note);
     await loadSchema(cfg, true);
     setCurrent(name);
     setPage(0);
     if (existing) {
+      // Existing projects open on the overview, with an Edit link per section.
       const p = await api.preview(cfg);
       setProblems(p.problems ?? []);
-      setChecked(new Set(sectionsFor(await api.schema(cfg)).map((s) => s.id)));
+      const secs = sectionsFor(await api.schema(cfg));
+      setChecked(new Set(secs.map((s) => s.id)));
+      setPage(secs.length);
     } else {
       setProblems([]);
       setChecked(new Set());
@@ -173,8 +177,14 @@ export default function App() {
     if (canUseDefaults) base.project = { ...(base.project ?? {}), name: "" };
     await startProject(base, "", false);
   });
-  const openProject = (name: string) => run(async () => startProject(await api.load(name), name, true));
-  const copyProject = (name: string) => run(async () => startProject(withoutProjectValues(await api.load(name)), "", false));
+  const openProject = (name: string) => run(async () => {
+    const r = await api.load(name);
+    if (r.recovered) await api.save(r.config); // write the settings file now, so the project keeps them
+    await startProject(r.config, name, true, r.recovered
+      ? "This project was generated before settings were saved, so only its CI system, language, cloud and registry could be recovered. Other values are back to their defaults: check each section; your changes are saved as you go."
+      : undefined);
+  });
+  const copyProject = (name: string) => run(async () => startProject(withoutProjectValues((await api.load(name)).config), "", false));
 
   const goHome = () => run(async () => {
     if (dirty && NAME_RE.test(name) && (current === "" || name === current)) {
@@ -401,6 +411,7 @@ export default function App() {
               defaultsSummary={defaultsSummary}
               canUseDefaults={canUseDefaults}
               where={where}
+              folder={BROWSER_EDITION ? "this browser" : d?.dir ?? ""}
               busy={busy}
               onNew={newProject}
               onOpen={openProject}

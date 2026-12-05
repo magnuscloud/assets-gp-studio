@@ -99,6 +99,16 @@ func when(cond string, cfg map[string]any, p *Pipeline) bool {
 	return b
 }
 
+// WithSettings returns the generated files plus the settings file, so the
+// output folder can be reopened and regenerated later.
+func (r *Result) WithSettings() ([]File, error) {
+	cf, err := ConfigFile(r.Config)
+	if err != nil {
+		return nil, err
+	}
+	return append([]File{cf}, r.Files...), nil
+}
+
 // LockPath is where the lock file is written.
 var LockPath = brand.Dir + "/lock"
 

@@ -124,7 +124,13 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 		}
 	}
 
-	changes, err := engine.Compare(o.dir, res.Files)
+	// The settings file is written too, so the UI lists the project and
+	// `init --dir` can regenerate it.
+	files, err := res.WithSettings()
+	if err != nil {
+		return err
+	}
+	changes, err := engine.Compare(o.dir, files)
 	if err != nil {
 		return err
 	}
@@ -146,7 +152,7 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 		fmt.Fprintln(out, "Stopped. Nothing was written.")
 		return nil
 	}
-	written, err := engine.Apply(o.dir, res.Files)
+	written, err := engine.Apply(o.dir, files)
 	if err != nil {
 		return err
 	}

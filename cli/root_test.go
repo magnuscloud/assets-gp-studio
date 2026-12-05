@@ -98,6 +98,10 @@ func TestDefaultOutputDir(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(cwd, "output", "demo-app", ".github", "workflows", "secureflow-ci.yml")); err != nil {
 		t.Fatal(err)
 	}
+	// The settings are saved too, so the UI lists the project and can edit it.
+	if _, err := os.Stat(filepath.Join(cwd, "output", "demo-app", "secureflow.yaml")); err != nil {
+		t.Fatal("settings file not written:", err)
+	}
 	for _, p := range []string{".github", filepath.Join("output", ".github")} {
 		if _, err := os.Stat(filepath.Join(cwd, p)); !os.IsNotExist(err) {
 			t.Fatalf("files written outside the project folder: %s", p)
