@@ -1,0 +1,21 @@
+# Another OCI registry (e.g. Artifactory), no signing, so CI needs no cloud
+# access at all. Only Docker Hub is mirrored. Fake data only.
+project:
+  name: search-ui
+ci:
+  system: github-actions
+  repository: example-org/search-ui
+language:
+  id: node
+security:
+  sign: false
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: oci
+  host: artifactory.example.com
+  repository: docker-local/search/search-ui
+mirror:
+  registries:
+    docker.io: artifactory.example.com/dockerhub-remote

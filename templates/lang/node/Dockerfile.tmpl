@@ -3,7 +3,7 @@
 #checkov:skip=CKV_DOCKER_2:Health checks are done by the orchestrator.
 # Multi-stage build: dev dependencies and build tools stay in the build stage.
 # Base images are pinned by digest (see tools.yaml).
-FROM [[ baseImage (printf "node-%v" .Lang.node_version) ]] AS build
+FROM [[ baseImage "build" ]] AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -11,7 +11,7 @@ COPY . .
 RUN npm run build --if-present && npm prune --omit=dev
 
 # Distroless: no shell or package manager, runs as non-root (uid 65532).
-FROM [[ baseImage (printf "distroless-node%v" .Lang.node_version) ]]
+FROM [[ baseImage "runtime" ]]
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app /app

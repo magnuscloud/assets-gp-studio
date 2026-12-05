@@ -1,0 +1,18 @@
+{
+  "config_sha256": "6b99575d30db2406eb26ec75502b628e1ed859553743365ac41b5f4ae973ca17",
+  "files": {
+    ".github/workflows/secureflow-ci.yml": "603998787fcba05065d5bb759c2b24a2c2fba8a8a37eb644db15085dc4b6368e",
+    ".secureflow/NEXT_STEPS.md": "850dab335a68232a405cb19ff6798f682f5eb7d6d758de0f70b09535aa0b8d58",
+    ".secureflow/architecture.md": "73e73f1991b1cdecfc88e70f2615e133c71b53905c9dacbf21e357d605d7e005",
+    ".secureflow/policy.yaml": "9cb0ca864ef74cacadf5e1ab88d6a8fe269e60ab058f390a4d773236f6213717",
+    "Dockerfile": "c544f2489387744dc57017b85c2dfdddf28ec31231bad93242f00f380aa33c1f"
+  },
+  "generator": "SecureFlow",
+  "modules": {
+    "ci": "github-actions@0.1.0",
+    "cloud": "aws@0.1.0",
+    "language": "node@0.1.0",
+    "registry": "oci@0.1.0"
+  },
+  "template_set": "0.2.0"
+}

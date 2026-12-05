@@ -181,7 +181,58 @@
           "default": "aws"
         }
       }
+    },
+    "registry": {
+      "title": "Container registry",
+      "description": "Where the publish job pushes the signed image.",
+      "type": "object",
+      "default": {},
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "title": "Registry",
+          "type": "string",
+          "default": "ecr"
+        }
+      }
+    },
+    "mirror": {
+      "title": "Image mirror",
+      "description": "Pull scanner and base images through your own registry (pull-through cache or proxy project) instead of the public internet. Digest pins are kept, so the mirror serves exactly the reviewed images.",
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "registries": {
+          "title": "Mirrors by source registry",
+          "description": "Public registry -> your mirror prefix, e.g. docker.io: harbor.example.com/dockerhub-proxy. docker.io/library/node becomes harbor.example.com/dockerhub-proxy/library/node. Sources: docker.io, ghcr.io, gcr.io, quay.io, public.ecr.aws, mcr.microsoft.com, registry.k8s.io.",
+          "type": "object",
+          "default": {},
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9][a-z0-9._-]*)*$"
+          }
+        },
+        "login": {
+          "title": "Mirror login",
+          "description": "none: the mirror allows anonymous pulls or the runner is already logged in (e.g. self-hosted runners with a credential helper). basic: a pull-only robot account, password in a CI secret.",
+          "type": "string",
+          "enum": [
+            "none",
+            "basic"
+          ],
+          "default": "none"
+        },
+        "required": {
+          "title": "Mirror every image",
+          "description": "Fail generation if any image would still be pulled from a public registry (for networks without internet access).",
+          "type": "boolean",
+          "default": false
+        }
+      }
     }
   },
-  "$comment": "Options shared by every pipeline. Module options are merged into the ci, language and cloud sections from each module's schema.json."
+  "$comment": "Options shared by every pipeline. Module options are merged into the ci, language, cloud and registry sections from each module's schema.json."
 }

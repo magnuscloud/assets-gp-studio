@@ -81,6 +81,7 @@ export default function Architecture({ pipeline, text }: { pipeline: Pipeline; t
               <div className="flow-col">
                 <article className="job job-registry" aria-label="Registry">
                   <h3>{p.Registry}</h3>
+                  {p.RegistryHost && <p className="muted"><code>{p.RegistryHost}</code></p>}
                   <p className="purpose">Image by digest{p.Artifacts.some((a) => a.Name === "Signature") ? ", signed" : ""}{p.Artifacts.some((a) => a.Name === "SBOM") ? ", SBOM attested" : ""}</p>
                 </article>
                 <article className="job job-future" aria-label="CD (not generated yet)">
@@ -98,7 +99,8 @@ export default function Architecture({ pipeline, text }: { pipeline: Pipeline; t
             </div>
             <div className="panel">
               <h4>Cloud identities</h4>
-              {p.Identities.map((id) => (
+              {(p.Identities ?? []).length === 0 && <p className="muted">None: CI has no cloud access.</p>}
+              {(p.Identities ?? []).map((id) => (
                 <div key={id.Name}>
                   <p><b>{id.Name}</b> ({id.Cloud}), used by <i>{id.UsedBy}</i></p>
                   <p className="muted">Trust: {id.Trust}</p>
@@ -111,7 +113,23 @@ export default function Architecture({ pipeline, text }: { pipeline: Pipeline; t
               {(p.Variables ?? []).map((v) => (
                 <p key={v.Name}><code>{v.Name}</code><br /><span className="muted">{v.Description}</span></p>
               ))}
-              <p className="muted">No secrets or access keys are needed.</p>
+              {(p.Secrets ?? []).length > 0 ? (
+                <>
+                  <h4>CI secrets to create</h4>
+                  {(p.Secrets ?? []).map((v) => (
+                    <p key={v.Name}><code>{v.Name}</code><br /><span className="muted">{v.Description}</span></p>
+                  ))}
+                  <p className="muted">You enter the values in the CI system; SecureFlow never sees them.</p>
+                </>
+              ) : (
+                <p className="muted">No secrets or access keys are needed.</p>
+              )}
+              {(p.Mirrors ?? []).length > 0 && (
+                <>
+                  <h4>Image mirrors</h4>
+                  <ul>{(p.Mirrors ?? []).map((m) => <li key={m.From}><code>{m.From}</code> → <code>{m.To}</code></li>)}</ul>
+                </>
+              )}
             </div>
           </div>
         </>

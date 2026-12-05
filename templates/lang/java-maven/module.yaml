@@ -6,6 +6,11 @@ runtime: java
 build:
   - mvn -B -ntp verify
 manifests: [pom.xml]
+# Base images of the generated Dockerfile, by stage: keys in tools.yaml
+# base_images ({{...}} reads the config). Templates use [[ baseImage "build" ]].
+base_images:
+  build: "maven-temurin-{{language.java_version}}"
+  runtime: "distroless-java{{language.java_version}}"
 files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl

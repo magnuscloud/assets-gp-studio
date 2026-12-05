@@ -19,9 +19,23 @@ type Selection struct {
 	CI       *Module
 	Language *Module
 	Cloud    *Module
+	Registry *Module
 }
 
-func (s Selection) all() []*Module { return []*Module{s.CI, s.Language, s.Cloud} }
+func (s Selection) all() []*Module { return []*Module{s.CI, s.Language, s.Cloud, s.Registry} }
+
+func (s *Selection) set(section string, m *Module) {
+	switch section {
+	case "ci":
+		s.CI = m
+	case "language":
+		s.Language = m
+	case "cloud":
+		s.Cloud = m
+	case "registry":
+		s.Registry = m
+	}
+}
 
 // ParseConfig turns YAML (or JSON) config bytes into a JSON-compatible map.
 // Numbers are kept as json.Number so integers survive unchanged.
@@ -119,14 +133,11 @@ func (c *Catalog) Resolve(raw map[string]any) (map[string]any, Selection, error)
 		if err != nil {
 			return nil, sel, err
 		}
-		switch sec {
-		case "ci":
-			sel.CI = m
-		case "language":
-			sel.Language = m
-		case "cloud":
-			sel.Cloud = m
-		}
+		sel.set(sec, m)
+	}
+
+	if rc := sel.Registry.RequiresCloud; rc != "" && rc != sel.Cloud.ID {
+		return nil, sel, &ConfigError{[]Problem{{"registry.type", fmt.Sprintf("%s needs cloud provider %s", sel.Registry.Title, rc)}}}
 	}
 
 	schema, err := c.Schema(sel)
@@ -135,6 +146,9 @@ func (c *Catalog) Resolve(raw map[string]any) (map[string]any, Selection, error)
 	}
 	applyDefaults(schema, cfg)
 	if err := validate(schema, cfg); err != nil {
+		return nil, sel, err
+	}
+	if err := c.checkMirrors(cfg); err != nil {
 		return nil, sel, err
 	}
 	return cfg, sel, nil
@@ -223,14 +237,7 @@ func (c *Catalog) SchemaFor(raw map[string]any) (map[string]any, error) {
 		if err != nil {
 			return nil, err
 		}
-		switch sec {
-		case "ci":
-			sel.CI = m
-		case "language":
-			sel.Language = m
-		case "cloud":
-			sel.Cloud = m
-		}
+		sel.set(sec, m)
 	}
 	return c.Schema(sel)
 }

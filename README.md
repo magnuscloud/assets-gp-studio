@@ -39,6 +39,30 @@ Build and test → secret scan (Gitleaks) → SAST (Semgrep) → dependency scan
 cloud KMS key and attest the SBOM (Cosign). Only the publish job can reach the
 cloud, through OIDC; no long-lived keys.
 
+## Your own registry and image mirror
+
+Images can be pushed to Amazon ECR (OIDC, no stored credentials), Harbor, or
+any other OCI registry such as Artifactory or Nexus (robot account: you create
+the CI secret, SecureFlow never sees it). Scanner and base images can be pulled
+through your own pull-through cache or proxy instead of the public internet.
+Digest pins are kept.
+
+```yaml
+registry:
+  type: harbor                      # ecr | harbor | oci
+  host: harbor.example.com
+  repository: claims/claims-api
+mirror:
+  registries:
+    docker.io: harbor.example.com/dockerhub-proxy
+    ghcr.io: harbor.example.com/ghcr-proxy
+    gcr.io: harbor.example.com/gcr-proxy
+  login: basic                      # none | basic (pull-only robot account)
+  required: true                    # fail if anything would come from the internet
+```
+
+See `testdata/cases/gha-java-harbor-mirror` for the full generated output.
+
 ## Layout
 
 | Path | Purpose |
@@ -47,7 +71,7 @@ cloud, through OIDC; no long-lived keys.
 | `cli/` | Thin command-line front end (`init`, `ui`) |
 | `server/` | Local HTTP server for the UI: 127.0.0.1 only, token, same-origin, guarded writes |
 | `web/` | React UI source; built output in `web/dist` is embedded in the binary |
-| `templates/` | Versioned template set: modules (`ci/`, `lang/`, `cloud/`), schemas, pinned tools |
+| `templates/` | Versioned template set: modules (`ci/`, `lang/`, `cloud/`, `registry/`), schemas, pinned tools |
 | `testdata/cases/` | Example configs (fake data) with golden output |
 
 ## Tests

@@ -145,8 +145,10 @@ func TestNoCredentialsOrAccountIDs(t *testing.T) {
 					t.Errorf("%s/%s contains %q", cs.Name(), f.Path, bad)
 				}
 			}
-			for _, w := range strings.FieldsFunc(s, func(r rune) bool { return r < '0' || r > '9' }) {
-				if len(w) == 12 {
+			// Standalone 12-digit numbers only: hex hashes can contain digit runs.
+			isWord := func(r rune) bool { return r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' }
+			for _, w := range strings.FieldsFunc(s, func(r rune) bool { return !isWord(r) }) {
+				if len(w) == 12 && strings.Trim(w, "0123456789") == "" {
 					t.Errorf("%s/%s contains a 12-digit number %s (account ID?)", cs.Name(), f.Path, w)
 				}
 			}
@@ -155,18 +157,27 @@ func TestNoCredentialsOrAccountIDs(t *testing.T) {
 }
 
 func TestLeastPrivilege(t *testing.T) {
-	cfg, _ := os.ReadFile(filepath.Join(casesDir, "gha-java-maven-aws", "config.yaml"))
-	r := generate(t, string(cfg))
+	cases, _ := os.ReadDir(casesDir)
+	for _, cs := range cases {
+		cfg, _ := os.ReadFile(filepath.Join(casesDir, cs.Name(), "config.yaml"))
+		checkLeastPrivilege(t, cs.Name(), generate(t, string(cfg)))
+	}
+}
+
+func checkLeastPrivilege(t *testing.T, name string, r *engine.Result) {
 	for _, j := range r.Pipeline.Jobs {
 		hasIDToken := false
 		for _, p := range j.Permissions {
 			if strings.HasSuffix(p, ":write") && p != "id-token:write" {
-				t.Errorf("job %s has write permission %s", j.ID, p)
+				t.Errorf("%s: job %s has write permission %s", name, j.ID, p)
 			}
 			hasIDToken = hasIDToken || p == "id-token:write"
 		}
 		if hasIDToken && !j.PublishOnly {
-			t.Errorf("job %s can get cloud credentials on pull requests", j.ID)
+			t.Errorf("%s: job %s can get cloud credentials on pull requests", name, j.ID)
+		}
+		if hasIDToken != (j.Identity != "") {
+			t.Errorf("%s: job %s has id-token:write=%v but identity %q", name, j.ID, hasIDToken, j.Identity)
 		}
 	}
 }
@@ -187,6 +198,15 @@ cloud: {provider: aws, region: ap-south-1}
 		"bad project name":        {strings.Replace(base, "demo-app}", "Demo App}", 1), "project.name"},
 		"unsupported node":        {strings.Replace(base, "id: node", "id: node, node_version: 12", 1), "node_version"},
 		"traversal in dockerfile": {base + "container: {dockerfile: /etc/passwd}\n", "dockerfile"},
+		"harbor without host":     {base + "registry: {type: harbor, repository: team/app}\n", "registry.host"},
+		"harbor without project":  {base + "registry: {type: harbor, host: harbor.example.com, repository: app}\n", "registry.repository"},
+		"unknown registry":        {base + "registry: {type: dockerhub}\n", "unknown registry"},
+		"ecr option on harbor":    {base + "registry: {type: harbor, host: h.example.com, repository: t/a, create_repository: true}\n", "create_repository"},
+		"unknown mirror source":   {base + "mirror: {registries: {example.org: m.example.com/x}}\n", "mirror.registries"},
+		"mirror with scheme":      {base + "mirror: {registries: {docker.io: 'https://m.example.com'}}\n", "mirror.registries"},
+		"mirror login, no mirror": {base + "mirror: {login: basic}\n", "mirror.registries"},
+		"mirror login, two hosts": {base + "mirror: {login: basic, registries: {docker.io: a.example.com/hub, ghcr.io: b.example.com/ghcr}}\n", "one host"},
+		"required, not complete":  {base + "mirror: {required: true, registries: {docker.io: m.example.com/hub}}\n", "ghcr.io (gitleaks, cosign)"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -245,12 +265,73 @@ func TestAllCombinationsGenerate(t *testing.T) {
 	for _, ci := range c.ModuleIDs("ci") {
 		for _, lang := range c.ModuleIDs("language") {
 			for _, cl := range c.ModuleIDs("cloud") {
-				cfg := "project: {name: combo}\nci: {system: " + ci + ", repository: example-org/combo}\nlanguage: {id: " + lang + "}\ncloud: {provider: " + cl + ", region: eu-west-1}\n"
-				raw, _ := engine.ParseConfig([]byte(cfg))
-				if _, err := c.Generate(raw); err != nil {
-					t.Errorf("%s/%s/%s: %v", ci, lang, cl, err)
+				for _, reg := range c.ModuleIDs("registry") {
+					for _, sign := range []string{"true", "false"} {
+						cfg := "project: {name: combo}\nci: {system: " + ci + ", repository: example-org/combo}\nlanguage: {id: " + lang + "}\n" +
+							"cloud: {provider: " + cl + ", region: eu-west-1}\nsecurity: {sign: " + sign + "}\nregistry: {type: " + reg
+						if reg != "ecr" {
+							cfg += ", host: registry.example.com, repository: team/combo"
+						}
+						cfg += "}\n"
+						raw, _ := engine.ParseConfig([]byte(cfg))
+						r, err := c.Generate(raw)
+						if err != nil {
+							t.Errorf("%s/%s/%s/%s sign=%s: %v", ci, lang, cl, reg, sign, err)
+							continue
+						}
+						checkLeastPrivilege(t, cfg, r)
+					}
 				}
 			}
+		}
+	}
+}
+
+// With mirror.required, nothing may be pulled from a public registry, and
+// every pinned digest must survive the rewrite.
+func TestMirrorRequiredPullsNothingPublic(t *testing.T) {
+	cfg, _ := os.ReadFile(filepath.Join(casesDir, "gha-java-harbor-mirror", "config.yaml"))
+	r := generate(t, string(cfg))
+	if len(r.Pipeline.Images) == 0 {
+		t.Fatal("no pulled images recorded")
+	}
+	for _, im := range r.Pipeline.Images {
+		if !im.Mirrored || !strings.HasPrefix(im.Ref, "harbor.example.com/") || !strings.Contains(im.Ref, "@sha256:") {
+			t.Errorf("%s: %s is not a pinned mirror reference", im.Key, im.Ref)
+		}
+	}
+	for _, f := range r.Files {
+		if f.Path != "Dockerfile" && !strings.HasPrefix(f.Path, ".github/") {
+			continue
+		}
+		for _, line := range strings.Split(string(f.Content), "\n") {
+			l := strings.TrimSpace(line)
+			if strings.HasPrefix(l, "#") {
+				continue
+			}
+			for _, pub := range []string{"docker.io/", "ghcr.io/", "gcr.io/"} {
+				if strings.Contains(l, pub) {
+					t.Errorf("%s pulls from %s: %s", f.Path, pub, l)
+				}
+			}
+		}
+	}
+}
+
+// Without a cloud identity (non-ECR registry, no signing) no Terraform is
+// generated and no job can request an OIDC token.
+func TestNoCloudIdentityWithoutNeed(t *testing.T) {
+	cfg, _ := os.ReadFile(filepath.Join(casesDir, "gha-node-oci-partial-mirror", "config.yaml"))
+	r := generate(t, string(cfg))
+	if len(r.Pipeline.Identities) != 0 {
+		t.Errorf("identities: %+v", r.Pipeline.Identities)
+	}
+	for _, f := range r.Files {
+		if strings.HasSuffix(f.Path, ".tf") {
+			t.Errorf("unexpected %s", f.Path)
+		}
+		if strings.Contains(string(f.Content), "id-token") {
+			t.Errorf("%s mentions id-token", f.Path)
 		}
 	}
 }

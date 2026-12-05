@@ -150,7 +150,7 @@ func sanitizeName(s string) string {
 // ConfigFile renders a config as the repo's secureflow.yaml, sections in the
 // order people read them, so the CLI can reproduce what the UI generated.
 func ConfigFile(cfg map[string]any) (File, error) {
-	order := []string{"project", "ci", "language", "container", "security", "cloud"}
+	order := []string{"project", "ci", "language", "container", "security", "cloud", "registry", "mirror"}
 	var ms yaml.MapSlice
 	for _, k := range order {
 		if v, ok := cfg[k]; ok {
@@ -202,4 +202,6 @@ func plainNumber(v any) any {
 	return v
 }
 
-func isSelector(k string) bool { return k == "system" || k == "id" || k == "provider" || k == "name" }
+func isSelector(k string) bool {
+	return k == "system" || k == "id" || k == "provider" || k == "type" || k == "name"
+}

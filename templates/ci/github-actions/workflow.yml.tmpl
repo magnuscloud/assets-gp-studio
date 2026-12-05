@@ -41,9 +41,13 @@ jobs:
 [[- if .PublishOnly ]]
     if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', [[ printf "'%s'" $root.P.DefaultBranch ]])
 [[- end ]]
+[[- if .Permissions ]]
     permissions:
 [[- range .Permissions ]]
       [[ perm . ]]
+[[- end ]]
+[[- else ]]
+    permissions: {}
 [[- end ]]
 [[- if .Env ]]
     env:
@@ -86,11 +90,22 @@ jobs:
           role-session-name: [[ $root.Brand.Command ]]-${{ github.run_id }}
           aws-region: [[ index .With "region" ]]
 [[- else if eq .Kind "registry-login" ]]
+[[- if eq (index .With "login") "ecr" ]]
       - name: [[ quote .Name ]]
         id: registry-login
         uses: [[ action "ecr-login" ]]
       - name: Record registry address
         run: echo "SF_REGISTRY=${{ steps.registry-login.outputs.registry }}" >> "$GITHUB_ENV"
+[[- else ]]
+      - name: [[ quote .Name ]]
+        # Robot account: name in a repository variable, token in a repository
+        # secret. The action logs out again when the job ends.
+        uses: [[ action "docker-login" ]]
+        with:
+          registry: [[ index .With "host" ]]
+          username: ${{ vars.[[ index .With "username_var" ]] }}
+          password: ${{ secrets.[[ index .With "password_secret" ]] }}
+[[- end ]]
 [[- else if eq .Kind "upload" ]]
       - name: [[ quote .Name ]]
 [[- if .PublishOnly ]]

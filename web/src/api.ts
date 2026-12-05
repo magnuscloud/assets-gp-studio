@@ -54,10 +54,13 @@ export interface Pipeline {
   Language: { ID: string; Title: string; Version: string };
   Cloud: { ID: string; Title: string; Version: string };
   Registry: string;
+  RegistryHost: string;
+  Mirrors: { From: string; To: string }[] | null;
   Runtime: { Name: string; Version: string };
   Variables: { Name: string; Description: string }[] | null;
+  Secrets: { Name: string; Description: string }[] | null;
   Jobs: Job[];
-  Identities: { Name: string; Cloud: string; Trust: string; Permissions: string[]; UsedBy: string }[];
+  Identities: { Name: string; Cloud: string; Trust: string; Permissions: string[]; UsedBy: string }[] | null;
   Artifacts: { Name: string; Description: string }[];
   Gates: Gate[];
   Warnings: string[] | null;

@@ -60,10 +60,8 @@ func (c *Catalog) Generate(raw map[string]any) (*Result, error) {
 
 	seen := map[string]bool{}
 	for _, s := range specs {
-		if s.When != "" {
-			if b, _ := lookup(cfg, s.When).(bool); !b {
-				continue
-			}
+		if s.When != "" && !when(s.When, cfg, p) {
+			continue
 		}
 		out := expandPath(s.Path, cfg)
 		if err := checkRelPath(out); err != nil {
@@ -88,6 +86,17 @@ func (c *Catalog) Generate(raw map[string]any) (*Result, error) {
 	r.Files = append(r.Files, lock)
 	sort.Slice(r.Files, func(i, j int) bool { return r.Files[i].Path < r.Files[j].Path })
 	return r, nil
+}
+
+// when evaluates a file's condition: a boolean config path such as
+// security.sign, or a fact about the planned pipeline (pipeline.<name>).
+func when(cond string, cfg map[string]any, p *Pipeline) bool {
+	switch cond {
+	case "pipeline.cloud_identity":
+		return len(p.Identities) > 0
+	}
+	b, _ := lookup(cfg, cond).(bool)
+	return b
 }
 
 // LockPath is where the lock file is written.
@@ -170,6 +179,7 @@ type tmplContext struct {
 	CI          map[string]any
 	Lang        map[string]any
 	Cloud       map[string]any
+	Registry    map[string]any
 	Security    map[string]any
 	P           *Pipeline
 	OIDC        struct{ Issuer, Subject, Audience string }
@@ -181,13 +191,10 @@ func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplC
 	ctx := &tmplContext{
 		Brand:       brandInfo{brand.Name, brand.Command, brand.Dir, brand.VarPrefix},
 		TemplateSet: c.TemplateSet,
-		Config:      cfg, CI: sec("ci"), Lang: sec("language"), Cloud: sec("cloud"), Security: sec("security"),
+		Config:      cfg, CI: sec("ci"), Lang: sec("language"), Cloud: sec("cloud"), Registry: sec("registry"), Security: sec("security"),
 		P: p,
 	}
-	ctx.Repository, _ = lookup(cfg, "cloud.ecr_repository").(string)
-	if ctx.Repository == "" {
-		ctx.Repository = p.Project
-	}
+	ctx.Repository = p.Repository
 	if sel.CI.OIDC != nil {
 		ctx.OIDC.Issuer = sel.CI.OIDC.Issuer
 		ctx.OIDC.Subject = expandConfigRefs(sel.CI.OIDC.Subject, cfg)
@@ -218,7 +225,7 @@ func (c *Catalog) renderTemplate(name string, ctx *tmplContext) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	t, err := template.New(path.Base(name)).Delims("[[", "]]").Option("missingkey=error").Funcs(c.funcs()).Parse(string(src))
+	t, err := template.New(path.Base(name)).Delims("[[", "]]").Option("missingkey=error").Funcs(c.funcs(ctx.P)).Parse(string(src))
 	if err != nil {
 		return "", fmt.Errorf("parse %s: %w", name, err)
 	}
@@ -229,7 +236,7 @@ func (c *Catalog) renderTemplate(name string, ctx *tmplContext) (string, error) 
 	return buf.String(), nil
 }
 
-func (c *Catalog) funcs() template.FuncMap {
+func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 	return template.FuncMap{
 		// action renders a pinned GitHub Action reference.
 		"action": func(key string) (string, error) {
@@ -242,20 +249,15 @@ func (c *Catalog) funcs() template.FuncMap {
 			}
 			return a.Repo + "@" + a.Tag + " # TODO: pin to commit SHA (tools.yaml)", nil
 		},
-		"image": func(key string) (string, error) {
-			p, ok := c.Tools.Images[key]
-			if !ok {
-				return "", fmt.Errorf("tools.yaml: unknown image %s", key)
-			}
-			return p.ref(), nil
-		},
 		"imageTag": func(key string) string { return c.Tools.Images[key].Tag },
-		"baseImage": func(key string) (string, error) {
-			p, ok := c.Tools.BaseImages[key]
+		// baseImage renders the Dockerfile base image for a stage, as declared
+		// in the language's module.yaml and routed through any mirror.
+		"baseImage": func(stage string) (string, error) {
+			r, ok := p.baseImages[stage]
 			if !ok {
-				return "", fmt.Errorf("tools.yaml: unknown base image %s", key)
+				return "", fmt.Errorf("no base image for stage %q (base_images in the language module.yaml)", stage)
 			}
-			return p.ref(), nil
+			return r, nil
 		},
 		"indent": func(n int, s string) string {
 			pad := strings.Repeat(" ", n)
@@ -272,10 +274,12 @@ func (c *Catalog) funcs() template.FuncMap {
 		// quote renders a YAML double-quoted string.
 		"quote": func(v any) string { b, _ := json.Marshal(fmt.Sprint(v)); return string(b) },
 		"perm":  func(s string) string { k, v, _ := strings.Cut(s, ":"); return k + ": " + v },
+		// tools lists every pinned tool of the standard, with the reference
+		// the pipeline pulls (after mirroring).
 		"tools": func() []toolRow {
 			var rows []toolRow
 			for k, v := range c.Tools.Images {
-				rows = append(rows, toolRow{k, v.Tag, v.ref(), v.License})
+				rows = append(rows, toolRow{k, v.Tag, mirrorRef(p.Mirrors, v.ref()), v.License})
 			}
 			sort.Slice(rows, func(i, j int) bool { return rows[i].Key < rows[j].Key })
 			return rows

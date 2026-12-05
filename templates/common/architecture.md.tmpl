@@ -14,8 +14,13 @@ flowchart LR
   [[ mermaidID . ]] --> [[ mermaidID $j.ID ]]
 [[- end ]]
 [[- end ]]
-  publish -- "push by digest" --> registry[("[[ .P.Registry ]]")]
+  publish -- "push by digest" --> registry[("[[ .P.Registry ]][[ if .P.RegistryHost ]]<br/>[[ .P.RegistryHost ]][[ end ]]")]
+[[- if .P.Identities ]]
   publish -. "OIDC, [[ .P.DefaultBranch ]] only" .-> role["IAM role: ci-push"]
+[[- end ]]
+[[- if .P.Mirrors ]]
+  mirror[("Image mirror")] -. "scanner and base images" .-> ci
+[[- end ]]
   registry -. "milestone B" .-> cd["CD: verify signature, deploy"]
 ```
 
@@ -32,7 +37,18 @@ flowchart LR
 | Job | Runs | Token permissions | Cloud access |
 |---|---|---|---|
 [[- range .P.Jobs ]]
-| [[ .Name ]] | [[ if .PublishOnly ]]`[[ $.P.DefaultBranch ]]` pushes[[ else ]]every PR and push[[ end ]] | [[ join .Permissions ", " ]] | [[ if .Identity ]][[ .Identity ]][[ else ]]none[[ end ]] |
+| [[ .Name ]] | [[ if .PublishOnly ]]`[[ $.P.DefaultBranch ]]` pushes[[ else ]]every PR and push[[ end ]] | [[ if .Permissions ]][[ join .Permissions ", " ]][[ else ]]none[[ end ]] | [[ if .Identity ]][[ .Identity ]][[ else ]]none[[ end ]] |
+[[- end ]]
+
+[[- if .P.Mirrors ]]
+
+## Image mirrors
+
+| Public registry | Pulled through |
+|---|---|
+[[- range .P.Mirrors ]]
+| `[[ .From ]]` | `[[ .To ]]` |
+[[- end ]]
 [[- end ]]
 
 ## Outputs

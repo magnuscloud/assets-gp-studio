@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Form, { type IChangeEvent } from "@rjsf/core";
 import validator from "./validator";
-import type { ErrorSchema, UiSchema } from "@rjsf/utils";
+import type { ErrorSchema, IconButtonProps, UiSchema } from "@rjsf/utils";
 import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type Info, type Preview, type Problem, type Schema } from "./api";
 import Architecture from "./Architecture";
 import Files from "./Files";
@@ -9,8 +9,8 @@ import CodeView from "./CodeView";
 import { loadEngine } from "./wasm";
 
 const STEPS = ["Project", "Options", "Architecture", "Files", "Apply"] as const;
-const SECTION_ORDER = ["project", "ci", "language", "container", "security", "cloud", "*"];
-const SELECTORS: Record<string, string> = { ci: "system", language: "id", cloud: "provider" };
+const SECTION_ORDER = ["project", "ci", "language", "container", "security", "cloud", "registry", "mirror", "*"];
+const SELECTORS: Record<string, string> = { ci: "system", language: "id", cloud: "provider", registry: "type" };
 
 /**
  * Field order inside each section: the module selector, then required fields,
@@ -27,6 +27,12 @@ function buildUiSchema(schema: Schema): UiSchema {
   }
   return ui;
 }
+
+/** rjsf's default add/remove buttons use an icon font this page does not load; use text. */
+const textButton = (label: string) => (props: IconButtonProps) => (
+  <button type="button" className="link" onClick={props.onClick} disabled={props.disabled} title={label}>{label}</button>
+);
+const FORM_TEMPLATES = { ButtonTemplates: { AddButton: textButton("+ Add"), RemoveButton: textButton("Remove") } };
 
 /** Which modules a config selects; a change means the form's schema must be refetched. */
 const selectionKey = (c: Config) => Object.entries(SELECTORS).map(([s, k]) => c?.[s]?.[k] ?? "").join("|");
@@ -222,6 +228,7 @@ export default function App() {
               validator={validator}
               onChange={onChange}
               extraErrors={extraErrors}
+              templates={FORM_TEMPLATES}
               noHtml5Validate
               showErrorList={false}
             />

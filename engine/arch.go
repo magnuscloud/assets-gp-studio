@@ -30,7 +30,11 @@ func (r *Result) ArchitectureText() string {
 			after = "  (after " + strings.Join(j.Needs, ", ") + ")"
 		}
 		w(" %d %s%s%s", i+1, j.Name, after, cond)
-		w("   permissions: %s%s", strings.Join(j.Permissions, ", "), identityNote(j))
+		perms := strings.Join(j.Permissions, ", ")
+		if perms == "" {
+			perms = "none"
+		}
+		w("   permissions: %s%s", perms, identityNote(j))
 		for _, s := range j.Steps {
 			if s.Kind == StepCheckout || s.Kind == StepUpload || s.Kind == StepDownload {
 				continue
@@ -55,7 +59,17 @@ func (r *Result) ArchitectureText() string {
 		w("   %-16s %s", a.Name, a.Description)
 	}
 	w("")
+	if len(p.Mirrors) > 0 {
+		w("Image mirrors (digests unchanged)")
+		for _, m := range p.Mirrors {
+			w("   %-16s -> %s", m.From, m.To)
+		}
+		w("")
+	}
 	w("Identities")
+	if len(p.Identities) == 0 {
+		w("   none: no cloud access from CI")
+	}
 	for _, id := range p.Identities {
 		w("   %s (%s), used by: %s", id.Name, id.Cloud, id.UsedBy)
 		w("     trust: %s", id.Trust)
@@ -65,6 +79,13 @@ func (r *Result) ArchitectureText() string {
 		w("")
 		w("CI variables to set (not secrets)")
 		for _, v := range p.Variables {
+			w("   %s", v.Name)
+		}
+	}
+	if len(p.Secrets) > 0 {
+		w("")
+		w("CI secrets to create (values never pass through %s)", brand.Name)
+		for _, v := range p.Secrets {
 			w("   %s", v.Name)
 		}
 	}

@@ -2,9 +2,10 @@ id: aws
 kind: cloud
 version: 0.1.0
 title: Amazon Web Services
-registry: Amazon ECR
 files:
   - path: infra/{{command}}/aws-ci.tf
     template: ci-identity.tf.tmpl
     comment: "#"
+    # Only when the pipeline needs an AWS identity (ECR push or KMS signing).
+    when: pipeline.cloud_identity
 oidc_audience: sts.amazonaws.com

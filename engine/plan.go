@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/magnuscloud/secureflow/internal/brand"
@@ -20,14 +21,45 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		CI:            ref(sel.CI),
 		Language:      ref(sel.Language),
 		Cloud:         ref(sel.Cloud),
-		Registry:      sel.Cloud.Registry,
+		Registry:      sel.Registry.Title,
+		RegistryLogin: sel.Registry.Login,
+		RegistryHost:  str("registry.host"),
+		Repository:    str("registry.repository"),
 	}
 	if p.ImageName == "" {
 		p.ImageName = p.Project
 	}
-	repo := str("cloud.ecr_repository")
-	if repo == "" {
-		repo = p.Project
+	if p.Repository == "" {
+		p.Repository = p.Project
+	}
+	repo := p.Repository
+	ecr := p.RegistryLogin == "ecr"
+
+	// Every image the pipeline pulls goes through the mirrors, if any.
+	puller := &imagePuller{tools: c.Tools, mirrors: mirrorsFrom(cfg), seen: map[string]bool{}}
+	p.Mirrors = sortedMirrors(puller.mirrors)
+	var pullErr error
+	img := func(k string) string {
+		r, err := puller.pull("tool", k)
+		if err != nil && pullErr == nil {
+			pullErr = err
+		}
+		return r
+	}
+	if flag("container.generate_dockerfile") {
+		p.baseImages = map[string]string{}
+		stages := make([]string, 0, len(sel.Language.BaseImages))
+		for st := range sel.Language.BaseImages {
+			stages = append(stages, st)
+		}
+		sort.Strings(stages)
+		for _, st := range stages {
+			r, err := puller.pull("base", expandConfigRefs(sel.Language.BaseImages[st], cfg))
+			if err != nil {
+				return nil, fmt.Errorf("language %s: %w", sel.Language.ID, err)
+			}
+			p.baseImages[st] = r
+		}
 	}
 
 	rt, err := runtimeFor(sel.Language, cfg)
@@ -43,7 +75,6 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	gateRule := fmt.Sprintf("%s or above", strings.ToUpper(failOn))
 	sign, sbom := flag("security.sign"), flag("security.sbom")
 
-	img := func(k string) string { return c.Tools.imageRef(k) }
 	dockerRun := func(tool, mount string, extra ...string) string {
 		parts := append([]string{"docker run --rm", fmt.Sprintf(`-v "$PWD:%s:ro"`, mount)}, extra...)
 		return strings.Join(append(parts, img(tool)), " ")
@@ -55,6 +86,18 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	}
 
 	p.Env = []EnvVar{{"SF_IMAGE", p.ImageName}}
+
+	// Trivy downloads its vulnerability databases (OCI artifacts on ghcr.io)
+	// at run time; fetch them through the ghcr.io mirror too, if there is one.
+	trivyDB := ""
+	if to, ok := puller.mirrors["ghcr.io"]; ok {
+		trivyDB = " \\\n  --db-repository " + to + "/aquasecurity/trivy-db:2 --java-db-repository " + to + "/aquasecurity/trivy-java-db:1"
+	}
+	trivyRun := dockerRun("trivy", "/work")
+	if trivyDB != "" && str("mirror.login") == "basic" {
+		// Trivy reads the mirror login from the runner's docker config, read-only.
+		trivyRun = dockerRun("trivy", "/work", "\\\n  --user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"$HOME/.docker:/dockercfg:ro\" -e DOCKER_CONFIG=/dockercfg \\\n ")
+	}
 
 	// Job 1: build and unit test.
 	build := Job{
@@ -101,9 +144,9 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		scan.Steps = append(scan.Steps, Step{
 			ID: "sca", Name: "Dependency scan (Trivy)", Kind: StepRun, Tool: "trivy",
 			Gate: gate("Dependencies", "trivy", gateRule, enforce),
-			Run: dockerRun("trivy", "/work") +
+			Run: trivyRun +
 				" \\\n  fs --scanners vuln --severity " + sev + " --exit-code " + exit +
-				" \\\n  --ignorefile /work/" + brand.Dir + "/trivyignore.yaml --no-progress /work",
+				trivyDB + " \\\n  --ignorefile /work/" + brand.Dir + "/trivyignore.yaml --no-progress /work",
 		})
 	}
 	if flag("security.iac_scan") {
@@ -138,9 +181,9 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			}, "\n")},
 			{ID: "image-scan", Name: "Image scan (Trivy)", Kind: StepRun, Tool: "trivy",
 				Gate: gate("Image", "trivy", gateRule+" (vulnerabilities and embedded secrets)", enforce),
-				Run: dockerRun("trivy", "/work") +
+				Run: trivyRun +
 					" \\\n  image --input /work/image.tar --scanners vuln,secret --severity " + sev +
-					" --exit-code " + exit + " \\\n  --ignorefile /work/" + brand.Dir + "/trivyignore.yaml --no-progress"},
+					" --exit-code " + exit + trivyDB + " \\\n  --ignorefile /work/" + brand.Dir + "/trivyignore.yaml --no-progress"},
 		},
 	}
 	if sbom {
@@ -159,14 +202,18 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		Artifact: "scanned-image", Paths: transfer, PublishOnly: true})
 
 	// Job 4: publish. The only job with cloud access, and only on the default branch.
+	// It needs the cloud for an ECR push and for signing with the KMS key.
 	region := str("cloud.region")
+	cloudAccess := ecr || sign
 	roleVar := brand.VarPrefix + "_AWS_CI_ROLE_ARN"
-	p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI push role (Terraform output ci_role_arn). Not a secret; kept out of the repo so no account ID is committed."})
 	kmsURI := "awskms:///" + str("cloud.kms_key_alias")
 	cosignRun := func(args ...string) string {
+		auth := "# Registry auth comes from the docker login above"
+		if cloudAccess {
+			auth += "; AWS credentials are the\n# short-lived OIDC session from the cloud login step"
+		}
 		return strings.Join([]string{
-			"# Registry auth comes from the docker login above; AWS credentials are the",
-			"# short-lived OIDC session from the cloud login step. Runs as the runner's",
+			auth + ". Runs as the runner's",
 			"# user so it can read the docker login file, which is private to that user.",
 			`docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \`,
 			`  -v "$PWD:/work:ro" -v "$HOME/.docker:/dockercfg:ro" -e DOCKER_CONFIG=/dockercfg \`,
@@ -178,29 +225,44 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	publish := Job{
 		ID: "publish", Name: "Publish and sign", Purpose: "Push to registry, sign, attest SBOM",
 		Needs: []string{"image"}, PublishOnly: true,
-		Permissions: []string{"id-token:write"}, Identity: "ci-push",
-		Env: []EnvVar{{"AWS_REGION", region}, {"SF_REPOSITORY", repo}},
-		Steps: []Step{
-			{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"},
-			{ID: "cloud-login", Name: "Log in to AWS (OIDC, no stored keys)", Kind: StepCloudLogin,
-				With: map[string]string{"role_var": roleVar, "region": region}},
-			{ID: "registry-login", Name: "Log in to Amazon ECR", Kind: StepRegistryLogin},
-			{ID: "push", Name: "Push image", Kind: StepRun, Run: strings.Join([]string{
-				`docker load --input image.tar`,
-				`ref="$SF_REGISTRY/$SF_REPOSITORY:$SF_COMMIT"`,
-				`docker tag "$SF_IMAGE:$SF_COMMIT" "$ref"`,
-				`docker push "$ref"`,
-				`# Read the digest back from the registry: local image IDs can differ from what was pushed.`,
-				`digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')`,
-				`echo "$SF_REGISTRY/$SF_REPOSITORY@$digest" > image-ref.txt`,
-				`echo "Published $(cat image-ref.txt)"`,
-			}, "\n")},
-		},
+		Env:   []EnvVar{{"AWS_REGION", region}, {"SF_REPOSITORY", repo}},
+		Steps: []Step{{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"}},
 	}
+	if cloudAccess {
+		p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (Terraform output ci_role_arn). Not a secret; kept out of the repo so no account ID is committed."})
+		publish.Permissions = []string{"id-token:write"}
+		publish.Identity = "ci-push"
+		publish.Steps = append(publish.Steps, Step{ID: "cloud-login", Name: "Log in to AWS (OIDC, no stored keys)", Kind: StepCloudLogin,
+			With: map[string]string{"role_var": roleVar, "region": region}})
+	}
+	if ecr {
+		publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to Amazon ECR", Kind: StepRegistryLogin,
+			With: map[string]string{"login": "ecr"}})
+	} else {
+		userVar, passSecret := brand.VarPrefix+"_REGISTRY_USERNAME", brand.VarPrefix+"_REGISTRY_PASSWORD"
+		p.Variables = append(p.Variables, Variable{userVar, fmt.Sprintf("%s robot account name, with push and pull on %s only.", p.Registry, repo)})
+		p.Secrets = append(p.Secrets, Variable{passSecret, "Token of that robot account. Set an expiry and rotate it."})
+		publish.Env = append(publish.Env, EnvVar{"SF_REGISTRY", p.RegistryHost})
+		publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to " + p.Registry + " (robot account)", Kind: StepRegistryLogin,
+			With: map[string]string{"login": "basic", "host": p.RegistryHost, "username_var": userVar, "password_secret": passSecret}})
+		p.Warnings = append(p.Warnings, fmt.Sprintf("%s login uses a long-lived robot account token (CI secret %s), not OIDC: limit it to push on %s, set an expiry and rotate it.", p.Registry, passSecret, repo))
+	}
+	publish.Steps = append(publish.Steps, []Step{
+		{ID: "push", Name: "Push image", Kind: StepRun, Run: strings.Join([]string{
+			`docker load --input image.tar`,
+			`ref="$SF_REGISTRY/$SF_REPOSITORY:$SF_COMMIT"`,
+			`docker tag "$SF_IMAGE:$SF_COMMIT" "$ref"`,
+			`docker push "$ref"`,
+			`# Read the digest back from the registry: local image IDs can differ from what was pushed.`,
+			`digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')`,
+			`echo "$SF_REGISTRY/$SF_REPOSITORY@$digest" > image-ref.txt`,
+			`echo "Published $(cat image-ref.txt)"`,
+		}, "\n")},
+	}...)
 	if sign {
 		cfgPath := "/work/" + brand.Dir + "/cosign-signing-config.json"
 		publish.Steps = append([]Step{{ID: "checkout", Name: "Check out signing config", Kind: StepCheckout}}, publish.Steps...)
-		publish.Permissions = []string{"contents:read", "id-token:write"}
+		publish.Permissions = append([]string{"contents:read"}, publish.Permissions...)
 		publish.Steps = append(publish.Steps, Step{ID: "sign", Name: "Sign image (Cosign, AWS KMS key)", Kind: StepRun, Tool: "cosign",
 			Run: cosignRun("sign --yes --key " + kmsURI + " --signing-config " + cfgPath + ` "$(cat image-ref.txt)"`)})
 		if sbom {
@@ -210,6 +272,46 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		}
 	}
 	p.Jobs = []Job{build, scan, image, publish}
+	if pullErr != nil {
+		return nil, pullErr
+	}
+	p.Images = puller.pulled
+
+	// Mirror login: every job that pulls an image logs in to the mirror first.
+	if str("mirror.login") == "basic" && len(p.Mirrors) > 0 {
+		host := hostOf(p.Mirrors[0].To)
+		userVar, passSecret := brand.VarPrefix+"_MIRROR_USERNAME", brand.VarPrefix+"_MIRROR_PASSWORD"
+		p.Variables = append(p.Variables, Variable{userVar, "Mirror robot account name, with pull only."})
+		p.Secrets = append(p.Secrets, Variable{passSecret, "Token of the mirror robot account. Set an expiry and rotate it."})
+		login := Step{ID: "mirror-login", Name: "Log in to image mirror (pull only)", Kind: StepRegistryLogin,
+			With: map[string]string{"login": "basic", "host": host, "username_var": userVar, "password_secret": passSecret}}
+		for ji := range p.Jobs {
+			j := &p.Jobs[ji]
+			if !pullsImages(*j) {
+				continue
+			}
+			if j.ID == "publish" && !ecr && host == p.RegistryHost {
+				// One host, one docker login: the push account also pulls tools.
+				for vi := range p.Variables {
+					if p.Variables[vi].Name == brand.VarPrefix+"_REGISTRY_USERNAME" {
+						p.Variables[vi].Description += " It also needs pull on the mirror projects, because the publish job pulls Cosign from the same host."
+					}
+				}
+				continue
+			}
+			j.Steps = append([]Step{login}, j.Steps...)
+		}
+		p.Warnings = append(p.Warnings, "Mirror login needs CI secrets, which pull requests from forks do not get: fork PRs cannot pull through the mirror.")
+	}
+	if d := puller.direct(); len(d) > 0 && len(p.Mirrors) > 0 {
+		if flag("mirror.required") {
+			return nil, &ConfigError{[]Problem{{"mirror.registries", "no mirror for " + describeDirect(d)}}}
+		}
+		p.Warnings = append(p.Warnings, "Pulled from the public internet, not a mirror: "+describeDirect(d)+".")
+	}
+	if flag("mirror.required") && str("security.sast") == "semgrep" && strings.HasPrefix(str("security.semgrep_config"), "p/") {
+		p.Warnings = append(p.Warnings, "Semgrep downloads the rule set "+str("security.semgrep_config")+" from semgrep.dev at run time; without internet access, set security.semgrep_config to rules kept in the repository.")
+	}
 	for ji := range p.Jobs {
 		for si := range p.Jobs[ji].Steps {
 			if s := &p.Jobs[ji].Steps[si]; s.Tool != "" {
@@ -218,16 +320,25 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		}
 	}
 
-	perms := []string{"ecr:GetAuthorizationToken", "ECR push to repository " + repo}
+	var perms []string
+	if ecr {
+		perms = append(perms, "ecr:GetAuthorizationToken", "ECR push to repository "+repo)
+	}
 	if sign {
 		perms = append(perms, "kms:Sign, kms:GetPublicKey on "+str("cloud.kms_key_alias"))
 	}
-	p.Identities = []Identity{{
-		Name: "ci-push", Cloud: "AWS IAM role",
-		Trust:       fmt.Sprintf("OIDC: %s, branch %s only", str("ci.repository"), p.DefaultBranch),
-		Permissions: perms, UsedBy: "publish",
-	}}
-	p.Artifacts = append([]Artifact{{"Container image", fmt.Sprintf("%s in %s, referenced by digest", repo, p.Registry)}}, p.Artifacts...)
+	if cloudAccess {
+		p.Identities = []Identity{{
+			Name: "ci-push", Cloud: "AWS IAM role",
+			Trust:       fmt.Sprintf("OIDC: %s, branch %s only", str("ci.repository"), p.DefaultBranch),
+			Permissions: perms, UsedBy: "publish",
+		}}
+	}
+	where := p.Registry
+	if p.RegistryHost != "" {
+		where += " (" + p.RegistryHost + ")"
+	}
+	p.Artifacts = append([]Artifact{{"Container image", fmt.Sprintf("%s in %s, referenced by digest", repo, where)}}, p.Artifacts...)
 	if sign {
 		p.Artifacts = append(p.Artifacts, Artifact{"Signature", "Cosign, key in AWS KMS (" + str("cloud.kms_key_alias") + "), no public transparency log"})
 	}
@@ -245,6 +356,16 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		p.Warnings = append(p.Warnings, fmt.Sprintf("%d GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).", n))
 	}
 	return p, nil
+}
+
+// pullsImages reports whether a job runs a pinned tool or builds an image.
+func pullsImages(j Job) bool {
+	for _, s := range j.Steps {
+		if s.Tool != "" || s.ID == "build-image" {
+			return true
+		}
+	}
+	return false
 }
 
 func ref(m *Module) ModuleRef { return ModuleRef{m.ID, m.Title, m.Version} }
@@ -310,14 +431,6 @@ func shellQuote(s string) string {
 		return s
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
-}
-
-func (t Tools) imageRef(key string) string {
-	p, ok := t.Images[key]
-	if !ok {
-		panic("tools.yaml: unknown image " + key)
-	}
-	return p.ref()
 }
 
 func (p Pin) ref() string {

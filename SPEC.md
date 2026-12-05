@@ -195,3 +195,13 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - The UI draws the architecture natively from the pipeline model (clickable job cards with tools, gates, permissions and identities), plus the CLI text view; `.secureflow/architecture.md` keeps the Mermaid diagram for repos.
 - Apply also writes `secureflow.yaml`, so `secureflow init` reproduces the same output.
 - Not yet in the UI: creating a branch and commit, and the Report screen.
+
+2026-12-05 (owner request; design to be confirmed): customer registries and image mirrors
+- Clients use their own registries (ECR, Harbor, Artifactory, Nexus, ...). The publish registry is now its own module section, `registry.type`: `ecr` (OIDC session, no stored credentials), `harbor`, or `oci` (any other OCI registry). `cloud.ecr_repository` / `cloud.create_ecr_repository` moved to `registry.repository` / `registry.create_repository`.
+- Harbor and other registries log in with a robot account: name in a CI variable, token in a CI secret that the user creates. The tool never asks for or sees the value. The architecture view and NEXT_STEPS warn that this is a long-lived token (limit scope, set expiry, rotate).
+- The publish job only gets a cloud identity (OIDC, `id-token: write`, Terraform) when it needs one: ECR push or KMS signing. A non-ECR registry without signing has no cloud access and no Terraform file.
+- `mirror.registries` maps public registries (docker.io, ghcr.io, gcr.io, ...) to the client's pull-through cache or proxy (ECR pull-through cache, Harbor proxy project, Artifactory remote, Nexus proxy). Every scanner and base image is rewritten and keeps its digest pin. Trivy's vulnerability databases are fetched through the ghcr.io mirror. `mirror.required: true` fails generation if anything would still come from a public registry.
+- `mirror.login: basic` adds a pull-only robot-account login to every job that pulls images. Fork PRs get no secrets, so they cannot pull through an authenticated mirror.
+- Language modules declare their Dockerfile base images (`base_images` in module.yaml), so the engine knows every image a pipeline pulls.
+- **OPEN (owner):** an ECR pull-through cache with OIDC login would give the PR jobs (build, scan) a read-only cloud identity. Today only the publish job has one. Until decided, use `login: none` with runners that already have ECR pull access (self-hosted runners with an instance role and credential helper).
+- **To verify on a real registry:** Harbor proxy projects serving Trivy's OCI database artifacts; Cosign signatures and attestations stored in Harbor/Artifactory.

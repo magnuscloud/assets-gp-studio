@@ -8,6 +8,11 @@ build:
   - npm test
   - npm run build --if-present
 manifests: [package-lock.json]
+# Base images of the generated Dockerfile, by stage: keys in tools.yaml
+# base_images ({{...}} reads the config). Templates use [[ baseImage "build" ]].
+base_images:
+  build: "node-{{language.node_version}}"
+  runtime: "distroless-node{{language.node_version}}"
 files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl

@@ -1,8 +1,8 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.1.0
+template_set: 0.2.0
 
-# Modules are composed: one per section (ci, language, cloud).
+# Modules are composed: one per section (ci, language, cloud, registry).
 modules:
   ci:
     github-actions: ci/github-actions
@@ -11,6 +11,10 @@ modules:
     node: lang/node
   cloud:
     aws: cloud/aws
+  registry:
+    ecr: registry/ecr
+    harbor: registry/harbor
+    oci: registry/oci
 
 # Files every pipeline gets, independent of the chosen modules.
 files:

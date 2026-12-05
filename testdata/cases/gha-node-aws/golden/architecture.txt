@@ -1,4 +1,4 @@
-SecureFlow architecture: orders-web                                        template set 0.1.0
+SecureFlow architecture: orders-web                                        template set 0.2.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 22
      runs on: pull requests and pushes to release; publishes only from release
@@ -44,6 +44,6 @@ CI variables to set (not secrets)
 
 CD   not generated yet (milestone B): deploys will verify the signature by digest.
 
-! 7 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).
+! 8 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).
 ────────────────────────────────────────────────────────────────────────────
 Files: 8 generated, 1 user-owned (created once, never overwritten)

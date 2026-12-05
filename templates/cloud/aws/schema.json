@@ -5,14 +5,6 @@
       "type": "string",
       "pattern": "^[a-z]{2}(-[a-z]+)+-[0-9]$"
     },
-    "ecr_repository": {
-      "title": "ECR repository name",
-      "description": "Defaults to the project name.",
-      "type": "string",
-      "default": "",
-      "pattern": "^([a-z0-9][a-z0-9._/-]*)?$"
-    },
-    "create_ecr_repository": {"title": "Create the ECR repository in Terraform", "type": "boolean", "default": true},
     "create_oidc_provider": {
       "title": "Create the GitHub OIDC provider in Terraform",
       "description": "Turn off if the account already has one (only one is allowed per account).",
@@ -26,5 +18,7 @@
       "pattern": "^alias/[A-Za-z0-9/_-]+$"
     }
   },
-  "required": ["region"]
+  "required": [
+    "region"
+  ]
 }

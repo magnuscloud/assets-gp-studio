@@ -3,7 +3,7 @@
 #checkov:skip=CKV_DOCKER_2:Health checks are done by the orchestrator.
 # Multi-stage build: tools stay in the build stage, the runtime image has
 # only the JRE and the app. Base images are pinned by digest (see tools.yaml).
-FROM [[ baseImage (printf "maven-temurin-%v" .Lang.java_version) ]] AS build
+FROM [[ baseImage "build" ]] AS build
 WORKDIR /src
 COPY pom.xml .
 RUN mvn -B -ntp dependency:go-offline
@@ -11,7 +11,7 @@ COPY src ./src
 RUN mvn -B -ntp -DskipTests package
 
 # Distroless: no shell or package manager, runs as non-root (uid 65532).
-FROM [[ baseImage (printf "distroless-java%v" .Lang.java_version) ]]
+FROM [[ baseImage "runtime" ]]
 WORKDIR /app
 COPY --from=build /src/[[ .Lang.jar_path ]] /app/app.jar
 USER nonroot

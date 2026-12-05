@@ -1,19 +1,20 @@
 {
-  "config_sha256": "956837e30b55e65281929d4d427cc21277bc0237238d75d75af480721ca1b268",
+  "config_sha256": "09db47e54545994e5ba86f26c397fa8ebfdda142d38cda870fc3c67f77dc2ff6",
   "files": {
-    ".github/workflows/secureflow-ci.yml": "4098addf2a019348a1dc51295e47b37c756f4cdca6084ca12db2493e84101eb5",
-    ".secureflow/NEXT_STEPS.md": "c9eac028e4d43aa3fc62251e9538032ce2d00b84ba68db5c98653c5fc90499a2",
-    ".secureflow/architecture.md": "741a0d8a15651a1636064b2f496c244be13b7fe6766900e1da3b21d0d19bebc4",
+    ".github/workflows/secureflow-ci.yml": "e450e2691d12e93d38603b8cabcfa228ee600dc9095900f0a907dc4845ce6fbe",
+    ".secureflow/NEXT_STEPS.md": "d9d6f7d144ca7f2d25147dcbd4bc91399938a11d4dc0f200bee25ee01e2bfeec",
+    ".secureflow/architecture.md": "80565c1b497aa02aa9c47818ddee7d1dcd4860e90970c9919271149c3c44374e",
     ".secureflow/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".secureflow/policy.yaml": "74337ee64be8504138a79cd9c58af828d28a6398d1d276acf94f9127036b0433",
-    "Dockerfile": "3759517df141e4c6071709d73113094adca8d30d62d84b10a163cc41637dd6c6",
-    "infra/secureflow/aws-ci.tf": "c8f83d5ede94589bb23674bc0dea735a4da46cb070baf3ca3af3ff93872aee1d"
+    ".secureflow/policy.yaml": "e360f2a9daa18d977a21fbe3fcfb4e57c3aa2362b743035ca0440b9c87ff5bdb",
+    "Dockerfile": "0c4b4fc42546480c6bd51920e32db0741b9a800a49ee09e8a7f72da2b3ef08cc",
+    "infra/secureflow/aws-ci.tf": "6f0eb934f175b6c8acb5072b6517facc0c9745b2071a886bc39cf32ab2627c17"
   },
   "generator": "SecureFlow",
   "modules": {
     "ci": "github-actions@0.1.0",
     "cloud": "aws@0.1.0",
-    "language": "java-maven@0.1.0"
+    "language": "java-maven@0.1.0",
+    "registry": "ecr@0.1.0"
   },
-  "template_set": "0.1.0"
+  "template_set": "0.2.0"
 }

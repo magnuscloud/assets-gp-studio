@@ -18,6 +18,8 @@ security:
 cloud:
   provider: aws
   region: eu-west-1
-  ecr_repository: orders/web
   create_oidc_provider: false
-  create_ecr_repository: false
+registry:
+  type: ecr
+  repository: orders/web
+  create_repository: false

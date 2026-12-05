@@ -1,0 +1,12 @@
+{
+  "properties": {
+    "repository": {
+      "title": "ECR repository name",
+      "description": "Defaults to the project name.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9][a-z0-9._/-]*)?$"
+    },
+    "create_repository": {"title": "Create the ECR repository in Terraform", "type": "boolean", "default": true}
+  }
+}

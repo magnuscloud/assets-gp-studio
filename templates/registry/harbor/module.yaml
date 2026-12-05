@@ -1,0 +1,7 @@
+id: harbor
+kind: registry
+version: 0.1.0
+title: Harbor
+# basic: a robot account. Harbor cannot accept CI OIDC tokens for pushes, so
+# the password is a CI secret the user creates; the tool never sees it.
+login: basic

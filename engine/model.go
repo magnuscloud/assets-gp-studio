@@ -14,15 +14,23 @@ type Pipeline struct {
 	Language ModuleRef
 	Cloud    ModuleRef
 
-	Registry   string // registry product name, e.g. Amazon ECR
-	Runtime    Runtime
-	Env        []EnvVar   // pipeline-wide environment variables (literal values)
-	Variables  []Variable // values the user sets in the CI system (not secrets)
-	Jobs       []Job
-	Identities []Identity
-	Artifacts  []Artifact
-	Gates      []Gate
-	Warnings   []string
+	Registry      string // registry product name, e.g. Amazon ECR
+	RegistryLogin string // "ecr" (OIDC session) or "basic" (robot account in a CI secret)
+	RegistryHost  string // empty for ECR: the account's registry is known only at run time
+	Repository    string // repository path inside the registry
+	Mirrors       []Mirror
+	Images        []PulledImage // every image the pipeline pulls, after mirroring
+	Runtime       Runtime
+	Env           []EnvVar   // pipeline-wide environment variables (literal values)
+	Variables     []Variable // values the user sets in the CI system (not secrets)
+	Secrets       []Variable // secrets the user creates in the CI system (never seen by the tool)
+	Jobs          []Job
+	Identities    []Identity
+	Artifacts     []Artifact
+	Gates         []Gate
+	Warnings      []string
+
+	baseImages map[string]string // Dockerfile stage -> image reference
 }
 
 // ModuleRef names a selected module.

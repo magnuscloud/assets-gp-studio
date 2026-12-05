@@ -1,16 +1,39 @@
+[[- $ecr := eq .P.RegistryLogin "ecr" -]]
 # Next steps for [[ .P.Project ]]
 
 [[ .Brand.Name ]] generated a CI pipeline. Nothing has been created in your cloud account yet.
 
-1. **Review the generated files**, especially `infra/[[ .Brand.Command ]]/aws-ci.tf` and the workflow.
+1. **Review the generated files**, especially [[ if .P.Identities ]]`infra/[[ .Brand.Command ]]/aws-ci.tf` and [[ end ]]the workflow.
+[[- if .P.Identities ]]
 2. **Create the cloud resources.** From `infra/[[ .Brand.Command ]]/`, with your normal AWS login (not stored anywhere):
    `terraform init && terraform plan && terraform apply`
-   This creates the OIDC trust, a push-only IAM role, the ECR repository and the signing key.
-3. **Set one repository variable** (Settings → Secrets and variables → Actions → Variables):
+   This creates the OIDC trust and [[ if $ecr ]]a push-only IAM role[[ else ]]an IAM role that can only sign[[ end ]][[ if and $ecr .Registry.create_repository ]], plus the ECR repository[[ end ]][[ if .Security.sign ]], plus the signing key[[ end ]].
+[[- else ]]
+2. **No cloud resources are needed** for this pipeline: it neither pushes to ECR nor signs with a KMS key.
+[[- end ]]
+[[- if not $ecr ]]
+   **[[ .P.Registry ]]**: create the repository `[[ .P.Repository ]]` on `[[ .P.RegistryHost ]]` (for Harbor, the project must exist) and a robot account that can push and pull there only. Give it an expiry date.
+   Runners must trust the registry's TLS certificate; with a private CA, add it to the runner image.
+[[- end ]]
+[[- if .P.Mirrors ]]
+   **Image mirror**: these images are pulled through your registry (pinned digests are kept, so the mirror must serve the same images):
+[[- range .P.Mirrors ]]
+   - `[[ .From ]]` → `[[ .To ]]`
+[[- end ]]
+   Set the mirror up as a pull-through cache or proxy (ECR pull-through cache rule, Harbor proxy cache project, Artifactory remote repository, Nexus Docker proxy).
+[[- end ]]
+3. **Set [[ if eq (len .P.Variables) 1 ]]one repository variable[[ else ]]these repository variables[[ end ]]** (Settings → Secrets and variables → Actions → Variables):
 [[- range .P.Variables ]]
    - `[[ .Name ]]`: [[ .Description ]]
 [[- end ]]
+[[- if .P.Secrets ]]
+   **And these repository secrets** (Settings → Secrets and variables → Actions → Secrets). [[ .Brand.Name ]] never asks for or stores their values:
+[[- range .P.Secrets ]]
+   - `[[ .Name ]]`: [[ .Description ]]
+[[- end ]]
+[[- else ]]
    No secrets or access keys are needed.
+[[- end ]]
 4. **Protect `[[ .P.DefaultBranch ]]`**: require pull requests and the `Build and test`, `Code security scans` and `Build and scan image` checks.
 5. **Keep pins current**: enable Dependabot or Renovate for GitHub Actions and Docker so pinned versions and base-image digests get update PRs.
 6. **Exceptions**: if a finding must be accepted, add it to `[[ .Brand.Dir ]]/trivyignore.yaml` with a reason and expiry date.

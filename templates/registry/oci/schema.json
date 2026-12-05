@@ -1,0 +1,17 @@
+{
+  "properties": {
+    "host": {
+      "title": "Registry host",
+      "description": "Host name, with port if not 443, e.g. registry.example.com.",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$"
+    },
+    "repository": {
+      "title": "Repository path",
+      "description": "Path inside the registry, e.g. docker-local/orders/web for Artifactory.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
+    }
+  },
+  "required": ["host", "repository"]
+}

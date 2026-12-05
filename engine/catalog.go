@@ -11,10 +11,10 @@ import (
 
 // Sections that select a module. Order matters: it is the order the wizard
 // and UI ask in, and the order modules are listed in headers.
-var moduleSections = []string{"ci", "language", "cloud"}
+var moduleSections = []string{"ci", "language", "cloud", "registry"}
 
 // selectorKey is the property inside each section that picks the module.
-var selectorKey = map[string]string{"ci": "system", "language": "id", "cloud": "provider"}
+var selectorKey = map[string]string{"ci": "system", "language": "id", "cloud": "provider", "registry": "type"}
 
 // Catalog is the loaded template set.
 type Catalog struct {
@@ -34,22 +34,24 @@ type FileSpec struct {
 	Seed     bool   `yaml:"seed"`     // create once, never overwrite (user-owned)
 }
 
-// Module is one composable part (a CI system, a language, a cloud).
+// Module is one composable part (a CI system, a language, a cloud, a registry).
 type Module struct {
-	Dir          string     `yaml:"-"`
-	Section      string     `yaml:"-"`
-	ID           string     `yaml:"id"`
-	Kind         string     `yaml:"kind"`
-	Version      string     `yaml:"version"`
-	Title        string     `yaml:"title"`
-	Runtime      string     `yaml:"runtime"`
-	Build        []string   `yaml:"build"`
-	Manifests    []string   `yaml:"manifests"`
-	Registry     string     `yaml:"registry"`
-	OIDC         *OIDCSpec  `yaml:"oidc"`
-	OIDCAudience string     `yaml:"oidc_audience"`
-	Files        []FileSpec `yaml:"files"`
-	Schema       map[string]any
+	Dir           string            `yaml:"-"`
+	Section       string            `yaml:"-"`
+	ID            string            `yaml:"id"`
+	Kind          string            `yaml:"kind"`
+	Version       string            `yaml:"version"`
+	Title         string            `yaml:"title"`
+	Runtime       string            `yaml:"runtime"`
+	Build         []string          `yaml:"build"`
+	Manifests     []string          `yaml:"manifests"`
+	BaseImages    map[string]string `yaml:"base_images"`    // language: Dockerfile stage -> tools.yaml key
+	Login         string            `yaml:"login"`          // registry: "ecr" (cloud OIDC session) or "basic" (robot account)
+	RequiresCloud string            `yaml:"requires_cloud"` // registry: only valid with this cloud
+	OIDC          *OIDCSpec         `yaml:"oidc"`
+	OIDCAudience  string            `yaml:"oidc_audience"`
+	Files         []FileSpec        `yaml:"files"`
+	Schema        map[string]any
 }
 
 // OIDCSpec describes how a CI system's identity token looks.

@@ -1,0 +1,17 @@
+{
+  "properties": {
+    "host": {
+      "title": "Harbor host",
+      "description": "Host name, with port if not 443, e.g. harbor.example.com.",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$"
+    },
+    "repository": {
+      "title": "Repository",
+      "description": "<project>/<name>. The Harbor project must exist.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)+$"
+    }
+  },
+  "required": ["host", "repository"]
+}
