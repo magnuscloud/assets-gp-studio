@@ -74,3 +74,26 @@ func TestApplyThenUpToDate(t *testing.T) {
 		t.Fatalf("second run should change nothing:\n%s", out)
 	}
 }
+
+// Without --dir, files go to ./output (created on demand), never the current folder.
+func TestDefaultOutputDir(t *testing.T) {
+	cwd := t.TempDir()
+	t.Chdir(cwd)
+	cfgPath := filepath.Join(t.TempDir(), "secureflow.yaml")
+	os.WriteFile(cfgPath, []byte(cfg), 0o644)
+	if _, err := run(t, "", "init", "-c", cfgPath, "--dry-run"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(cwd, "output")); !os.IsNotExist(err) {
+		t.Fatal("dry run created the output folder")
+	}
+	if _, err := run(t, "", "init", "-c", cfgPath, "--yes"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(cwd, "output", ".github", "workflows", "secureflow-ci.yml")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(cwd, ".github")); !os.IsNotExist(err) {
+		t.Fatal("files written outside the output folder")
+	}
+}

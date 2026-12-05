@@ -63,7 +63,7 @@ func newInit() *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.StringVarP(&o.config, "config", "c", "", "config file (default <dir>/"+brand.Command+".yaml)")
-	f.StringVarP(&o.dir, "dir", "d", ".", "repository directory to write into")
+	f.StringVarP(&o.dir, "dir", "d", brand.OutputDir, "output directory to write into (created if missing)")
 	f.BoolVar(&o.dryRun, "dry-run", false, "show architecture, file tree and diff; write nothing")
 	f.BoolVarP(&o.yes, "yes", "y", false, "do not ask for confirmation (non-interactive)")
 	f.StringVar(&o.archOut, "arch-out", "", "also write the architecture view to this file (.md = Mermaid, otherwise text)")

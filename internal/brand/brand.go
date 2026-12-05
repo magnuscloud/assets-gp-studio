@@ -11,6 +11,9 @@ const (
 	Dir = ".secureflow"
 	// VarPrefix prefixes CI variables the generated pipelines read.
 	VarPrefix = "SECUREFLOW"
+	// OutputDir is where generated files go unless --dir says otherwise,
+	// relative to the folder the tool is run from.
+	OutputDir = "output"
 )
 
 // Version is the binary version, set at release time with -ldflags.

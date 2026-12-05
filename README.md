@@ -13,19 +13,24 @@ leaves your machine.
 go build -o secureflow ./cmd/secureflow
 ```
 ```bash
-./secureflow init --config testdata/cases/gha-java-maven-aws/config.yaml --dir /path/to/repo --dry-run
+./secureflow init --config testdata/cases/gha-java-maven-aws/config.yaml --dry-run
 ```
+
+Generated files go to `output/` in the folder you run the tool from (created
+if missing, and git-ignored here so client files are never committed to this
+repo). Review and adapt them there, then copy them into the project's repo.
+Use `--dir` to write somewhere else.
 
 Or use the local web UI (same engine, same output):
 
 ```bash
-./secureflow ui --dir /path/to/repo
+./secureflow ui
 ```
 
 It listens on 127.0.0.1 only, opens your browser with a one-time key in the
-link, and can write only inside `--dir`. Steps: Project (auto-detected) →
-Options (forms built from the template schemas) → Architecture (confirm) →
-Files (content and diff) → Apply.
+link, and can write only inside the output folder. Steps: Project → Options
+(forms built from the template schemas) → Architecture (confirm) → Files
+(content and diff) → Apply.
 
 `init` shows the pipeline architecture first, then the file tree and a diff,
 and writes only after you confirm (or with `--yes`). `--arch-out arch.md`

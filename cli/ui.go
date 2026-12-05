@@ -27,10 +27,13 @@ func newUI() *cobra.Command {
 		Short: "Start the local web UI",
 		Long: "Start the local web UI on 127.0.0.1 and open it in your browser.\n" +
 			"The page is protected by a one-time key in the printed link, and it can only\n" +
-			"write inside the repository directory. Nothing leaves this machine.",
+			"write inside the output directory. Nothing leaves this machine.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			abs, err := filepath.Abs(dir)
 			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(abs, 0o755); err != nil {
 				return err
 			}
 			if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
@@ -61,7 +64,7 @@ func newUI() *cobra.Command {
 			return srv.Serve(ctx, ln)
 		},
 	}
-	cmd.Flags().StringVarP(&dir, "dir", "d", ".", "repository directory the UI may write into")
+	cmd.Flags().StringVarP(&dir, "dir", "d", brand.OutputDir, "output directory the UI may write into (created if missing)")
 	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 (default: a free port)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the link but do not open a browser")
 	return cmd

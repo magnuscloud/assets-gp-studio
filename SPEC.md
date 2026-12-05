@@ -205,3 +205,6 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - Language modules declare their Dockerfile base images (`base_images` in module.yaml), so the engine knows every image a pipeline pulls.
 - **OPEN (owner):** an ECR pull-through cache with OIDC login would give the PR jobs (build, scan) a read-only cloud identity. Today only the publish job has one. Until decided, use `login: none` with runners that already have ECR pull access (self-hosted runners with an instance role and credential helper).
 - **To verify on a real registry:** Harbor proxy projects serving Trivy's OCI database artifacts; Cosign signatures and attestations stored in Harbor/Artifactory.
+
+2026-12-05 (owner): output location
+- Generated files are written to `output/` under the folder the tool is run from (normally the root of this repo), not into a client repo. Engineers review and customize them there and copy them into the project repo themselves. `--dir` still overrides. `output/` is git-ignored so client-specific files never enter this repo.

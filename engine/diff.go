@@ -26,6 +26,16 @@ type Change struct {
 // Compare compares generated files with what is on disk under root.
 func Compare(root string, files []File) ([]Change, error) {
 	var out []Change
+	if _, err := os.Stat(root); os.IsNotExist(err) {
+		// Output directory not created yet: every file is new.
+		for _, f := range files {
+			if err := checkRelPath(f.Path); err != nil {
+				return nil, err
+			}
+			out = append(out, Change{f.Path, Create, unified(f.Path, nil, f.Content)})
+		}
+		return out, nil
+	}
 	for _, f := range files {
 		dst, err := SafeJoin(root, f.Path)
 		if err != nil {

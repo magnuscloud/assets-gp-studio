@@ -78,6 +78,11 @@ func within(root, p string) bool {
 // failure never leaves a half-written pipeline.
 func WriteFiles(root string, files []File) ([]string, error) {
 	var written []string
+	if len(files) > 0 {
+		if err := os.MkdirAll(root, 0o755); err != nil {
+			return nil, fmt.Errorf("output directory: %w", err)
+		}
+	}
 	for _, f := range files {
 		dst, err := SafeJoin(root, f.Path)
 		if err != nil {
