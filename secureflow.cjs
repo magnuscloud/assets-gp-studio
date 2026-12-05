@@ -82,10 +82,19 @@ function windowsFS(real) {
   };
   const toGo = (p) => (typeof p === "string" && /^[A-Za-z]:[\\/]/.test(p) ? "/" + p.replace(/\\/g, "/") : p);
   const twoPaths = new Set(["rename", "link", "symlink"]);
-  return new Proxy(real, {
-    get(target, prop) {
+  windowsFS.toNode = toNode;
+  windowsFS.toGo = toGo;
+  // The proxy wraps an empty object: fs.constants is read-only on fs itself,
+  // and a proxy over fs may not return a changed copy of it.
+  return new Proxy({}, {
+    get(_, prop) {
+      const target = real;
+      // Node on Windows has no O_DIRECTORY, and Go's js/wasm port then
+      // refuses to open folders ("O_DIRECTORY is not supported on Windows").
+      // Windows opens folders without it, so declare it as a no-op flag.
+      if (prop === "constants") return { ...target.constants, O_DIRECTORY: target.constants.O_DIRECTORY ?? 0 };
       const v = target[prop];
-      if (typeof v !== "function" || prop === "constants") return v;
+      if (typeof v !== "function") return v;
       return (...a) => {
         if (a.length > 0) a[0] = toNode(a[0]);
         if (twoPaths.has(prop) && a.length > 1) a[1] = toNode(a[1]);
@@ -102,12 +111,15 @@ function windowsFS(real) {
 function setupGlobals() {
   if (process.platform === "win32") {
     globalThis.fs = windowsFS(fs);
+    // Go resolves file paths with Node's path module; keep them in Go's form.
+    const { toNode, toGo } = windowsFS;
+    globalThis.path = { ...path, resolve: (...a) => toGo(path.resolve(...a.map(toNode))) };
     const cwd = process.cwd();
     process.cwd = () => "/" + cwd.replace(/\\/g, "/");
   } else {
     globalThis.fs = fs;
   }
-  globalThis.path = path;
+  globalThis.path ??= path;
 }
 
 function openBrowser(url) {
