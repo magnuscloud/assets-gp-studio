@@ -78,6 +78,10 @@ func (s *Server) Listen(port int) (net.Listener, error) {
 	return ln, nil
 }
 
+// UsePort tells the server which 127.0.0.1 port another process listens on
+// for it (the Node.js launcher), so Host and Origin checks still apply.
+func (s *Server) UsePort(port int) { s.port = port }
+
 // URL is the address to open; the token travels in the fragment, which
 // browsers never send to the server or put in Referer headers.
 func (s *Server) URL() string {

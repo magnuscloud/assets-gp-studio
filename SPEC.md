@@ -215,3 +215,8 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - A "Saved projects" picker lists project folders with saved settings and reopens them. The page shows unsaved changes and warns before leaving with them.
 - API: `GET /api/projects`, `POST /api/load {name}`, `POST /api/save {config}`. The browser sends only a project name, never a path; names are validated and symlinked folders refused.
 - Browser edition: settings are saved in the browser's local storage.
+
+2026-12-05 (owner): Node.js launcher for locked-down Windows laptops
+- Application-control policies can block a locally built `secureflow.exe` and `go run`, while allowing the signed `node.exe`. `node secureflow.cjs <command>` builds `cmd/secureflow-node` to WebAssembly (`dist-node/`, git-ignored) and runs it in Node.
+- For `ui`, Node only listens on 127.0.0.1 and passes each request to the existing `server` handler, so the token, Host/Origin checks, headers, body limit and guarded writes are the same code as the binary. No generation logic in JavaScript.
+- Go's js/wasm port uses POSIX paths; on Windows the launcher maps `C:\x` to `/C:/x` for Go and back for Node's file calls.

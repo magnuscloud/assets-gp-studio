@@ -40,6 +40,25 @@ warns before you leave with unsaved changes. The CLI reads the same file:
 `secureflow init --dir output/<project name>`. (The browser edition keeps
 saved settings in the browser's local storage.)
 
+### Windows laptops that block unsigned programs
+
+If App Control (or a similar policy) refuses to run `secureflow.exe` or
+`go run`, use the Node.js launcher instead. It compiles the same Go code to
+WebAssembly and runs it inside `node.exe`, so no new executable is created.
+Needs Node.js 18+ and Go (Go is only used to build). In PowerShell, from the
+repo folder:
+
+```powershell
+node secureflow.cjs ui
+```
+
+Same UI, same security checks (127.0.0.1 only, one-time key, writes only
+inside `output\`). Options: `--port 8080`, `--no-open`, `--dir <folder>`, and
+`--no-build` to reuse the last build in `dist-node\`. Other commands work too,
+for example `node secureflow.cjs init --config secureflow.yaml --dry-run`
+(`init` needs `--yes` or `--dry-run`, as it cannot prompt). Paths in the UI
+appear as `/C:/Users/...`; that is the same folder.
+
 `init` shows the pipeline architecture first, then the file tree and a diff,
 and writes only after you confirm (or with `--yes`). `--arch-out arch.md`
 saves the architecture as a Mermaid diagram.
@@ -82,6 +101,7 @@ See `testdata/cases/gha-java-harbor-mirror` for the full generated output.
 |---|---|
 | `engine/` | Schema validation, pipeline model, rendering, diff, guarded writes |
 | `cli/` | Thin command-line front end (`init`, `ui`) |
+| `cmd/secureflow-node/`, `secureflow.cjs` | Same code as WebAssembly under Node.js, for machines that block unsigned programs |
 | `server/` | Local HTTP server for the UI: 127.0.0.1 only, token, same-origin, guarded writes |
 | `web/` | React UI source; built output in `web/dist` is embedded in the binary |
 | `templates/` | Versioned template set: modules (`ci/`, `lang/`, `cloud/`, `registry/`), schemas, pinned tools |

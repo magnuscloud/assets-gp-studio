@@ -1,0 +1,182 @@
+#!/usr/bin/env node
+// SecureFlow launcher for Node.js.
+//
+// For laptops whose application-control policy blocks unsigned programs
+// (a locally built secureflow.exe, or `go run`) but allows node.exe. The Go
+// code is compiled to WebAssembly and run inside Node, so no new executable
+// is created.
+//
+//   node secureflow.cjs ui                 local web UI (same as `secureflow ui`)
+//   node secureflow.cjs <command> [flags]  any other CLI command, e.g. `list`
+//
+// Launcher flags (ui only): --port N, --no-open. Global: --no-build skips
+// rebuilding dist-node/secureflow.wasm (needs Go only when building).
+//
+// For `ui`, Node listens on 127.0.0.1 and passes every request to the same
+// Go server code the binary uses: the one-time token, Host and Origin checks,
+// security headers and the guarded writes into output/ are unchanged.
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const http = require("http");
+const os = require("os");
+const { execFileSync, spawn } = require("child_process");
+
+const ROOT = __dirname;
+const OUT = path.join(ROOT, "dist-node");
+const WASM = path.join(OUT, "secureflow.wasm");
+const EXEC_JS = path.join(OUT, "wasm_exec.js");
+const MAX_BODY = 2 << 20; // the server itself accepts at most 1 MiB
+
+function fail(msg) {
+  console.error("Error: " + msg);
+  process.exit(1);
+}
+
+// Split launcher flags from the arguments passed to SecureFlow.
+const argv = process.argv.slice(2);
+const opts = { port: 0, open: true, build: true };
+const args = [];
+const isUI = argv.filter((a) => a !== "--no-build")[0] === "ui";
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (a === "--no-build") opts.build = false;
+  else if (isUI && a === "--no-open") opts.open = false;
+  else if (isUI && (a === "--port" || a.startsWith("--port="))) {
+    const v = a.includes("=") ? a.split("=")[1] : argv[++i];
+    opts.port = Number(v);
+    if (!Number.isInteger(opts.port) || opts.port < 0 || opts.port > 65535) fail("--port needs a number from 0 to 65535");
+  } else args.push(a);
+}
+
+function build() {
+  const run = (goArgs, env) =>
+    execFileSync("go", goArgs, { cwd: ROOT, env: { ...process.env, ...env }, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
+  let goroot;
+  try {
+    goroot = run(["env", "GOROOT"], {});
+  } catch {
+    if (fs.existsSync(WASM) && fs.existsSync(EXEC_JS)) return; // use the last build
+    fail("Go is needed to build SecureFlow for Node.js (https://go.dev/dl/).");
+  }
+  fs.mkdirSync(OUT, { recursive: true });
+  const src = ["lib/wasm", "misc/wasm"].map((d) => path.join(goroot, d, "wasm_exec.js")).find((f) => fs.existsSync(f));
+  if (!src) fail("wasm_exec.js not found in " + goroot);
+  fs.copyFileSync(src, EXEC_JS);
+  try {
+    run(["build", "-trimpath", "-o", WASM, "./cmd/secureflow-node"], { GOOS: "js", GOARCH: "wasm", CGO_ENABLED: "0" });
+  } catch {
+    fail("building dist-node/secureflow.wasm failed (see above).");
+  }
+}
+
+// Go's js/wasm port uses POSIX paths. On Windows, present C:\x as /C:/x to
+// Go and translate back for Node's fs calls.
+function windowsFS(real) {
+  const toNode = (p) => {
+    if (typeof p !== "string" || !/^\/[A-Za-z]:(\/|$)/.test(p)) return p;
+    return p.length === 3 ? p.slice(1) + "/" : p.slice(1); // "/C:" is the drive root "C:/"
+  };
+  const toGo = (p) => (typeof p === "string" && /^[A-Za-z]:[\\/]/.test(p) ? "/" + p.replace(/\\/g, "/") : p);
+  const twoPaths = new Set(["rename", "link", "symlink"]);
+  return new Proxy(real, {
+    get(target, prop) {
+      const v = target[prop];
+      if (typeof v !== "function" || prop === "constants") return v;
+      return (...a) => {
+        if (a.length > 0) a[0] = toNode(a[0]);
+        if (twoPaths.has(prop) && a.length > 1) a[1] = toNode(a[1]);
+        if (prop === "readlink") {
+          const cb = a[a.length - 1];
+          a[a.length - 1] = (err, link) => cb(err, toGo(link));
+        }
+        return v.apply(target, a);
+      };
+    },
+  });
+}
+
+function setupGlobals() {
+  if (process.platform === "win32") {
+    globalThis.fs = windowsFS(fs);
+    const cwd = process.cwd();
+    process.cwd = () => "/" + cwd.replace(/\\/g, "/");
+  } else {
+    globalThis.fs = fs;
+  }
+  globalThis.path = path;
+}
+
+function openBrowser(url) {
+  const [cmd, cmdArgs] =
+    process.platform === "win32" ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
+    : process.platform === "darwin" ? ["open", [url]]
+    : ["xdg-open", [url]];
+  try {
+    const child = spawn(cmd, cmdArgs, { stdio: "ignore", detached: true });
+    child.on("error", () => console.log("Could not open a browser; open the link above yourself."));
+    child.unref();
+  } catch {
+    console.log("Could not open a browser; open the link above yourself.");
+  }
+}
+
+function serveUI() {
+  const ui = globalThis.secureflowUI;
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    let size = 0;
+    let tooBig = false;
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > MAX_BODY) tooBig = true;
+      else chunks.push(c);
+    });
+    req.on("end", async () => {
+      if (tooBig) {
+        res.writeHead(413, { "Content-Type": "application/json" });
+        res.end('{"error":"request too large"}');
+        return;
+      }
+      const headers = {};
+      for (const [k, v] of Object.entries(req.headers)) headers[k] = Array.isArray(v) ? v : [String(v)];
+      try {
+        const out = JSON.parse(await ui.handle(req.method, req.url, JSON.stringify(headers), Buffer.concat(chunks).toString("base64")));
+        res.writeHead(out.status, out.headers || {});
+        res.end(Buffer.from(out.body, "base64"));
+      } catch (e) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "internal error" }));
+        console.error(e);
+      }
+    });
+  });
+  server.on("error", (e) => fail(e.message));
+  server.listen(opts.port, "127.0.0.1", () => {
+    const info = JSON.parse(ui.start(server.address().port));
+    console.log(`SecureFlow UI for ${info.dir}\n\n  ${info.url}\n`);
+    console.log("Listening on 127.0.0.1 only. Keep this link private; press Ctrl+C to stop.");
+    if (opts.open) openBrowser(info.url);
+  });
+  process.on("SIGINT", () => process.exit(0));
+}
+
+if (opts.build) build();
+else if (!fs.existsSync(WASM) || !fs.existsSync(EXEC_JS)) fail("dist-node/secureflow.wasm is missing; run without --no-build.");
+
+setupGlobals();
+require(EXEC_JS);
+
+globalThis.secureflowReady = serveUI;
+const go = new Go();
+go.argv = ["secureflow", ...args];
+const tmp = os.tmpdir();
+// Go's js/wasm runtime caps argv plus environment at a few KB, so pass only
+// what SecureFlow reads.
+go.env = { TMPDIR: process.platform === "win32" ? "/" + tmp.replace(/\\/g, "/") : tmp };
+for (const k of ["HOME", "NO_COLOR", "TERM"]) if (process.env[k]) go.env[k] = process.env[k];
+go.exit = (code) => process.exit(code);
+WebAssembly.instantiate(fs.readFileSync(WASM), go.importObject)
+  .then((r) => go.run(r.instance))
+  .catch((e) => fail(String(e)));

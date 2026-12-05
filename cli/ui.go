@@ -29,31 +29,9 @@ func newUI() *cobra.Command {
 			"The page is protected by a one-time key in the printed link, and it can only\n" +
 			"write inside the output directory. Nothing leaves this machine.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			// Without --dir, each project gets its own folder under output/.
-			perProject := dir == ""
-			if perProject {
-				dir = brand.OutputDir
-			}
-			abs, err := filepath.Abs(dir)
+			srv, abs, err := NewUIServer(dir)
 			if err != nil {
 				return err
-			}
-			if err := os.MkdirAll(abs, 0o755); err != nil {
-				return err
-			}
-			if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
-				return fmt.Errorf("%s is not a directory", abs)
-			}
-			cat, err := engine.LoadCatalog(templates.FS)
-			if err != nil {
-				return err
-			}
-			srv, err := server.New(cat, abs, web.FS())
-			if err != nil {
-				return err
-			}
-			if perProject {
-				srv.WritePerProject()
 			}
 			ln, err := srv.Listen(port)
 			if err != nil {
@@ -76,6 +54,38 @@ func newUI() *cobra.Command {
 	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 (default: a free port)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the link but do not open a browser")
 	return cmd
+}
+
+// NewUIServer prepares the UI server for dir. An empty dir means the default
+// output folder, with each project in its own subfolder. It is shared by
+// `secureflow ui` and the Node.js launcher (secureflow.cjs).
+func NewUIServer(dir string) (*server.Server, string, error) {
+	perProject := dir == ""
+	if perProject {
+		dir = brand.OutputDir
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, "", err
+	}
+	if err := os.MkdirAll(abs, 0o755); err != nil {
+		return nil, "", err
+	}
+	if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
+		return nil, "", fmt.Errorf("%s is not a directory", abs)
+	}
+	cat, err := engine.LoadCatalog(templates.FS)
+	if err != nil {
+		return nil, "", err
+	}
+	srv, err := server.New(cat, abs, web.FS())
+	if err != nil {
+		return nil, "", err
+	}
+	if perProject {
+		srv.WritePerProject()
+	}
+	return srv, abs, nil
 }
 
 // openBrowser opens url with the platform's default browser. The URL is
