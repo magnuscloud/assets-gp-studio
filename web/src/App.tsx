@@ -430,6 +430,7 @@ export default function App() {
               features={info?.features ?? []}
               tips={info?.tips ?? []}
               steps={info?.steps ?? []}
+              comingNext={(info?.coming_next ?? []).map((c) => c.text)}
               fill={{
                 sections: pages.map((p) => p.title.toLowerCase()).join(", "),
                 output: BROWSER_EDITION

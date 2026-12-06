@@ -26,6 +26,7 @@ type Catalog struct {
 	Features    []FeatureCard                `yaml:"features"`
 	Tips        []Tip                        `yaml:"tips"`
 	HowItWorks  []Tip                        `yaml:"how_it_works"` // start-page steps; the UI fills {sections} and {output}
+	Roadmap     []RoadmapItem                `yaml:"roadmap"`      // start-page "Coming next"
 	Tools       Tools                        `yaml:"-"`
 }
 
@@ -354,4 +355,31 @@ func (c *Catalog) Steps() ([]Tip, error) {
 		}
 	}
 	return append([]Tip(nil), c.HowItWorks...), nil
+}
+
+// RoadmapItem is one "Coming next" entry. Section and ID name the module that
+// will deliver it, when there is one.
+type RoadmapItem struct {
+	Text    string `yaml:"text" json:"text"`
+	Section string `yaml:"section" json:"-"`
+	ID      string `yaml:"id" json:"-"`
+}
+
+// ComingNext lists the roadmap items still to come: items whose module is
+// already in the catalog are left out.
+func (c *Catalog) ComingNext() ([]RoadmapItem, error) {
+	var out []RoadmapItem
+	for _, it := range c.Roadmap {
+		if it.Text == "" {
+			return nil, fmt.Errorf("roadmap item needs text")
+		}
+		if (it.Section == "") != (it.ID == "") {
+			return nil, fmt.Errorf("roadmap item %q: give both section and id, or neither", it.Text)
+		}
+		if _, shipped := c.Modules[it.Section][it.ID]; it.ID != "" && shipped {
+			continue
+		}
+		out = append(out, it)
+	}
+	return out, nil
 }

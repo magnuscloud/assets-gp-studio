@@ -8,6 +8,7 @@ interface Props {
   features: FeatureCard[]; // what pipelines get, from the template catalog
   tips: Tip[]; // usage tips, from the template catalog
   steps: Tip[]; // "How it works", from the template catalog
+  comingNext: string[]; // roadmap still to come, from the template catalog
   fill: Record<string, string>; // values for {placeholders} in steps
   projects: SavedProject[];
   defaults: Config | null;
@@ -32,7 +33,7 @@ const when = (iso?: string) => {
 };
 
 /** Start page: new project, saved projects, starting settings. */
-export default function Home({ name, available, features, tips, steps, fill, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
+export default function Home({ name, available, features, tips, steps, fill, comingNext, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
   // The guide is open for first-time users (no projects yet) and folded once
   // there are projects, until the user opens or closes it themselves.
   const [aboutChoice, setAboutChoice] = useState<boolean | null>(null);
@@ -54,7 +55,7 @@ export default function Home({ name, available, features, tips, steps, fill, pro
         <button className="primary big" onClick={onNew} disabled={busy}>+ New project</button>
       </div>
 
-      <About name={name} available={available} features={features} tips={tips} steps={steps} fill={fill} open={aboutOpen} onToggle={setAboutOpen} />
+      <About name={name} available={available} features={features} tips={tips} steps={steps} fill={fill} comingNext={comingNext} open={aboutOpen} onToggle={setAboutOpen} />
 
       {canUseDefaults && (defaults || !aboutOpen) && (
         <div className="defaults-note">

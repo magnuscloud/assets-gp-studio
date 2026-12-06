@@ -95,8 +95,8 @@ func TestTokenRequired(t *testing.T) {
 	if len(info.Available) == 0 || len(info.Available[0].Modules) == 0 {
 		t.Fatalf("info should list the catalog's modules, got %+v", info.Available)
 	}
-	if len(info.Features) == 0 || len(info.Tips) == 0 || len(info.Steps) == 0 {
-		t.Fatal("info should list the catalog's feature cards, tips and steps")
+	if len(info.Features) == 0 || len(info.Tips) == 0 || len(info.Steps) == 0 || len(info.ComingNext) == 0 {
+		t.Fatal("info should list the catalog's feature cards, tips, steps and roadmap")
 	}
 	if len(s.Token()) != 64 {
 		t.Fatalf("token should be 32 random bytes, got %d hex chars", len(s.Token()))

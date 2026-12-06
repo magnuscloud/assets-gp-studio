@@ -122,3 +122,18 @@ how_it_works:
     text: >-
       {output}. Copy them into the service repository, follow
       `.secureflow/NEXT_STEPS.md` and open a pull request.
+
+# "Coming next" on the UI start page, in order. An item that names the module
+# delivering it (section + id) is hidden once that module is in `modules:`
+# above, so the page never lists something already available as coming.
+roadmap:
+  - text: "Deploy pipelines (CD) for AWS ECS and EKS"
+  - text: GitLab CI
+    section: ci
+    id: gitlab-ci
+  - text: Azure DevOps Pipelines
+    section: ci
+    id: azure-devops
+  - text: Jenkins
+    section: ci
+    id: jenkins

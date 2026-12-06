@@ -514,3 +514,43 @@ func TestHowItWorksSteps(t *testing.T) {
 		}
 	}
 }
+
+// "Coming next" comes from the catalog roadmap; items whose module has
+// shipped drop out on their own.
+func TestComingNextHidesShippedModules(t *testing.T) {
+	c := catalog(t)
+	next, err := c.ComingNext()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(next) == 0 {
+		t.Fatal("catalog.yaml roadmap is empty")
+	}
+	for _, it := range next {
+		if _, ok := c.Modules[it.Section][it.ID]; it.ID != "" && ok {
+			t.Errorf("%q is listed as coming but module %s/%s is available", it.Text, it.Section, it.ID)
+		}
+	}
+	// Pretend GitLab CI shipped: it must leave the list.
+	shipped := *c
+	shipped.Modules = map[string]map[string]string{}
+	for s, m := range c.Modules {
+		shipped.Modules[s] = map[string]string{}
+		for id, dir := range m {
+			shipped.Modules[s][id] = dir
+		}
+	}
+	shipped.Modules["ci"]["gitlab-ci"] = "ci/gitlab-ci"
+	after, err := shipped.ComingNext()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range after {
+		if it.ID == "gitlab-ci" {
+			t.Error("a shipped module is still listed as coming next")
+		}
+	}
+	if len(after) != len(next)-1 {
+		t.Errorf("want %d items after GitLab CI ships, got %d", len(next)-1, len(after))
+	}
+}
