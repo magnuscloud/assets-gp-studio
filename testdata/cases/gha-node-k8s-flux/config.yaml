@@ -1,0 +1,22 @@
+# Kubernetes with Flux, the CI repository left blank (placeholders), its
+# own manifests folder, image name and namespace, no commit status wait and
+# no HTTP smoke test (warnings expected). Fake example data only.
+project:
+  name: catalog-web
+ci:
+  system: github-actions
+language:
+  id: node
+cloud:
+  provider: aws
+  region: us-west-2
+deploy:
+  target: kubernetes
+  gitops: flux
+  manifests_dir: ops/kubernetes
+  image_name: catalog/web
+  namespace: shop
+  port: 3000
+  sync_status: false
+  smoke_path: ""
+  smoke_command: npm run smoke

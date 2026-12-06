@@ -69,6 +69,9 @@ func (r *Result) ArchitectureText() string {
 	if p.CD != nil {
 		w("CD   %s CD, a separate workflow: after a successful CI run on a push to %s, or by hand", brand.Name, p.DefaultBranch)
 		w("     deploys the released digest to %s; never builds", strings.Join(cdEnvTitles(p.CD), ", then "))
+		if p.CD.IsGitOps() {
+			w("     GitOps: commits rendered manifests to %s<env>; %s applies them. No cluster credentials in CI or CD.", p.CD.BranchPrefix, p.CD.GitOpsTitle)
+		}
 		w("")
 		jobs(p.CD.Jobs)
 		w("")
@@ -120,8 +123,18 @@ func (r *Result) ArchitectureText() string {
 			for i, v := range e.Variables {
 				names[i] = v.Name
 			}
-			w("   %-5s %s, %s, role %s", e.Name, e.Pipeline, how, e.Identity)
-			w("         %s", strings.Join(names, ", "))
+			role := "no cloud role"
+			if e.Identity != "" {
+				role = "role " + e.Identity
+			}
+			line := fmt.Sprintf("   %-5s %s, %s, %s", e.Name, e.Pipeline, how, role)
+			if e.Branch != "" {
+				line += ", branch " + e.Branch
+			}
+			w("%s", line)
+			if len(names) > 0 {
+				w("         %s", strings.Join(names, ", "))
+			}
 		}
 	} else {
 		w("")

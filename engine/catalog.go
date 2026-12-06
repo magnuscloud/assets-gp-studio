@@ -58,7 +58,7 @@ type FeatureItem struct {
 
 // FileSpec declares one generated file.
 type FileSpec struct {
-	Path     string `yaml:"path"`     // may contain {{dir}}, {{command}}, {{dockerfile}}
+	Path     string `yaml:"path"`     // may contain {{dir}}, {{command}}, {{dockerfile}}, {{manifests}}
 	Template string `yaml:"template"` // relative to the module dir (or template root for common files)
 	Comment  string `yaml:"comment"`  // comment syntax for the header: "#" or "<!--"; empty = no header
 	When     string `yaml:"when"`     // dotted config path that must be true
@@ -81,14 +81,14 @@ type Module struct {
 	RequiresCloud string            `yaml:"requires_cloud"` // registry: only valid with this cloud
 	// Deploy targets: the registry they can deploy from, and whether CD needs
 	// signed images to verify.
-	RequiresRegistry string `yaml:"requires_registry"`
-	RequiresSign     bool   `yaml:"requires_sign"`
-	OIDC          *OIDCSpec         `yaml:"oidc"`
-	OIDCAudience  string            `yaml:"oidc_audience"`
-	Features      []FeatureItem     `yaml:"features"` // start-page card items (Card names the card)
-	Tips          []Tip             `yaml:"tips"`     // start-page usage tips
-	Files         []FileSpec        `yaml:"files"`
-	Schema        map[string]any
+	RequiresRegistry string        `yaml:"requires_registry"`
+	RequiresSign     bool          `yaml:"requires_sign"`
+	OIDC             *OIDCSpec     `yaml:"oidc"`
+	OIDCAudience     string        `yaml:"oidc_audience"`
+	Features         []FeatureItem `yaml:"features"` // start-page card items (Card names the card)
+	Tips             []Tip         `yaml:"tips"`     // start-page usage tips
+	Files            []FileSpec    `yaml:"files"`
+	Schema           map[string]any
 }
 
 // OIDCSpec describes how a CI system's identity token looks.

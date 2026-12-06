@@ -4,6 +4,11 @@
 [[- if .Var ]]${{ vars.[[ .Var ]] }}
 [[- else if .Output ]][[ $o := outputRef .Output ]]${{ needs.[[ index $o 0 ]].outputs.[[ index $o 1 ]] }}
 [[- else if .Input ]]${{ inputs.[[ .Input ]] }}
+[[- else if eq .Context "commit" ]]${{ github.sha }}
+[[- else if eq .Context "trigger_commit" ]]${{ github.event.workflow_run.head_sha || github.sha }}
+[[- else if eq .Context "ref" ]]${{ github.ref }}
+[[- else if eq .Context "token" ]]${{ github.token }}
+[[- else if .Context ]][[ fail (printf "unknown EnvVar context %q" .Context) ]]
 [[- else ]][[ quote .Value ]][[ end -]]
 [[- end -]]
 
@@ -31,8 +36,12 @@
        github.event.workflow_run.head_branch == [[ printf "'%s'" $root.P.DefaultBranch ]])
 [[- end ]]
 [[- if .Environment ]]
+[[- if .Identity ]]
     # GitHub environment: its variables, required reviewers and branch rules
     # apply, and the OIDC token names it, so only this environment's role trusts it.
+[[- else ]]
+    # GitHub environment: its variables, required reviewers and branch rules apply.
+[[- end ]]
     environment: [[ .Environment ]]
     concurrency:
       group: deploy-[[ .Environment ]]
@@ -65,6 +74,9 @@
         uses: [[ action "checkout" ]]
         with:
           persist-credentials: false # do not leave the token in .git/config
+[[- if index .With "ref_output" ]][[ $o := outputRef (index .With "ref_output") ]]
+          ref: ${{ needs.[[ index $o 0 ]].outputs.[[ index $o 1 ]] }}
+[[- end ]]
 [[- if .FullHistory ]]
           fetch-depth: 0
 [[- end ]]
@@ -151,6 +163,12 @@
 [[- end ]]
 [[- if .Gate ]]
         # Gate: [[ .Gate.Rule ]] -> [[ if .Gate.Enforce ]]fail the [[ if $job.Environment ]]deploy[[ else ]]build[[ end ]][[ else ]]warn only[[ end ]]
+[[- end ]]
+[[- if .Env ]]
+        env:
+[[- range .Env ]]
+          [[ .Name ]]: [[ template "envValue" . ]]
+[[- end ]]
 [[- end ]]
         run: |
 [[ indent 10 .Run ]]

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/magnuscloud/assets-gp-studio/internal/brand"
@@ -14,9 +15,20 @@ import (
 //	CD, separate:       release ref -> INT (approval) -> PROD (approval),
 //	                    each verifying the signature before it deploys.
 //
-// Every environment has its own deploy role, trusted only for that GitHub
-// environment, so CI never holds INT or PROD access. The target
-// infrastructure already exists; deploys only change the image.
+// Every environment that needs cloud access has its own deploy role, trusted
+// only for that GitHub environment, so CI never holds INT or PROD access. The
+// target infrastructure already exists; deploys only change the image.
+//
+// Targets:
+//   - ecs: the deploy job registers a task definition revision with the new
+//     image and updates the service (each role may update its one service).
+//   - kubernetes: GitOps. The deploy job renders the environment's Kustomize
+//     overlay with the image pinned by digest and commits the result to the
+//     deploy branch gpstudio-deploy/<env>, using the run's own repository
+//     token. Argo CD or Flux applies it and reports back as a commit status.
+//     The pipeline never holds cluster credentials; DEV needs no cloud role
+//     at all, and the INT and PROD roles only read the release repository
+//     to verify signatures.
 
 // deployEnvs are the environments, in order. B1 fixes the names.
 var deployEnvs = []struct {
@@ -39,17 +51,36 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	roleVar, clusterVar, serviceVar, urlVar := v("AWS_DEPLOY_ROLE_ARN"), v("ECS_CLUSTER"), v("ECS_SERVICE"), v("BASE_URL")
 	script := func(name string) string { return brand.Dir + "/deploy/" + name }
 
-	container := str("deploy.container")
-	if container == "" {
-		container = p.Project
+	orDefault := func(v, def string) string {
+		if v == "" {
+			return def
+		}
+		return v
 	}
 	cd := &CD{
 		Target:       ref(sel.Deploy),
 		Workflow:     brand.Name + " CI",
-		ToolRefs:     map[string]string{"awscli": img("awscli"), "jq": img("jq")},
 		SmokePath:    str("deploy.smoke_path"),
 		SmokeCommand: str("deploy.smoke_command"),
-		Container:    container,
+	}
+	gitops := sel.Deploy.ID == "kubernetes"
+	if gitops {
+		cd.GitOps = str("deploy.gitops")
+		cd.GitOpsTitle = map[string]string{"argocd": "Argo CD", "flux": "Flux"}[cd.GitOps]
+		cd.ManifestsDir = str("deploy.manifests_dir")
+		cd.ImageName = orDefault(str("deploy.image_name"), p.Project)
+		cd.Namespace = orDefault(str("deploy.namespace"), p.Project)
+		cd.Port, _ = strconv.Atoi(fmt.Sprint(lookup(cfg, "deploy.port")))
+		cd.SyncStatus, _ = lookup(cfg, "deploy.sync_status").(bool)
+		cd.BranchPrefix = brand.Command + "-deploy/"
+		cd.RepoURL = "https://github.com/" + orDefault(str("ci.repository"), "<owner>/<name>") + ".git"
+		cd.ToolRefs = map[string]string{"kustomize": img("kustomize")}
+		if cd.SyncStatus {
+			cd.ToolRefs["jq"] = img("jq")
+		}
+	} else {
+		cd.Container = orDefault(str("deploy.container"), p.Project)
+		cd.ToolRefs = map[string]string{"awscli": img("awscli"), "jq": img("jq")}
 	}
 	p.CD = cd
 
@@ -66,8 +97,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		ID: "push-candidate", Name: "Push candidate", Purpose: "Push the scanned image to the candidate repository",
 		Needs: []string{"image"}, PublishOnly: true,
 		Permissions: []string{"id-token:write"}, Identity: publish.Identity,
-		Env:         []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: "SF_REPOSITORY", Value: p.Repository + "-candidate"}},
-		Outputs:     []JobOutput{{Name: "ref", Step: "push"}},
+		Env:     []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: "SF_REPOSITORY", Value: p.Repository + "-candidate"}},
+		Outputs: []JobOutput{{Name: "ref", Step: "push"}},
 		Steps: append(append([]Step{step["download"]}, ciLogin...), Step{
 			ID: "push", Name: "Push candidate image", Kind: StepRun, Output: "candidate-ref.txt", OutputName: "ref",
 			Run: strings.Join([]string{
@@ -84,22 +115,48 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	}
 
 	// Deploy job for one environment: verify (CD only), deploy, smoke test.
+	// needsRole: the environment's deploy job assumes a cloud role. ECS
+	// always (it changes the service); GitOps only to verify signatures.
+	needsRole := func(verify bool) bool { return !gitops || verify }
 	deployJob := func(env, title string, verify bool, needs []string, refFrom string) Job {
 		j := Job{
 			ID: "deploy-" + env, Name: "Deploy to " + title, Purpose: "Deploy the image by digest to " + title + " and smoke test it",
 			Needs: needs, PublishOnly: !verify, Environment: env,
-			Permissions: []string{"contents:read", "id-token:write"}, Identity: "deploy-" + env,
-			Env: []EnvVar{
-				{Name: "AWS_REGION", Value: region},
-				{Name: "SF_IMAGE_REF", Output: refFrom},
-				{Name: clusterVar, Var: clusterVar},
-				{Name: serviceVar, Var: serviceVar},
-			},
-			Steps: []Step{
-				{ID: "checkout", Name: "Check out deploy scripts", Kind: StepCheckout},
-				{ID: "cloud-login", Name: "Log in to AWS as the " + title + " deploy role (OIDC, no stored keys)", Kind: StepCloudLogin,
-					With: map[string]string{"role_var": roleVar, "region": region, "environment": env}},
-			},
+			Env: []EnvVar{{Name: "SF_IMAGE_REF", Output: refFrom}},
+		}
+		checkout := Step{ID: "checkout", Name: "Check out deploy scripts", Kind: StepCheckout}
+		if gitops {
+			j.Purpose = "Render " + title + "'s manifests with the image pinned by digest, commit them to " + cd.BranchPrefix + env + ", wait for " + cd.GitOpsTitle + ", smoke test"
+			// contents:write: push the deploy branch. The token is handed to the
+			// push step only; the checkout does not keep it.
+			j.Permissions = []string{"contents:write"}
+			if cd.SyncStatus {
+				j.Permissions = append(j.Permissions, "statuses:read")
+			}
+			checkout.Name = "Check out manifests and deploy scripts"
+			if verify {
+				// The manifests of the commit CI built and tested in DEV.
+				checkout.Name = "Check out manifests and deploy scripts (the commit CI built)"
+				checkout.With = map[string]string{"ref_output": "release.commit"}
+			}
+		}
+		j.Steps = []Step{checkout}
+		if needsRole(verify) {
+			j.Permissions = append(j.Permissions, "id-token:write")
+			if !gitops {
+				j.Permissions = append([]string{"contents:read"}, j.Permissions...)
+			}
+			j.Identity = "deploy-" + env
+			j.Env = append([]EnvVar{{Name: "AWS_REGION", Value: region}}, j.Env...)
+			loginName := "Log in to AWS as the " + title + " deploy role (OIDC, no stored keys)"
+			if gitops {
+				loginName = "Log in to AWS as the " + title + " deploy role (OIDC; release pull only, to verify the signature)"
+			}
+			j.Steps = append(j.Steps, Step{ID: "cloud-login", Name: loginName, Kind: StepCloudLogin,
+				With: map[string]string{"role_var": roleVar, "region": region, "environment": env}})
+		}
+		if !gitops {
+			j.Env = append(j.Env, EnvVar{Name: clusterVar, Var: clusterVar}, EnvVar{Name: serviceVar, Var: serviceVar})
 		}
 		if cd.SmokePath != "" {
 			j.Env = append(j.Env, EnvVar{Name: urlVar, Var: urlVar})
@@ -132,7 +189,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				}, "\n")},
 				Step{ID: "verify", Name: "Verify signature (Cosign, public key in " + brand.Dir + "/cosign.pub)", Kind: StepRun, Tool: "cosign",
 					Gate: &Gate{Stage: "Signature (" + title + ")", Tool: "cosign", Rule: "image not signed with the release key", Enforce: true},
-					Run: "# --insecure-ignore-tlog: images are signed without a public transparency log.\n" + verifyRun("verify", `  "$SF_IMAGE_REF" > /dev/null`)},
+					Run:  "# --insecure-ignore-tlog: images are signed without a public transparency log.\n" + verifyRun("verify", `  "$SF_IMAGE_REF" > /dev/null`)},
 			)
 			if sbom {
 				j.Steps = append(j.Steps, Step{ID: "verify-sbom", Name: "Verify SBOM attestation (Cosign)", Kind: StepRun, Tool: "cosign",
@@ -140,12 +197,26 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 					Run:  verifyRun("verify-attestation --type spdxjson", `  "$SF_IMAGE_REF" > /dev/null`)})
 			}
 		}
-		j.Steps = append(j.Steps,
-			Step{ID: "deploy", Name: "Deploy to Amazon ECS", Kind: StepRun, Tool: "awscli",
-				Run: `sh ` + script("ecs-deploy.sh") + ` "$SF_IMAGE_REF"`},
-			Step{ID: "smoke", Name: "Smoke test " + title, Kind: StepRun,
-				Run: `sh ` + script("smoke-test.sh") + " " + env},
-		)
+		if gitops {
+			source := EnvVar{Name: "SF_SOURCE_COMMIT", Context: CtxCommit}
+			if verify {
+				source = EnvVar{Name: "SF_SOURCE_COMMIT", Output: "release.commit"}
+			}
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Render manifests and commit them to " + cd.BranchPrefix + env, Kind: StepRun, Tool: "kustomize",
+				Env: []EnvVar{{Name: "GITHUB_TOKEN", Context: CtxToken}, source},
+				Run: `sh ` + script("gitops-deploy.sh") + " " + env + ` "$SF_IMAGE_REF"`})
+			if cd.SyncStatus {
+				j.Steps = append(j.Steps, Step{ID: "sync", Name: "Wait for " + cd.GitOpsTitle + " to report " + title + " healthy", Kind: StepRun, Tool: "jq",
+					Env:  []EnvVar{{Name: "GITHUB_TOKEN", Context: CtxToken}},
+					Gate: &Gate{Stage: "GitOps sync (" + title + ")", Tool: cd.GitOpsTitle, Rule: "not synced and healthy within 15 minutes", Enforce: true},
+					Run:  `sh ` + script("gitops-wait.sh") + " " + env + ` "$(cat deploy-commit.txt)"`})
+			}
+		} else {
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Amazon ECS", Kind: StepRun, Tool: "awscli",
+				Run: `sh ` + script("ecs-deploy.sh") + ` "$SF_IMAGE_REF"`})
+		}
+		j.Steps = append(j.Steps, Step{ID: "smoke", Name: "Smoke test " + title, Kind: StepRun,
+			Run: `sh ` + script("smoke-test.sh") + " " + env})
 		if rule := smokeRule(cd); rule != "" {
 			j.Steps[len(j.Steps)-1].Gate = &Gate{Stage: "Smoke test (" + title + ")", Tool: "smoke test", Rule: rule, Enforce: true}
 		}
@@ -198,13 +269,18 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	release := Job{
 		ID: "release", Name: "Release to deploy", Purpose: "Take the release reference from CI, or from the person who started CD",
 		StartsCD: true, Permissions: []string{"actions:read"},
-		Env:     []EnvVar{{Name: "SF_INPUT_REF", Input: "image"}},
+		Env:     []EnvVar{{Name: "SF_INPUT_REF", Input: "image"}, {Name: "SF_RUN_REF", Context: CtxRef}},
 		Outputs: []JobOutput{{Name: "ref", Step: "ref"}},
 		Steps: []Step{
 			{ID: "download", Name: "Get the release from the CI run", Kind: StepDownload, Artifact: "release-ref", With: map[string]string{"from": "trigger"}},
 			{ID: "ref", Name: "Release reference", Kind: StepRun, Output: "release-ref.txt", OutputName: "ref", Run: strings.Join([]string{
 				`# Started by hand (for example to roll back): the image typed in. Each deploy job`,
 				`# checks it is a release image and verifies its signature before it deploys.`,
+				`# Only from ` + p.DefaultBranch + `: the deploy jobs run this branch's workflow and scripts.`,
+				`if [ -n "$SF_INPUT_REF" ] && [ "$SF_RUN_REF" != "refs/heads/` + p.DefaultBranch + `" ]; then`,
+				`  echo "Start CD from ` + p.DefaultBranch + `, not $SF_RUN_REF." >&2`,
+				`  exit 1`,
+				`fi`,
 				`if [ -n "$SF_INPUT_REF" ]; then ref="$SF_INPUT_REF"; else ref=$(cat image-ref.txt); fi`,
 				`case "$ref" in`,
 				`  *@sha256:*) ;;`,
@@ -214,6 +290,14 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				`echo "Release $ref"`,
 			}, "\n")},
 		},
+	}
+	if gitops {
+		// The commit CI built: its manifests go to INT and PROD with its image.
+		// Started by hand, the current commit of the default branch.
+		release.Env = append(release.Env, EnvVar{Name: "SF_COMMIT", Context: CtxTriggerCommit})
+		release.Outputs = append(release.Outputs, JobOutput{Name: "commit", Step: "commit"})
+		release.Steps = append(release.Steps, Step{ID: "commit", Name: "Commit whose manifests are deployed", Kind: StepRun,
+			Output: "release-commit.txt", OutputName: "commit", Run: `printf '%s\n' "$SF_COMMIT" > release-commit.txt`})
 	}
 	deployInt := deployJob("int", "INT", true, []string{"release"}, "release.ref")
 	deployProd := deployJob("prod", "PROD", true, []string{"release", "deploy-int"}, "release.ref")
@@ -229,15 +313,23 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	if smokeRule(cd) == "" {
 		p.Warnings = append(p.Warnings, "No smoke test: a deploy that starts but does not serve still promotes to the next environment. Set deploy.smoke_path.")
 	}
+	if gitops && !cd.SyncStatus {
+		p.Warnings = append(p.Warnings, "deploy.sync_status is off: the pipeline does not wait for "+cd.GitOpsTitle+" to apply a release, so the smoke test may test the previous one and a failed rollout still promotes.")
+	}
 
 	// Environments and their identities.
 	var ids []Identity
 	trustRepo := ciRepoText(str("ci.repository"))
 	for _, e := range deployEnvs {
-		vars := []Variable{
-			{roleVar, "ARN of the " + e.title + " deploy role (see " + brand.Dir + "/aws-permissions.md)."},
-			{clusterVar, "Name of the " + e.title + " ECS cluster."},
-			{serviceVar, "Name of the " + e.title + " ECS service (it must already exist)."},
+		verify := e.pipeline == "CD"
+		var vars []Variable
+		if needsRole(verify) {
+			vars = append(vars, Variable{roleVar, "ARN of the " + e.title + " deploy role (see " + brand.Dir + "/aws-permissions.md)."})
+		}
+		if !gitops {
+			vars = append(vars,
+				Variable{clusterVar, "Name of the " + e.title + " ECS cluster."},
+				Variable{serviceVar, "Name of the " + e.title + " ECS service (it must already exist)."})
 		}
 		if cd.SmokePath != "" {
 			host := p.Project + "." + e.name + ".example.com"
@@ -246,15 +338,28 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " service, e.g. https://" + host + "; the runner must be able to reach it."})
 		}
-		cd.Environments = append(cd.Environments, Environment{
-			Name: e.name, Title: e.title, Pipeline: e.pipeline, Approval: e.approval, Identity: "deploy-" + e.name, Variables: vars,
-		})
-		perms := []string{
-			"ECS: register task definitions; update the " + e.title + " service only",
-			"iam:PassRole on that service's task and execution roles only",
+		env := Environment{Name: e.name, Title: e.title, Pipeline: e.pipeline, Approval: e.approval, Variables: vars}
+		if gitops {
+			env.Branch = cd.BranchPrefix + e.name
+			env.StatusContext = gitopsStatusContext(cd, p.Project, e.name)
 		}
-		if e.pipeline == "CD" {
-			perms = append(perms, "ECR pull from "+p.Repository+" (release; cross-account if needed)")
+		if !needsRole(verify) {
+			cd.Environments = append(cd.Environments, env)
+			continue
+		}
+		env.Identity = "deploy-" + e.name
+		cd.Environments = append(cd.Environments, env)
+		var perms []string
+		if gitops {
+			perms = []string{"ECR pull from " + p.Repository + " (release; cross-account if needed), to verify the signature", "no cluster access: " + cd.GitOpsTitle + " deploys"}
+		} else {
+			perms = []string{
+				"ECS: register task definitions; update the " + e.title + " service only",
+				"iam:PassRole on that service's task and execution roles only",
+			}
+			if verify {
+				perms = append(perms, "ECR pull from "+p.Repository+" (release; cross-account if needed)")
+			}
 		}
 		ids = append(ids, Identity{
 			Name: "deploy-" + e.name, Cloud: "AWS IAM role (" + e.title + " account)",
@@ -275,4 +380,15 @@ func smokeRule(cd *CD) string {
 		return "test command fails"
 	}
 	return ""
+}
+
+// gitopsStatusContext is the commit status the controller sets on a deploy
+// commit. Argo CD's comes from the notification template in
+// kubernetes-setup.md, so it is exact. Flux names it
+// "kustomization/<name>/<provider id>", so the wait script matches the prefix.
+func gitopsStatusContext(cd *CD, project, env string) string {
+	if cd.GitOps == "flux" {
+		return "kustomization/" + project + "-" + env + "/"
+	}
+	return brand.Command + "/" + env
 }

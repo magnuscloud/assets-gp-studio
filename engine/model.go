@@ -55,9 +55,18 @@ type Runtime struct {
 // EnvVar is an environment variable of the pipeline or a job. With Var set,
 // the value comes from that CI variable instead of Value; with Output, from
 // an earlier job's output ("job.name"); with Input, from a value the person
-// who started the pipeline by hand typed in. CI templates pass these through
+// who started the pipeline by hand typed in; with Context, from the CI
+// system (see the Ctx constants). CI templates pass these through
 // the environment, never into script text, so they cannot inject commands.
-type EnvVar struct{ Name, Value, Var, Output, Input string }
+type EnvVar struct{ Name, Value, Var, Output, Input, Context string }
+
+// EnvVar.Context values: facts about the run that only the CI system knows.
+const (
+	CtxCommit        = "commit"         // the commit this run is for
+	CtxTriggerCommit = "trigger_commit" // CD: the commit CI built (when CI started CD), else this run's
+	CtxRef           = "ref"            // the branch or tag this run is for (refs/heads/...)
+	CtxToken         = "token"          // the run's own short-lived repository token
+)
 
 // Variable is a non-secret value configured in the CI system's settings.
 type Variable struct{ Name, Description string }
@@ -113,7 +122,10 @@ type Step struct {
 	// output OutputName (one line, such as an image reference).
 	Output     string
 	OutputName string
-	With       map[string]string
+	// Env is given to this step only (for example the repository token,
+	// which no other step of the job sees).
+	Env  []EnvVar
+	With map[string]string
 }
 
 // CD is the deploy pipeline: a separate workflow that takes a released,
@@ -127,16 +139,34 @@ type CD struct {
 	SmokePath    string
 	SmokeCommand string
 	Container    string // ECS container whose image is replaced
+
+	// Kubernetes (GitOps) target.
+	GitOps       string // argocd or flux
+	GitOpsTitle  string // Argo CD, Flux
+	ManifestsDir string // Kustomize base and overlays in the repository
+	ImageName    string // placeholder image name the manifests use
+	Namespace    string
+	Port         int
+	SyncStatus   bool   // wait for the controller's commit status before the smoke test
+	BranchPrefix string // deploy branches: BranchPrefix + environment name
+	RepoURL      string // the repository the controller reads, for the cluster setup
 }
+
+// IsGitOps reports whether the target deploys through a GitOps controller.
+func (cd *CD) IsGitOps() bool { return cd != nil && cd.GitOps != "" }
 
 // Environment is one deploy environment.
 type Environment struct {
 	Name      string // dev, int, prod
 	Title     string
-	Pipeline  string // "CI" or "CD": which pipeline deploys here
-	Approval  bool   // a person approves each deploy
-	Identity  string
+	Pipeline  string     // "CI" or "CD": which pipeline deploys here
+	Approval  bool       // a person approves each deploy
+	Identity  string     // cloud identity of its deploy job; empty when it needs none
 	Variables []Variable // set on the environment in the CI system
+	// GitOps targets: the branch the cluster applies, and the commit status
+	// the controller reports on it (StatusContext is a prefix for Flux).
+	Branch        string
+	StatusContext string
 }
 
 // Gate is a quality gate enforced by a step.

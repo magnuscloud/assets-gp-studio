@@ -1,0 +1,19 @@
+# Kubernetes (EKS) with Argo CD: candidate -> DEV in CI, then CD to INT and
+# PROD, all through deploy branches. Default manifests folder, waits for
+# Argo CD's commit status. Fake example data only.
+project:
+  name: ledger-api
+ci:
+  system: github-actions
+  repository: example-org/ledger-api
+language:
+  id: java-maven
+  java_version: 21
+cloud:
+  provider: aws
+  region: eu-central-1
+registry:
+  type: ecr
+  repository: ledger/api
+deploy:
+  target: kubernetes

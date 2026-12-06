@@ -263,8 +263,13 @@ function NodeBody({ n, p }: { n: DNode; p: Pipeline }) {
       const envs = p.CD.Environments.filter((e) => e.Pipeline === "CD");
       return (<>
         <b>CD: {envs.map((e) => e.Title).join(" → ")}</b>
-        <span className="dn-sub">Verifies the signature, then deploys by digest</span>
-        <span className="dn-sub">Approval and own role per environment</span>
+        {p.CD.GitOps ? <>
+          <span className="dn-sub">Verifies the signature, then commits manifests to {p.CD.BranchPrefix}&lt;env&gt;</span>
+          <span className="dn-sub">{p.CD.GitOpsTitle} deploys; approval per environment</span>
+        </> : <>
+          <span className="dn-sub">Verifies the signature, then deploys by digest</span>
+          <span className="dn-sub">Approval and own role per environment</span>
+        </>}
       </>);
     }
   }

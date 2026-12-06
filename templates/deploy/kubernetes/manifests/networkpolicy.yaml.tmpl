@@ -1,0 +1,15 @@
+# Starter NetworkPolicy, created once by [[ .Brand.Name ]]; yours to change. Lets traffic
+# reach the application port only; outbound traffic is not restricted here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: [[ .P.Project ]]
+  namespace: [[ .P.CD.Namespace ]]
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: [[ .P.Project ]]
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: http

@@ -14,6 +14,7 @@ on:
     types: [ completed ]
     branches: [ [[ quote .P.DefaultBranch ]] ]
   workflow_dispatch:
+    # checkov:skip=CKV_GHA_7:CD builds nothing; the input is a release image by digest, checked and signature-verified before any deploy
     inputs:
       image:
         description: "Release image to deploy, pinned by digest: <registry>/[[ .P.Repository ]]@sha256:<digest>"

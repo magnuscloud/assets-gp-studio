@@ -1,4 +1,6 @@
 [[- $ecr := eq .P.RegistryLogin "ecr" -]]
+[[- $gitops := and .P.CD .P.CD.IsGitOps -]]
+[[- $runner := "task execution role" ]][[ if $gitops ]][[ $runner = "cluster node role" ]][[ end -]]
 # AWS access needed by the [[ .P.Project ]] pipeline
 
 [[ .Brand.Name ]] creates nothing in AWS. The pipeline expects these resources
@@ -8,7 +10,7 @@ values in angle brackets; no account IDs are written here.
 [[- if .P.CD ]]
 `<ACCOUNT_ID>` is the CI account (ECR repositories, signing key, CI role);
 `<DEV_ACCOUNT_ID>`, `<INT_ACCOUNT_ID>` and `<PROD_ACCOUNT_ID>` hold each
-environment's ECS service and deploy role. They may be the same account.
+environment's [[ if $gitops ]]EKS cluster (and, for INT and PROD, the role that verifies signatures)[[ else ]]ECS service and deploy role[[ end ]]. They may be the same account.
 [[- end ]]
 
 | Resource | Needed for | Value the pipeline uses |
@@ -26,7 +28,11 @@ environment's ECS service and deploy role. They may be the same account.
 [[- end ]]
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
+[[- if $gitops ]]
+| [[ .Title ]]: existing EKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; GitHub OIDC provider and deploy role (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the GitHub environment `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- else ]]
 | [[ .Title ]]: GitHub OIDC provider and deploy role, existing ECS service | deploys to [[ .Title ]] ([[ .Pipeline ]]) | variables of the GitHub environment `[[ .Name ]]` |
+[[- end ]]
 [[- end ]]
 [[- end ]]
 
@@ -117,10 +123,10 @@ Two repositories in [[ .Cloud.region ]], both with:
 
 `[[ .Repository ]]-candidate` holds images that have passed the scans but not DEV.
 Give it a lifecycle rule that expires untagged and old images (for example
-after 30 days). Repository policy: the DEV task execution role may pull.
+after 30 days). Repository policy: the DEV [[ $runner ]] may pull.
 
 `[[ .Repository ]]` holds released, signed images only. Repository policy, so the
-INT and PROD deploy roles (to verify signatures) and task execution roles (to
+INT and PROD deploy roles (to verify signatures) and [[ $runner ]]s (to
 run the image) may pull, even from other accounts:
 
 ```json
@@ -133,9 +139,9 @@ run the image) may pull, even from other accounts:
       "Principal": {
         "AWS": [
           "arn:aws:iam::<INT_ACCOUNT_ID>:role/<INT_DEPLOY_ROLE>",
-          "arn:aws:iam::<INT_ACCOUNT_ID>:role/<INT_TASK_EXECUTION_ROLE>",
+          "arn:aws:iam::<INT_ACCOUNT_ID>:role/<INT_[[ if $gitops ]]NODE_ROLE[[ else ]]TASK_EXECUTION_ROLE[[ end ]]>",
           "arn:aws:iam::<PROD_ACCOUNT_ID>:role/<PROD_DEPLOY_ROLE>",
-          "arn:aws:iam::<PROD_ACCOUNT_ID>:role/<PROD_TASK_EXECUTION_ROLE>"
+          "arn:aws:iam::<PROD_ACCOUNT_ID>:role/<PROD_[[ if $gitops ]]NODE_ROLE[[ else ]]TASK_EXECUTION_ROLE[[ end ]]>"
         ]
       },
       "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
@@ -143,6 +149,12 @@ run the image) may pull, even from other accounts:
   ]
 }
 ```
+[[- if $gitops ]]
+
+If the INT and PROD clusters enforce signatures (`[[ .Brand.Dir ]]/kubernetes-setup.md`,
+section 5), add the role of each cluster's Kyverno admission controller too: it
+reads the signatures from this repository.
+[[- end ]]
 [[- else if $ecr ]]
 
 ## ECR repository
@@ -170,13 +182,21 @@ run the image) may pull, even from other accounts:
 [[- $root := . ]]
 
 ## Deploy roles
-
+[[ if $gitops ]]
+[[ .P.CD.GitOpsTitle ]] deploys inside each cluster, so no role here has any cluster or
+EKS access, and DEV needs no AWS role at all: its deploy job only commits to
+`[[ .P.CD.BranchPrefix ]]dev`. INT and PROD each have a role that can only read
+`[[ .Repository ]]`, to verify a release's signature before committing it. Each trusts
+only jobs in its own GitHub environment, which start after the environment's
+required reviewers approve.
+[[- else ]]
 One role per environment, in that environment's account. Each trusts only
 jobs in its own GitHub environment, so a DEV job cannot use the PROD role, and
 INT and PROD deploys can only start after the environment's required reviewers
 approve. CI's role has no ECS access at all.
+[[- end ]]
 
-Every deploy account needs the GitHub OIDC identity provider
+[[ if $gitops ]]The INT and PROD accounts need[[ else ]]Every deploy account needs[[ end ]] the GitHub OIDC identity provider
 (`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`).
 [[- range .P.Identities ]]
 [[- if .Environment ]]
@@ -204,7 +224,29 @@ Trust policy[[ if $root.RepoBlank ]] (fill in `<owner>/<name>`)[[ end ]]:
   ]
 }
 ```
+[[ if $gitops ]]
+Permissions policy (pull from the release repository only):
 
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EcrLogin",
+      "Effect": "Allow",
+      "Action": "ecr:GetAuthorizationToken",
+      "Resource": "*"
+    },
+    {
+      "Sid": "PullReleasesToVerify",
+      "Effect": "Allow",
+      "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"],
+      "Resource": "arn:aws:ecr:[[ $root.Cloud.region ]]:<ACCOUNT_ID>:repository/[[ $root.Repository ]]"
+    }
+  ]
+}
+```
+[[- else ]]
 Permissions policy (one service; replace the cluster, service and role names):
 
 ```json
@@ -250,6 +292,12 @@ Permissions policy (one service; replace the cluster, service and role names):
 ```
 [[- end ]]
 [[- end ]]
+[[- end ]]
+[[- if $gitops ]]
+
+Cluster-side setup ([[ .P.CD.GitOpsTitle ]], commit status reporting, image pulls,
+signature enforcement) is in `[[ .Brand.Dir ]]/kubernetes-setup.md`.
+[[- else ]]
 
 `ecs:DescribeTaskDefinition` and `ecs:RegisterTaskDefinition` do not support
 resource-level permissions, so they need `"*"`. Registering a revision changes
@@ -260,4 +308,5 @@ service's task definition (for Terraform: `lifecycle { ignore_changes = [task_de
 on `aws_ecs_service`), or its next run rolls the image back. Turn on the
 deployment circuit breaker with rollback; the deploy script then fails the job
 when ECS rolls back.
+[[- end ]]
 [[- end ]]

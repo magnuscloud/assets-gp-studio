@@ -12,7 +12,7 @@ files:
     template: ecs-deploy.sh.tmpl
     comment: "#"
   - path: "{{dir}}/deploy/smoke-test.sh"
-    template: smoke-test.sh.tmpl
+    template: ../common/smoke-test.sh.tmpl
     comment: "#"
 
 # Start-page feature card items (see catalog.yaml features).

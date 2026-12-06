@@ -69,8 +69,9 @@ function Details({ pipeline: p, selected }: { pipeline: Pipeline; selected: stri
       return (<>
         {panel(`CD: ${p.CD.Target.Title}`, <>
           <p>A separate workflow. It starts after a successful CI run on a push to <code>{p.DefaultBranch}</code>, or by hand with a release image (for example to roll back), and never builds anything.</p>
+          {p.CD.GitOps && <p>GitOps: each deploy renders <code>{p.CD.ManifestsDir}/overlays/&lt;env&gt;</code> with the image pinned by digest and commits it to the environment's deploy branch; {p.CD.GitOpsTitle} applies it in the cluster{p.CD.SyncStatus ? " and reports back as a commit status, which the deploy job waits for" : ""}. No cluster credentials in CI or CD; cluster setup is in <code>.gpstudio/kubernetes-setup.md</code>.</p>}
           <ul>{p.CD.Environments.map((e) => (
-            <li key={e.Name}><b>{e.Title}</b> (GitHub environment <code>{e.Name}</code>): deployed by {e.Pipeline}, {e.Approval ? "after required reviewers approve" : "no approval"}, role <i>{e.Identity}</i>. Variables: {(e.Variables ?? []).map((v) => <code key={v.Name}>{v.Name} </code>)}</li>
+            <li key={e.Name}><b>{e.Title}</b> (GitHub environment <code>{e.Name}</code>): deployed by {e.Pipeline}, {e.Approval ? "after required reviewers approve" : "no approval"}, {e.Identity ? <>role <i>{e.Identity}</i></> : "no cloud role"}{e.Branch && <>, branch <code>{e.Branch}</code></>}.{(e.Variables ?? []).length > 0 && <> Variables: {(e.Variables ?? []).map((v) => <code key={v.Name}>{v.Name} </code>)}</>}</li>
           ))}</ul>
         </>)}
         {p.CD.Jobs.map((j) => <JobCard key={j.ID} job={j} branch={p.DefaultBranch} cloudLabel={cloudName(p)} cd />)}

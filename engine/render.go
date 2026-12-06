@@ -185,7 +185,8 @@ func normalize(s string) []byte {
 
 func expandPath(p string, cfg map[string]any) string {
 	df, _ := lookup(cfg, "container.dockerfile").(string)
-	return strings.NewReplacer("{{dir}}", brand.Dir, "{{command}}", brand.Command, "{{dockerfile}}", df).Replace(p)
+	md, _ := lookup(cfg, "deploy.manifests_dir").(string)
+	return strings.NewReplacer("{{dir}}", brand.Dir, "{{command}}", brand.Command, "{{dockerfile}}", df, "{{manifests}}", md).Replace(p)
 }
 
 type jobList struct {
@@ -322,6 +323,7 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 			return strings.Join(lines, "\n")
 		},
 		"join":  strings.Join,
+		"fail":  func(msg string) (string, error) { return "", fmt.Errorf("%s", msg) },
 		"upper": strings.ToUpper,
 		// quote renders a YAML double-quoted string.
 		"quote": func(v any) string { b, _ := json.Marshal(fmt.Sprint(v)); return string(b) },
@@ -353,6 +355,7 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 			return rows
 		},
 		"mermaidID":  func(s string) string { return strings.ReplaceAll(s, "-", "_") },
+		"trimSuffix": func(suffix, s string) string { return strings.TrimSuffix(s, suffix) },
 		"trimScheme": func(s string) string { return strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://") },
 		"varName":    func(v Variable) string { return v.Name },
 	}

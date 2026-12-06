@@ -187,6 +187,13 @@ func (p *Pipeline) cdSummary() []string {
 			roles = append(roles, e.Identity)
 		}
 	}
+	if p.CD.IsGitOps() {
+		return []string{
+			"CD: " + strings.Join(envs, " → "),
+			"verifies the signature, then commits manifests to " + p.CD.BranchPrefix + "<env>",
+			p.CD.GitOpsTitle + " deploys; approval per environment; no cluster credentials",
+		}
+	}
 	return []string{
 		"CD: " + strings.Join(envs, " → "),
 		"verifies the signature, then deploys by digest",

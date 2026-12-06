@@ -1,0 +1,62 @@
+{
+  "properties": {
+    "gitops": {
+      "title": "GitOps controller",
+      "description": "What applies the deploy branches in each cluster. The pipeline is the same for both; only the cluster setup in .gpstudio/kubernetes-setup.md differs.",
+      "type": "string",
+      "default": "argocd",
+      "oneOf": [
+        {"const": "argocd", "title": "Argo CD"},
+        {"const": "flux", "title": "Flux"}
+      ]
+    },
+    "manifests_dir": {
+      "title": "Manifests folder",
+      "description": "Kustomize base and overlays (overlays/dev, overlays/int, overlays/prod) in the repository. Starter manifests are created here once if missing; after that they are yours.",
+      "type": "string",
+      "default": "deploy/k8s",
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+    },
+    "image_name": {
+      "title": "Image name in the manifests",
+      "description": "The image name the manifests use as a placeholder; each deploy replaces it with the release image pinned by digest. Defaults to the project name.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9]([a-z0-9._/-]*[a-z0-9])?)?$"
+    },
+    "namespace": {
+      "title": "Namespace",
+      "description": "Kubernetes namespace of the starter manifests and the GitOps setup. Defaults to the project name. The namespace must already exist.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)?$"
+    },
+    "port": {
+      "title": "Container port",
+      "description": "Port the application listens on (the generated Dockerfiles expose 8080). Used by the starter manifests only.",
+      "type": "integer",
+      "default": 8080,
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "sync_status": {
+      "title": "Wait for the GitOps controller",
+      "description": "After pushing a deploy, wait for Argo CD or Flux to report the release healthy on the deploy commit (a GitHub commit status), then smoke test. Needs the status reporting set up in the cluster (see kubernetes-setup.md). Off: the smoke test runs straight away and may test the previous release.",
+      "type": "boolean",
+      "default": true
+    },
+    "smoke_path": {
+      "title": "Smoke test path",
+      "description": "Checked after each deploy at the environment's base URL (CI variable GPSTUDIO_BASE_URL); must return HTTP 200. Also the readiness and liveness probe path of the starter manifests. Leave blank to skip the HTTP check (not recommended).",
+      "type": "string",
+      "default": "/health",
+      "pattern": "^(/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?$"
+    },
+    "smoke_command": {
+      "title": "Extra smoke test command",
+      "description": "Optional shell command run after the HTTP check, from the repository root, with GPSTUDIO_BASE_URL and GPSTUDIO_ENVIRONMENT set. A non-zero exit fails the deploy.",
+      "type": "string",
+      "default": ""
+    }
+  }
+}

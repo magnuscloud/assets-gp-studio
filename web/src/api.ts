@@ -54,8 +54,9 @@ export interface Gate { Stage: string; Tool: string; Rule: string; Enforce: bool
 export interface Step { ID: string; Name: string; Kind: string; Tool: string; ToolVersion: string; Gate: Gate | null; PublishOnly: boolean }
 export interface Job { ID: string; Name: string; Purpose: string; Needs: string[] | null; PublishOnly: boolean; Permissions: string[]; Identity: string; Environment: string; StartsCD: boolean; Steps: Step[] }
 export interface Identity { Name: string; Cloud: string; Trust: string; Permissions: string[]; UsedBy: string; Environment: string; Subject: string }
-export interface Environment { Name: string; Title: string; Pipeline: string; Approval: boolean; Identity: string; Variables: { Name: string; Description: string }[] | null }
-export interface CD { Target: { ID: string; Title: string; Version: string }; Workflow: string; Environments: Environment[]; Jobs: Job[] }
+export interface Environment { Name: string; Title: string; Pipeline: string; Approval: boolean; Identity: string; Variables: { Name: string; Description: string }[] | null; Branch: string; StatusContext: string }
+/** GitOps targets set GitOps ("argocd" or "flux") and the fields after it; ECS leaves them empty. */
+export interface CD { Target: { ID: string; Title: string; Version: string }; Workflow: string; Environments: Environment[]; Jobs: Job[]; GitOps: string; GitOpsTitle: string; ManifestsDir: string; BranchPrefix: string; SyncStatus: boolean }
 export interface Pipeline {
   Project: string;
   DefaultBranch: string;

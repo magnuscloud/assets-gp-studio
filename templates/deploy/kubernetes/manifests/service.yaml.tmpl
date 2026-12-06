@@ -1,0 +1,16 @@
+# Starter Service, created once by [[ .Brand.Name ]]; yours to change.
+apiVersion: v1
+kind: Service
+metadata:
+  name: [[ .P.Project ]]
+  namespace: [[ .P.CD.Namespace ]]
+  labels:
+    app.kubernetes.io/name: [[ .P.Project ]]
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: [[ .P.Project ]]
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

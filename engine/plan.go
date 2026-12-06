@@ -423,6 +423,10 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			{"Candidate image", fmt.Sprintf("%s-candidate in %s, deployed to DEV by digest; not signed", repo, where)},
 			{"Release image", fmt.Sprintf("%s in %s: the same digest, copied after DEV passed; deployed to INT and PROD by CD", repo, where)},
 		}, p.Artifacts...)
+		if cd := p.CD; cd.IsGitOps() {
+			p.Artifacts = append(p.Artifacts, Artifact{"Deploy branches",
+				fmt.Sprintf("%sdev, %sint, %sprod in this repository: the rendered manifests of each deploy, one commit each; %s applies them", cd.BranchPrefix, cd.BranchPrefix, cd.BranchPrefix, cd.GitOpsTitle)})
+		}
 	} else {
 		p.Artifacts = append([]Artifact{{"Container image", fmt.Sprintf("%s in %s, referenced by digest", repo, where)}}, p.Artifacts...)
 	}

@@ -1,0 +1,45 @@
+id: kubernetes
+kind: deploy
+version: 0.1.0
+title: Kubernetes with GitOps (Amazon EKS; Argo CD or Flux)
+# Images come from ECR (cluster nodes pull with their own role); CD verifies
+# signatures before INT and PROD, as for ECS.
+requires_registry: ecr
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/gitops-deploy.sh"
+    template: gitops-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/gitops-wait.sh"
+    template: gitops-wait.sh.tmpl
+    comment: "#"
+    when: deploy.sync_status
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/kubernetes-setup.md"
+    template: kubernetes-setup.md.tmpl
+    comment: "<!--"
+  # Starter manifests: created once, then the team's own (seed files carry
+  # no generated-file header).
+  - {path: "{{manifests}}/base/kustomization.yaml", template: manifests/base-kustomization.yaml.tmpl, seed: true}
+  - {path: "{{manifests}}/base/deployment.yaml", template: manifests/deployment.yaml.tmpl, seed: true}
+  - {path: "{{manifests}}/base/service.yaml", template: manifests/service.yaml.tmpl, seed: true}
+  - {path: "{{manifests}}/base/networkpolicy.yaml", template: manifests/networkpolicy.yaml.tmpl, seed: true}
+  - {path: "{{manifests}}/overlays/dev/kustomization.yaml", template: manifests/overlay-dev.yaml.tmpl, seed: true}
+  - {path: "{{manifests}}/overlays/int/kustomization.yaml", template: manifests/overlay-int.yaml.tmpl, seed: true}
+  - {path: "{{manifests}}/overlays/prod/kustomization.yaml", template: manifests/overlay-prod.yaml.tmpl, seed: true}
+
+# Start-page feature card items (see catalog.yaml features).
+features:
+  - {card: Deployment, text: "Kubernetes (EKS) with GitOps: rendered manifests, pinned by digest, committed to a deploy branch per environment; Argo CD or Flux applies them"}
+  - {card: Deployment, text: "Kustomize renders each environment's overlay", tool: kustomize}
+  - {card: Deployment, text: "No cluster credentials in the pipeline; CD waits for Argo CD or Flux to report the release healthy"}
+
+# Start-page "Using it well" tips (see catalog.yaml tips).
+tips:
+  - title: Protect the deploy branches.
+    text: >-
+      The cluster runs whatever gpstudio-deploy/<env> holds. Add a ruleset
+      that blocks force pushes and deletions, and enforce signatures in the
+      cluster as well (the Kyverno policy in kubernetes-setup.md).

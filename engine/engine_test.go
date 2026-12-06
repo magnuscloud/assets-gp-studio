@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/goccy/go-yaml"
 	"github.com/magnuscloud/assets-gp-studio/engine"
 	"github.com/magnuscloud/assets-gp-studio/templates"
 )
@@ -168,16 +169,37 @@ func TestLeastPrivilege(t *testing.T) {
 }
 
 func checkLeastPrivilege(t *testing.T, name string, r *engine.Result) {
+	ciJobs := map[string]bool{}
 	for _, j := range r.Pipeline.Jobs {
+		ciJobs[j.ID] = true
+	}
+	for _, j := range r.Pipeline.AllJobs() {
 		hasIDToken := false
 		for _, p := range j.Permissions {
-			if strings.HasSuffix(p, ":write") && p != "id-token:write" {
+			// The one exception: a GitOps deploy job, in a GitHub environment,
+			// pushes its deploy branch with the run's own token.
+			gitopsPush := p == "contents:write" && r.Pipeline.CD.IsGitOps() && j.Environment != ""
+			if strings.HasSuffix(p, ":write") && p != "id-token:write" && !gitopsPush {
 				t.Errorf("%s: job %s has write permission %s", name, j.ID, p)
 			}
 			hasIDToken = hasIDToken || p == "id-token:write"
 		}
-		if hasIDToken && !j.PublishOnly {
+		if hasIDToken && ciJobs[j.ID] && !j.PublishOnly {
 			t.Errorf("%s: job %s can get cloud credentials on pull requests", name, j.ID)
+		}
+		// The repository token goes to the steps that need it, never to the
+		// whole job (where every tool the job runs could read it).
+		for _, e := range j.Env {
+			if e.Context == engine.CtxToken {
+				t.Errorf("%s: job %s hands the repository token to every step", name, j.ID)
+			}
+		}
+		for _, s := range j.Steps {
+			for _, e := range s.Env {
+				if e.Context == engine.CtxToken && s.ID != "deploy" && s.ID != "sync" {
+					t.Errorf("%s: step %s/%s gets the repository token", name, j.ID, s.ID)
+				}
+			}
 		}
 		if hasIDToken != (j.Identity != "") {
 			t.Errorf("%s: job %s has id-token:write=%v but identity %q", name, j.ID, hasIDToken, j.Identity)
@@ -674,7 +696,7 @@ func TestSamplesGenerate(t *testing.T) {
 // PROD access, every deploy job uses its own environment's role, deploy roles
 // trust exactly one GitHub environment, and CI's role trusts only the branch.
 func TestDeployIdentitiesAreSeparated(t *testing.T) {
-	for _, cs := range []string{"gha-java-ecs", "gha-node-ecs-mirror"} {
+	for _, cs := range deployCases {
 		cfg, _ := os.ReadFile(filepath.Join(casesDir, cs, "config.yaml"))
 		p := generate(t, string(cfg)).Pipeline
 		if p.CD == nil {
@@ -686,6 +708,10 @@ func TestDeployIdentitiesAreSeparated(t *testing.T) {
 		}
 		check := func(j engine.Job, pipeline string) {
 			if j.Environment != "" {
+				// GitOps DEV needs no cloud role: it only commits to its branch.
+				if j.Identity == "" && p.CD.IsGitOps() && j.Environment == "dev" {
+					return
+				}
 				if j.Identity != "deploy-"+j.Environment {
 					t.Errorf("%s: %s job %s deploys to %s with identity %q", cs, pipeline, j.ID, j.Environment, j.Identity)
 				}
@@ -734,26 +760,121 @@ func TestDeployIdentitiesAreSeparated(t *testing.T) {
 	}
 }
 
-// A deploy target needs what CD relies on: ECR (B1) and signing.
+// deployCases are the golden cases with a deploy target.
+var deployCases = []string{"gha-java-ecs", "gha-node-ecs-mirror", "gha-java-k8s-argocd", "gha-node-k8s-flux"}
+
+// A deploy target needs what CD relies on: ECR and signing. Kubernetes
+// settings that would write outside the manifests folder are refused.
 func TestDeployRequirements(t *testing.T) {
-	base := "project: {name: demo-app}\nci: {system: github-actions}\nlanguage: {id: node}\ncloud: {provider: aws}\ndeploy: {target: ecs}\n"
-	for name, tc := range map[string]struct{ extra, path string }{
-		"harbor":  {"registry: {type: harbor, host: harbor.example.com}\n", "deploy.target"},
-		"no sign": {"security: {sign: false}\n", "security.sign"},
-	} {
-		raw, err := engine.ParseConfig([]byte(base + tc.extra))
-		if err != nil {
-			t.Fatal(err)
+	for _, target := range []string{"ecs", "kubernetes"} {
+		base := "project: {name: demo-app}\nci: {system: github-actions}\nlanguage: {id: node}\ncloud: {provider: aws}\n"
+		deploy := "deploy: {target: " + target + "}\n"
+		cases := map[string]struct{ extra, path string }{
+			"harbor":  {"registry: {type: harbor, host: harbor.example.com}\n" + deploy, "deploy.target"},
+			"no sign": {"security: {sign: false}\n" + deploy, "security.sign"},
 		}
-		_, err = catalog(t).Generate(raw)
-		ce, ok := err.(*engine.ConfigError)
-		if !ok || len(ce.Problems) != 1 || ce.Problems[0].Path != tc.path {
-			t.Errorf("%s: want one problem at %s, got %v", name, tc.path, err)
+		if target == "kubernetes" {
+			for name, dir := range map[string]string{"parent": "../elsewhere", "absolute": "/etc/k8s", "hidden": ".gpstudio/k8s", "inner parent": "deploy/../../x"} {
+				cases[name] = struct{ extra, path string }{"deploy: {target: kubernetes, manifests_dir: \"" + dir + "\"}\n", "deploy.manifests_dir"}
+			}
+			cases["gitops"] = struct{ extra, path string }{"deploy: {target: kubernetes, gitops: jenkins-x}\n", "deploy.gitops"}
+		}
+		for name, tc := range cases {
+			raw, err := engine.ParseConfig([]byte(base + tc.extra))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = catalog(t).Generate(raw)
+			// Every problem at the one path (a oneOf lists one per choice).
+			ce, ok := err.(*engine.ConfigError)
+			if !ok || len(ce.Problems) == 0 {
+				t.Errorf("%s %s: want a problem at %s, got %v", target, name, tc.path, err)
+				continue
+			}
+			for _, pr := range ce.Problems {
+				if pr.Path != tc.path {
+					t.Errorf("%s %s: want problems at %s only, got %v", target, name, tc.path, err)
+				}
+			}
+		}
+		raw, _ := engine.ParseConfig([]byte(base + deploy))
+		if _, err := catalog(t).Generate(raw); err != nil {
+			t.Errorf("%s: ECR with signing (defaults) should generate: %v", target, err)
 		}
 	}
-	raw, _ := engine.ParseConfig([]byte(base))
-	if _, err := catalog(t).Generate(raw); err != nil {
-		t.Errorf("ECR with signing (defaults) should generate: %v", err)
+}
+
+// GitOps: DEV needs no cloud role, INT and PROD roles only read the release
+// repository, the manifests CD deploys are the ones CI built, the starter
+// manifests are user-owned seed files, and every YAML example parses.
+func TestGitOpsDeploy(t *testing.T) {
+	for _, cs := range []string{"gha-java-k8s-argocd", "gha-node-k8s-flux"} {
+		cfg, _ := os.ReadFile(filepath.Join(casesDir, cs, "config.yaml"))
+		r := generate(t, string(cfg))
+		p := r.Pipeline
+		if !p.CD.IsGitOps() {
+			t.Fatalf("%s: not a GitOps pipeline", cs)
+		}
+		for _, id := range p.Identities {
+			if id.Name == "deploy-dev" {
+				t.Errorf("%s: DEV has a cloud role", cs)
+			}
+			if id.Environment != "" {
+				for _, perm := range id.Permissions {
+					if strings.Contains(strings.ToLower(perm), "ecs") || strings.Contains(perm, "eks:") {
+						t.Errorf("%s: %s can reach ECS or EKS: %s", cs, id.Name, perm)
+					}
+				}
+			}
+		}
+		for _, j := range p.CD.Jobs {
+			if j.Environment == "" {
+				continue
+			}
+			if co := j.Steps[0]; co.Kind != engine.StepCheckout || co.With["ref_output"] != "release.commit" {
+				t.Errorf("%s: %s does not check out the commit CI built", cs, j.ID)
+			}
+		}
+		seeds := 0
+		for _, f := range r.Files {
+			inManifests := strings.HasPrefix(f.Path, p.CD.ManifestsDir+"/")
+			if inManifests != f.Seed && !strings.HasSuffix(f.Path, "trivyignore.yaml") {
+				t.Errorf("%s: %s seed=%v, in manifests folder=%v", cs, f.Path, f.Seed, inManifests)
+			}
+			if inManifests {
+				seeds++
+				if strings.HasPrefix(string(f.Content), "# Generated by") {
+					t.Errorf("%s: seed %s has the generated-file header", cs, f.Path)
+				}
+			}
+			if strings.HasPrefix(f.Path, ".github/") && strings.Contains(strings.ToLower(string(f.Content)), "ecs") {
+				t.Errorf("%s: %s mentions ECS", cs, f.Path)
+			}
+			var blocks []string
+			switch {
+			case strings.HasSuffix(f.Path, ".yaml") && inManifests:
+				blocks = []string{string(f.Content)}
+			case strings.HasSuffix(f.Path, "kubernetes-setup.md"):
+				for _, part := range strings.Split(string(f.Content), "```yaml\n")[1:] {
+					b, _, _ := strings.Cut(part, "```")
+					blocks = append(blocks, b)
+				}
+				if len(blocks) == 0 {
+					t.Errorf("%s: %s has no YAML examples", cs, f.Path)
+				}
+			}
+			for i, b := range blocks {
+				for j, doc := range strings.Split(b, "\n---\n") {
+					var v map[string]any
+					if err := yaml.Unmarshal([]byte(doc), &v); err != nil || v["kind"] == nil {
+						t.Errorf("%s/%s: YAML block %d document %d: kind missing or %v", cs, f.Path, i+1, j+1, err)
+					}
+				}
+			}
+		}
+		if seeds != 7 {
+			t.Errorf("%s: %d starter manifests, want 7", cs, seeds)
+		}
 	}
 }
 
@@ -785,7 +906,7 @@ func TestDeployScriptsParse(t *testing.T) {
 	if err != nil || runtime.GOOS == "windows" {
 		t.Skip("no POSIX sh")
 	}
-	for _, cs := range []string{"gha-java-ecs", "gha-node-ecs-mirror"} {
+	for _, cs := range deployCases {
 		cfg, _ := os.ReadFile(filepath.Join(casesDir, cs, "config.yaml"))
 		for _, f := range generate(t, string(cfg)).Files {
 			if !strings.HasSuffix(f.Path, ".sh") {
@@ -795,6 +916,41 @@ func TestDeployScriptsParse(t *testing.T) {
 			cmd.Stdin = bytes.NewReader(f.Content)
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Errorf("%s/%s: %v\n%s", cs, f.Path, err, out)
+			}
+		}
+	}
+}
+
+// The settings file keeps every section, so a reopened project generates
+// the same files (a missing deploy section silently dropped CD).
+func TestConfigFileKeepsEverySection(t *testing.T) {
+	cases, _ := os.ReadDir(casesDir)
+	for _, cs := range cases {
+		cfg, _ := os.ReadFile(filepath.Join(casesDir, cs.Name(), "config.yaml"))
+		r := generate(t, string(cfg))
+		f, err := engine.ConfigFile(r.Config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := engine.ParseConfig(f.Content)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k := range r.Config {
+			if _, ok := raw[k]; !ok {
+				t.Errorf("%s: settings file drops section %s", cs.Name(), k)
+			}
+		}
+		again, err := catalog(t).Generate(raw)
+		if err != nil {
+			t.Fatalf("%s: reopened settings do not generate: %v", cs.Name(), err)
+		}
+		if len(again.Files) != len(r.Files) {
+			t.Errorf("%s: reopened settings generate %d files, want %d", cs.Name(), len(again.Files), len(r.Files))
+		}
+		for i := range r.Files {
+			if i < len(again.Files) && (again.Files[i].Path != r.Files[i].Path || !bytes.Equal(again.Files[i].Content, r.Files[i].Content)) {
+				t.Errorf("%s: reopened settings change %s", cs.Name(), r.Files[i].Path)
 			}
 		}
 	}

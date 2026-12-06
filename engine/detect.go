@@ -170,12 +170,25 @@ func sanitizeName(s string) string {
 // ConfigFile renders a config as the repo's gpstudio.yaml, sections in the
 // order people read them, so the CLI can reproduce what the UI generated.
 func ConfigFile(cfg map[string]any) (File, error) {
-	order := []string{"project", "ci", "language", "container", "security", "cloud", "registry", "mirror"}
+	order := []string{"project", "ci", "language", "container", "security", "cloud", "registry", "mirror", "deploy"}
 	var ms yaml.MapSlice
+	written := map[string]bool{}
 	for _, k := range order {
 		if v, ok := cfg[k]; ok {
 			ms = append(ms, yaml.MapItem{Key: k, Value: sortedSection(v)})
+			written[k] = true
 		}
+	}
+	// Any other section follows, sorted, so none is ever dropped.
+	var rest []string
+	for k := range cfg {
+		if !written[k] {
+			rest = append(rest, k)
+		}
+	}
+	sort.Strings(rest)
+	for _, k := range rest {
+		ms = append(ms, yaml.MapItem{Key: k, Value: sortedSection(cfg[k])})
 	}
 	b, err := yaml.MarshalWithOptions(ms, yaml.Indent(2))
 	if err != nil {
@@ -223,5 +236,5 @@ func plainNumber(v any) any {
 }
 
 func isSelector(k string) bool {
-	return k == "system" || k == "id" || k == "provider" || k == "type" || k == "name"
+	return k == "system" || k == "id" || k == "provider" || k == "type" || k == "name" || k == "target"
 }

@@ -1,0 +1,279 @@
+[[- $cd := .P.CD ]][[ $p := .P ]][[ $root := . ]]
+# Cluster setup for [[ .P.Project ]] ([[ $cd.GitOpsTitle ]])
+
+The pipelines never hold cluster credentials. Each deploy renders
+`[[ $cd.ManifestsDir ]]/overlays/<env>` with the release image pinned by digest and
+commits the result, as one file (`manifests.yaml`), to a deploy branch of this
+repository. [[ $cd.GitOpsTitle ]] in each environment's cluster applies its branch[[ if $cd.SyncStatus ]] and
+reports back to GitHub as a commit status, which the deploy job waits for
+before its smoke test[[ end ]].
+
+| Environment | Deploy branch | Deployed by |[[ if $cd.SyncStatus ]] Commit status |[[ end ]]
+|---|---|---|[[ if $cd.SyncStatus ]]---|[[ end ]]
+[[- range $cd.Environments ]]
+| [[ .Title ]] | `[[ .Branch ]]` | [[ .Pipeline ]][[ if .Approval ]], after approval[[ end ]] |[[ if $cd.SyncStatus ]] `[[ .StatusContext ]][[ if eq $cd.GitOps "flux" ]]…[[ end ]]` |[[ end ]]
+[[- end ]]
+
+[[ .Brand.Name ]] creates nothing in the clusters: whoever runs them applies what
+follows. Namespace `[[ $cd.Namespace ]]` must exist in each cluster.
+
+## 1. Protect the deploy branches
+
+Each cluster runs whatever its branch holds, so the branches matter as much
+as the approvals. In the repository settings (Rules, Rulesets), add a branch
+ruleset for `[[ $cd.BranchPrefix ]]*` that blocks force pushes and deletions. Deploy jobs
+only add commits, so they are not affected.
+
+Anyone with write access to the repository can still push to these branches,
+skipping the pipeline and its approvals. Limit write access, protect
+`[[ .P.DefaultBranch ]]` as well, and enforce signatures in the INT and PROD clusters
+(section 5), so a pushed manifest cannot run an image that did not pass DEV.
+[[- if eq $cd.GitOps "argocd" ]]
+
+## 2. Argo CD applications
+
+One application per environment, in that environment's cluster. If the
+repository is private, give Argo CD read access to it (a read-only deploy key
+or GitHub App, as a repository secret in Argo CD).
+[[- range $cd.Environments ]]
+
+[[ .Title ]] cluster:
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: [[ $p.Project ]]-[[ .Name ]]
+  namespace: argocd
+  labels:
+    [[ $root.Brand.Command ]]-environment: [[ .Name ]]
+[[- if $cd.SyncStatus ]]
+  annotations:
+    # Report sync and health to GitHub (section 3).
+    notifications.argoproj.io/subscribe.[[ $root.Brand.Command ]]-healthy.github: ""
+    notifications.argoproj.io/subscribe.[[ $root.Brand.Command ]]-failed.github: ""
+[[- end ]]
+spec:
+  project: default
+  source:
+    repoURL: [[ $cd.RepoURL ]]
+    targetRevision: [[ .Branch ]]
+    path: .
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: [[ $cd.Namespace ]]
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+```
+[[- end ]]
+[[- if $cd.SyncStatus ]]
+
+## 3. Report deploys back to GitHub (Argo CD Notifications)
+
+The deploy job waits for the commit status `[[ .Brand.Command ]]/<env>` on its deploy
+commit: `success` once the application has synced that commit and is
+Healthy, `failure` if the sync fails or the application turns Degraded.
+
+Create a GitHub App with one permission, **Commit statuses: Read and write**,
+install it on this repository only, and keep its private key in the
+`argocd-notifications-secret` secret under the key `github-privateKey`. Then,
+in each cluster's `argocd-notifications-cm`:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-notifications-cm
+  namespace: argocd
+data:
+  service.github: |
+    appID: <APP_ID>
+    installationID: <INSTALLATION_ID>
+    privateKey: $github-privateKey
+  template.[[ .Brand.Command ]]-healthy: |
+    github:
+      repoURLPath: "{{.app.spec.source.repoURL}}"
+      revisionPath: "{{.app.status.operationState.syncResult.revision}}"
+      status:
+        state: success
+        label: '[[ .Brand.Command ]]/{{index .app.metadata.labels "[[ .Brand.Command ]]-environment"}}'
+  template.[[ .Brand.Command ]]-failed: |
+    github:
+      repoURLPath: "{{.app.spec.source.repoURL}}"
+      revisionPath: "{{.app.status.operationState.syncResult.revision}}"
+      status:
+        state: failure
+        label: '[[ .Brand.Command ]]/{{index .app.metadata.labels "[[ .Brand.Command ]]-environment"}}'
+  trigger.[[ .Brand.Command ]]-healthy: |
+    - when: app.status.operationState != nil and app.status.operationState.phase in ['Succeeded'] and app.status.health.status == 'Healthy'
+      oncePer: app.status.operationState.syncResult.revision
+      send: [[ "[" ]][[ .Brand.Command ]]-healthy]
+  trigger.[[ .Brand.Command ]]-failed: |
+    - when: app.status.operationState != nil and (app.status.operationState.phase in ['Error', 'Failed'] or app.status.health.status == 'Degraded')
+      oncePer: app.status.operationState.syncResult.revision
+      send: [[ "[" ]][[ .Brand.Command ]]-failed]
+```
+[[- end ]]
+[[- else ]]
+
+## 2. Flux sources and kustomizations
+
+One set per environment, in that environment's cluster. If the repository is
+private, put read-only credentials for it in the secret `[[ $p.Project ]]-git`
+(for example a deploy key); for a public repository, drop `secretRef`.
+[[- range $cd.Environments ]]
+
+[[ .Title ]] cluster:
+
+```yaml
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: [[ $p.Project ]]-[[ .Name ]]
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: [[ $cd.RepoURL ]]
+  ref:
+    branch: [[ .Branch ]]
+  secretRef:
+    name: [[ $p.Project ]]-git
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: [[ $p.Project ]]-[[ .Name ]]
+  namespace: flux-system
+spec:
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: [[ $p.Project ]]-[[ .Name ]]
+  path: ./
+  prune: true
+  wait: true # healthy only once every workload has rolled out
+  timeout: 10m
+```
+[[- end ]]
+[[- if $cd.SyncStatus ]]
+
+## 3. Report deploys back to GitHub (Flux notifications)
+
+The deploy job waits for a commit status whose context starts with
+`kustomization/[[ $p.Project ]]-<env>/` on its deploy commit: Flux sets it to `success`
+once the kustomization has applied that commit and its workloads are healthy
+(`wait: true` above), and to `failure` when it fails. Keep the kustomization
+names as above: the context is made from them.
+
+Create a fine-grained GitHub token with one permission, **Commit statuses:
+Read and write**, on this repository only, and store it in each cluster as the
+secret `[[ $p.Project ]]-github-status` (key `token`). Then, in each cluster:
+[[- range $cd.Environments ]]
+
+[[ .Title ]] cluster:
+
+```yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: [[ $p.Project ]]-github
+  namespace: flux-system
+spec:
+  type: github
+  address: [[ trimSuffix ".git" $cd.RepoURL ]]
+  secretRef:
+    name: [[ $p.Project ]]-github-status
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: [[ $p.Project ]]-[[ .Name ]]
+  namespace: flux-system
+spec:
+  providerRef:
+    name: [[ $p.Project ]]-github
+  eventSeverity: info
+  eventSources:
+    - kind: Kustomization
+      name: [[ $p.Project ]]-[[ .Name ]]
+```
+[[- end ]]
+[[- end ]]
+[[- end ]]
+
+## 4. Image pulls
+
+The cluster's nodes pull the images, not the pipeline. The DEV cluster's
+node role pulls candidates from `[[ .P.Repository ]]-candidate`; the INT and PROD node
+roles pull releases from `[[ .P.Repository ]]`. `[[ .Brand.Dir ]]/aws-permissions.md` gives the
+repository policies, including pulls from other accounts.
+
+## 5. Enforce signatures in INT and PROD (recommended)
+
+The deploy jobs verify each release's signature before they commit it, but
+the cluster applies whatever its branch holds. An admission policy closes
+that gap: in INT and PROD, pods in `[[ $cd.Namespace ]]` may run only release images,
+pinned by digest and signed with the release key. A Kyverno (1.13 or later)
+policy for that, with the contents of `[[ .Brand.Dir ]]/cosign.pub` as the key. Kyverno's
+admission controller needs ECR pull on `[[ .P.Repository ]]` (IAM roles for service
+accounts, or EKS Pod Identity) to read the signatures. Add any sidecar
+images your pods run to the second rule.
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: [[ .P.Project ]]-release-signed
+spec:
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+    - name: signed-with-the-release-key
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [[ "[" ]][[ $cd.Namespace ]]]
+      verifyImages:
+        - imageReferences:
+            - "*.dkr.ecr.[[ .Cloud.region ]].amazonaws.com/[[ .P.Repository ]]@*"
+          failureAction: Enforce
+          required: true
+          verifyDigest: true
+          imageRegistryCredentials:
+            providers: [amazon]
+          attestors:
+            - entries:
+                - keys:
+                    publicKeys: |-
+                      <contents of [[ .Brand.Dir ]]/cosign.pub>
+                    # Signed without a public transparency log.
+                    rekor:
+                      ignoreTlog: true
+                    ctlog:
+                      ignoreSCT: true
+    - name: release-images-only
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [[ "[" ]][[ $cd.Namespace ]]]
+      validate:
+        failureAction: Enforce
+        message: "[[ .P.Project ]] runs release images only ([[ .P.Repository ]], pinned by digest) in this cluster."
+        pattern:
+          spec:
+            containers:
+              - image: "*.dkr.ecr.[[ .Cloud.region ]].amazonaws.com/[[ .P.Repository ]]@sha256:*"
+```
+
+Do not apply it in DEV: DEV runs unsigned candidates.
+
+## 6. Rolling back
+
+Start the [[ .Brand.Name ]] CD workflow by hand with the earlier release image
+(`<registry>/[[ .P.Repository ]]@sha256:<digest>`): it is verified and goes through INT
+and PROD with their approvals, like any release. In an emergency, `git revert`
+on a deploy branch rolls that environment back at once, without the checks.
