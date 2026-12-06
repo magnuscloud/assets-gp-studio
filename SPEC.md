@@ -510,3 +510,9 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Settings, not files: the job token's access (GitLab, Azure), service-connection kinds and exclusive locks (Azure), protected-environment approvals (GitLab, Azure). Jenkins approvals are `input` steps with a `submitter`, checked in the file.
 - Every generated case on every CI system assesses clean except the gaps its settings create and GP-MT-01 outside GitHub: **Generate gap:** no Renovate configuration for GitLab, Azure DevOps or Jenkins projects.
 - Fixtures `gitlab-team`, `azure-team`, `jenkins-team`. Not yet verified against large real-world pipelines; the Jenkins reader reads Groovy without running it (declarative structure, scripted stages best effort).
+
+### 2026-12-06: Modernize (Assess phase 4)
+
+- New command `gpstudio modernize --dir <repo>`: turns Assess findings into a reviewable change set (unified diffs) on the team's own files; `--apply` writes after confirmation. Offline: pins come from `templates/tools.yaml`. Design `docs/design/assess.md` section 8.1.
+- Fixes on GitHub Actions workflows and Dockerfiles: permissions, SHA pins (same major), image digests, checkout settings, weakened gates, pull-request guards, deploy concurrency, a scan job for missing scans. Other platforms and structural gaps are listed as skipped with the fix hint. Files GP Studio generated are never edited.
+- UI API: `POST /api/modernize` (preview) and `/api/modernize/apply` (needs `approved`, a matching id, and a writable folder; `--assess`/`--add` folders are read-only). `/api/assess` takes `profile` and `exceptions` YAML.

@@ -96,6 +96,18 @@ golden-path pipeline for the repository. `gpstudio ui --assess <folder>` lets
 the local UI assess that folder, read-only. The design is in
 `docs/design/assess.md`.
 
+```bash
+gpstudio modernize --dir ../orders-api           # preview the fixes as a diff
+gpstudio modernize --dir ../orders-api --apply   # write them, after a confirmation
+```
+
+`modernize` fixes what Assess found in the team's own GitHub Actions workflows
+and Dockerfiles: least-privilege permissions, actions pinned by SHA and images
+by digest (from GP Studio's own pins, offline), checkout settings, weakened
+gates, secrets and pushes kept off pull requests, deploy concurrency and a scan
+job for missing scans. Everything else is listed with the fix to make by hand.
+Files GP Studio generated are left to `gpstudio upgrade`.
+
 Or use the local web UI (same engine, same output):
 
 ```bash
@@ -281,7 +293,7 @@ See `testdata/cases/gha-java-harbor-mirror` for the full generated output.
 | Path | Purpose |
 |---|---|
 | `engine/` | Schema validation, pipeline model, rendering, diff, guarded writes |
-| `cli/` | Thin command-line front end (`init`, `upgrade`, `validate`, `assess`, `ui`) |
+| `cli/` | Thin command-line front end (`init`, `upgrade`, `validate`, `assess`, `modernize`, `ui`) |
 | `engine/assess/` | Assess: observed pipeline model, control checks, scoring; one reader package per CI platform |
 | `cmd/gpstudio-node/`, `gpstudio.cjs` | Same code as WebAssembly under Node.js, for machines that block unsigned programs |
 | `server/` | Local HTTP server for the UI: 127.0.0.1 only, token, same-origin, guarded writes |

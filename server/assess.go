@@ -91,6 +91,27 @@ func (s *Server) assessFolder(id string) (string, error) {
 type assessRequest struct {
 	Repo   string `json:"repo"`
 	Format string `json:"format"` // json (default), md, html, sarif
+	// Profile and Exceptions are the YAML text of a client profile and an
+	// exceptions file (the browser sends content, never a path).
+	Profile    string `json:"profile,omitempty"`
+	Exceptions string `json:"exceptions,omitempty"`
+}
+
+// assessOptions parses the request's profile and exceptions.
+func assessOptions(profile, exceptions string) (assess.Options, error) {
+	var opt assess.Options
+	var err error
+	if strings.TrimSpace(profile) != "" {
+		if opt.Profile, err = assess.ParseProfile([]byte(profile)); err != nil {
+			return opt, fmt.Errorf("profile: %w", err)
+		}
+	}
+	if strings.TrimSpace(exceptions) != "" {
+		if opt.Exceptions, err = assess.ParseExceptions([]byte(exceptions)); err != nil {
+			return opt, fmt.Errorf("exceptions: %w", err)
+		}
+	}
+	return opt, nil
 }
 
 // assessExport is a report rendered for download.
@@ -138,7 +159,12 @@ func (s *Server) assess(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	rep, err := assess.Assess(dir, cat, ts, assess.Options{})
+	opt, err := assessOptions(req.Profile, req.Exceptions)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	rep, err := assess.Assess(dir, cat, ts, opt)
 	if err != nil {
 		writeErr(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -169,4 +195,106 @@ func (s *Server) catalogue(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, cat)
+}
+
+// --- Modernize -----------------------------------------------------------
+//
+// POST /api/modernize previews the fixes for one repository as a change set
+// (diffs, fixes, skipped findings, an id). POST /api/modernize/apply writes
+// it: only when the id still matches (nothing changed since the preview)
+// and only into folders the UI may write, inside its output folder. Folders
+// added with --assess or --add are read-only here; the change set says so.
+
+type modernizeRequest struct {
+	Repo     string   `json:"repo"`
+	Controls []string `json:"controls,omitempty"` // only these controls (all fixable when empty)
+	ID       string   `json:"id,omitempty"`       // apply: the previewed change set's id
+	Approved bool     `json:"approved,omitempty"` // apply: the person confirmed the diff
+}
+
+type modernizeResponse struct {
+	*engine.ChangeSet
+	Writable bool     `json:"writable"`          // the UI may apply it to this folder
+	Written  []string `json:"written,omitempty"` // apply: files written
+	Score    int      `json:"score"`             // the score before the fixes
+}
+
+// writableFolder: folders inside the output folder (the single --dir
+// folder, saved projects, workspace repositories). Others are read-only.
+func (s *Server) writableFolder(id string) bool {
+	return id == "dir" || strings.HasPrefix(id, "project:") || strings.HasPrefix(id, "ws:")
+}
+
+func (s *Server) changeSet(w http.ResponseWriter, r *http.Request) (*modernizeRequest, string, *engine.ChangeSet, *assess.Report, bool) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeErr(w, http.StatusRequestEntityTooLarge, "request too large")
+		return nil, "", nil, nil, false
+	}
+	var req modernizeRequest
+	if err := decodeJSON(body, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return nil, "", nil, nil, false
+	}
+	dir, err := s.assessFolder(req.Repo)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return nil, "", nil, nil, false
+	}
+	ac, err := assess.LoadCatalogue(templates.FS)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return nil, "", nil, nil, false
+	}
+	ts, err := assess.LoadTools(templates.FS)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return nil, "", nil, nil, false
+	}
+	rep, err := assess.Assess(dir, ac, ts, assess.Options{})
+	if err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, err.Error())
+		return nil, "", nil, nil, false
+	}
+	cs, err := s.cat.Modernize(dir, rep, req.Controls)
+	if err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, err.Error())
+		return nil, "", nil, nil, false
+	}
+	return &req, dir, cs, rep, true
+}
+
+func (s *Server) modernize(w http.ResponseWriter, r *http.Request) {
+	req, _, cs, rep, ok := s.changeSet(w, r)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, modernizeResponse{ChangeSet: cs, Writable: s.writableFolder(req.Repo), Score: rep.Score})
+}
+
+func (s *Server) modernizeApply(w http.ResponseWriter, r *http.Request) {
+	req, dir, cs, rep, ok := s.changeSet(w, r)
+	if !ok {
+		return
+	}
+	switch {
+	case !req.Approved:
+		writeErr(w, http.StatusBadRequest, "confirm the changes first (approved: true)")
+		return
+	case !s.writableFolder(req.Repo):
+		writeErr(w, http.StatusForbidden, "this folder was added read-only; run `"+brand.Command+" modernize --dir <folder> --apply` to change it")
+		return
+	case req.ID == "" || req.ID != cs.ID:
+		writeErr(w, http.StatusConflict, "the files changed since the preview; preview again")
+		return
+	case len(cs.Files) == 0:
+		writeErr(w, http.StatusBadRequest, "nothing to apply")
+		return
+	}
+	written, err := engine.ApplyChangeSet(dir, cs)
+	if err != nil {
+		writeErr(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, modernizeResponse{ChangeSet: cs, Writable: true, Written: written, Score: rep.Score})
 }

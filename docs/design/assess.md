@@ -210,7 +210,9 @@ All routes need the UI's one-time token and write nothing.
 - `POST /api/assess {repo, format}`: with no format or `json`, the `gpstudio.assess/v1` report with `suggested_settings` and `repo` set to the folder's base name (no absolute path). With `md`, `html`, `sarif` or `text`, `{format, filename, content}` for download.
 - `GET /api/catalogue`: the control catalogue, for a Settings or Supported screen.
 
-Profiles and exceptions are not in the API yet; they come with the UI screens that edit them (UI-3).
+- `POST /api/assess` also takes `profile` and `exceptions`: the YAML text of a client profile and an exceptions file (the same formats as `--profile` and `--exceptions`). Bad YAML is a 400. The UI keeps these files; the server stores nothing.
+- `POST /api/modernize {repo, controls}` (phase 4): the change set Modernize proposes for that folder (section 8.1), plus `writable` (whether the UI may apply it) and `score` (before the fixes). Writes nothing.
+- `POST /api/modernize/apply {repo, controls, id, approved}`: writes the change set. Refused unless `approved` is true (400), the folder is writable (403: folders given with `--assess` or `--add` are read-only; the CLI can change them), and `id` matches a fresh preview (409: a file changed since). Writable folders are `dir`, `project:<name>` and `ws:<name>`, all inside the UI's output folder.
 
 ## 4. Platforms
 
@@ -394,6 +396,17 @@ Assess produces two things Modernize needs:
 
 2. **Suggested settings.** From `Detect` plus the observed model (language, registry and its host, deploy target, environments in order, whether the image is signed, scanners in use, threshold), Assess writes a `gpstudio.yaml` proposal into the report. Two Modernize paths follow from it: *patch in place* (small gaps, keep the team's pipeline) or *adopt the golden path* (generate alongside with these settings and show a side-by-side of old and new jobs). The report recommends one based on the number of `adopt-module` fixes.
 
+### 8.1 Modernize as built (phase 4, 2026-12-06)
+
+`gpstudio modernize --dir <repo>` previews; `--apply` writes after a confirmation (`--yes` skips it); `--control GP-PI-04` (repeatable) limits the fixes; `--format json` prints the change set (`gpstudio.modernize/v1`: files with their SHA-256 before the edit, a unified diff and the fixes in it, skipped findings with their fix hint, notes, and an id that hashes all of it). `engine.(*Catalog).Modernize` builds it; `engine.ApplyChangeSet` checks every file's hash before writing, so a file edited after the preview is never overwritten.
+
+- **Offline.** Pins come from GP Studio's own pinned versions in `templates/tools.yaml` (actions, images, base images); nothing is fetched. An action GP Studio does not pin is a note with the command to resolve it. An action is only pinned within the same major version.
+- **Fixes (GitHub Actions workflows and Dockerfiles):** `permissions: contents: read` at the top, plus `id-token: write` on jobs that log in with OIDC (GP-PI-01); actions pinned by SHA (PI-04); images and base images pinned by digest at the same tag (PI-05, CT-02); `persist-credentials: false` (PI-07) and `fetch-depth: 0` for the secret scan (CS-01); weakened gates restored (QG-01: `continue-on-error`, `|| true`, `--exit-code 0`, Trivy `exit-code: 0`); steps that push or use secrets kept off pull requests with a step-level `if:` (PI-08, CR-02); `concurrency` on deploy jobs (DP-04); a `gpstudio-code-scan` job for missing secrets, SAST, dependency and IaC scans (CS-01 to CS-04), added to the `needs` of jobs that publish (QG-04).
+- **Edits are line-based** on the original text, so comments and layout stay. An edited file that no longer parses as YAML is dropped from the change set with a note.
+- **Never edited:** files GP Studio generated (listed in `.gpstudio/lock`; `gpstudio upgrade` owns those), files behind symbolic links, and anything outside the repository.
+- **Skipped** (listed with their fix hint): `replace-credential`, `adopt-module` and `manual` fixes, settings that live in the CI system, and every finding on GitLab, Azure Pipelines and Jenkins for now.
+- Tests (`engine/modernize_test.go`, `server/modernize_test.go`): on every GitHub fixture, apply then assess again: no control gets worse, the fixed controls improve and a second run changes nothing (typical-team 41 to 65, k8s-kubeconfig 65 to 89); generated projects are left alone; the API refuses unapproved, stale and read-only applies.
+
 Migrate later reuses the readers and the observed model: read platform A, map the observed model to settings (as above) for the parts GP Studio models, generate platform B, and list everything it could not map (custom scripts, plugins, unresolved includes) as manual work. Assess's coverage figure is the honest estimate of how much of a migration is automatic.
 
 ## 9. Testing
@@ -415,7 +428,7 @@ As built in phase 1 (`engine/assess/assess_test.go`, `engine/assess/github/githu
 | 1 **(built 2026-12-06)** | Observed model, GitHub Actions reader, tool recognition, catalogue (35 controls), scoring and levels, `assess` CLI with text and JSON, profiles and exceptions, fixtures, the generated-assess-clean test | nothing new |
 | 2 | HTML and Markdown reports (first `gpstudio report`), SARIF, UI Assess screen and `/api/assess`, suggested settings and "Start golden path project from this"; `validate` uses the catalogue for its generic workflow rules (moved here from phase 1 so `validate`'s messages and tests change in one reviewed step) | phase 1 |
 | 3 | GitLab CI and Azure Pipelines readers, then Jenkins (best effort); platform-specific controls | phase 1; shares platform constants with milestone C's renderers, so start each reader after that platform's renderer lands |
-| 4 | Modernize: patch generation for `pin`, `set`, `add-step`, with diff and confirmation | phase 1 locations and fix hints |
+| 4 **(built 2026-12-06, GitHub Actions)** | Modernize: patch generation for `pin`, `set`, `add-step`, with diff and confirmation | phase 1 locations and fix hints |
 
 Phases 2 and 3 can overlap milestone C.
 

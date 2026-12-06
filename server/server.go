@@ -124,6 +124,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/assess/repos", s.assessList)
 	api.HandleFunc("POST /api/assess", s.assess)
 	api.HandleFunc("GET /api/catalogue", s.catalogue)
+	api.HandleFunc("POST /api/modernize", s.modernize)
+	api.HandleFunc("POST /api/modernize/apply", s.modernizeApply)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", s.guardAPI(api))

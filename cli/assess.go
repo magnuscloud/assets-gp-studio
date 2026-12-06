@@ -42,7 +42,7 @@ func newAssess() *cobra.Command {
 			"control by control, what is in place, weakened, missing, or cannot be told from the files,\n" +
 			"with the " + brand.Name + " setting that closes each gap. Reads files only: nothing is run,\n" +
 			"nothing is sent anywhere, and the repository is not changed.\n\n" +
-			"Platforms: GitHub Actions (more to come). Exits with status 1 below --fail-under, or with\n" +
+			"Platforms: GitHub Actions, GitLab CI, Azure Pipelines, Jenkins. Exits with status 1 below --fail-under, or with\n" +
 			"--strict when a critical control fails, so it can run in CI as a ratchet.",
 		Example: "  " + brand.Command + " assess --dir ../orders-api\n" +
 			"  " + brand.Command + " assess --dir . --format json --out assess.json\n" +
