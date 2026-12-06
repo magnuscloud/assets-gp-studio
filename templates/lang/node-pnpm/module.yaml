@@ -1,6 +1,6 @@
 id: node-pnpm
 kind: language
-version: 0.1.0
+version: 0.2.0
 title: Node.js (pnpm)
 runtime: node
 toolchain:
@@ -43,6 +43,7 @@ package:
 base_images:
   build: "node-{{language.node_version}}"
   runtime: "distroless-node{{language.node_version}}"
+  lambda: "lambda-nodejs{{language.node_version}}"
 files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl

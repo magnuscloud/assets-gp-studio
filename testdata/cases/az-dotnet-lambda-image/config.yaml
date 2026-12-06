@@ -1,0 +1,21 @@
+# .NET function on Azure DevOps, deployed to AWS Lambda as a container image.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: ledger-fn
+ci:
+  system: azure-devops
+  repository: example-org/Ledger Platform
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000ad
+language:
+  id: dotnet
+  dotnet_version: "8.0"
+  project: src/Ledger.Fn/Ledger.Fn.csproj
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: ledger/fn
+deploy:
+  target: lambda-image
+  handler: Ledger.Fn::Ledger.Fn.Function::FunctionHandler

@@ -922,6 +922,9 @@ func checkNonRoot(a *analysis) outcome {
 		switch {
 		case u != "" && u != "root" && u != "0" && !strings.HasPrefix(u, "0:") && !strings.HasPrefix(u, "root:"):
 		case u == "" && strings.Contains(final, ":nonroot"):
+		case u == "" && strings.HasPrefix(final, "public.ecr.aws/lambda/"):
+			// AWS Lambda base images: Lambda runs the function as its own
+			// least-privileged user, whatever the image's USER.
 		default:
 			bad = append(bad, at(Pos{File: d.Path, Line: d.Final}, "final stage runs as %s", orRoot(d.User)))
 		}

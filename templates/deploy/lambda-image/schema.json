@@ -1,0 +1,73 @@
+{
+  "properties": {
+    "environments": {
+      "title": "Environments",
+      "description": "In deploy order. The first gets every image that passes CI, from CI, before it is signed and released; CD then deploys the release to each later one in turn, verifying its signature first. Each name is a GitHub environment (with its own variables and reviewers). Names use lowercase letters, digits and hyphens (qa, uat, preprod). Required reviewers: a person approves each deploy (set up on the GitHub environment); usually off for the first. Default: dev, int, prod.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "default": [
+        {
+          "name": "dev",
+          "approval": false
+        },
+        {
+          "name": "int",
+          "approval": true
+        },
+        {
+          "name": "prod",
+          "approval": true
+        }
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "title": "Name",
+            "description": "Lowercase letters, digits and hyphens, e.g. qa, uat, preprod.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,19}$"
+          },
+          "approval": {
+            "title": "Required reviewers",
+            "description": "Set up required reviewers on this GitHub environment, so a person approves each deploy. Usually off for the first environment, which every push to the default branch deploys.",
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
+    "alias": {
+      "title": "Alias",
+      "description": "The function alias each deploy moves to the new version (create it in the function's IaC). Callers use the alias, so a rollback only moves it back.",
+      "type": "string",
+      "default": "live",
+      "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "handler": {
+      "title": "Handler",
+      "description": "The handler the image starts (its CMD), as the AWS Lambda base image for your language takes it: index.handler (Node.js file index.js, export handler), app.handler (Python), example.Handler::handleRequest (Java), Assembly::Namespace.Class::Method (.NET). Ignored for Go, whose binary is the entry point. Blank: the language's example.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([A-Za-z0-9_.:<>/-]{1,256})?$"
+    },
+    "smoke_path": {
+      "title": "Smoke test path",
+      "description": "Checked after each deploy at the environment's base URL (CI variable GPSTUDIO_BASE_URL: a Function URL or API Gateway stage); must return HTTP 200. Leave blank to skip the HTTP check (not recommended).",
+      "type": "string",
+      "default": "/health",
+      "pattern": "^(/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?$"
+    },
+    "smoke_command": {
+      "title": "Extra smoke test command",
+      "description": "Optional shell command run after the HTTP check, from the repository root, with GPSTUDIO_BASE_URL and GPSTUDIO_ENVIRONMENT set. A non-zero exit fails the deploy.",
+      "type": "string",
+      "default": ""
+    }
+  }
+}

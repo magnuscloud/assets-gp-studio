@@ -1,0 +1,17 @@
+# Go function on GitLab CI, deployed to AWS Lambda as a container image.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: thumbs-fn
+ci:
+  system: gitlab-ci
+  repository: example-group/thumbs-fn
+language:
+  id: go
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: thumbs/fn
+deploy:
+  target: lambda-image

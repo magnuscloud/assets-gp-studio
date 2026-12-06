@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.19.0
+template_set: 0.20.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -31,6 +31,7 @@ modules:
     ecs: deploy/ecs
     kubernetes: deploy/kubernetes
     lambda: deploy/lambda
+    lambda-image: deploy/lambda-image
     ec2: deploy/ec2
 
 # Files every pipeline gets, independent of the chosen modules.

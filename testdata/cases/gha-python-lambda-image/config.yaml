@@ -1,0 +1,19 @@
+# Python (uv) function on GitHub Actions, deployed to AWS Lambda as a
+# container image from ECR.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: enrich-fn
+ci:
+  system: github-actions
+  repository: example-org/enrich-fn
+language:
+  id: python-uv
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: enrich/fn
+deploy:
+  target: lambda-image
+  handler: app.main.handler

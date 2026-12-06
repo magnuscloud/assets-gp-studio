@@ -1,0 +1,49 @@
+#
+# Deploys one image, by digest, to an existing AWS Lambda function:
+#   sh [[ .Brand.Dir ]]/deploy/lambda-image-deploy.sh <account>.dkr.ecr.<region>.amazonaws.com/<repository>@sha256:<digest>
+#
+# Points the function at the image, waits, checks that Lambda resolved
+# exactly that digest, publishes a version and moves the alias [[ .P.CD.Alias ]] to it:
+# callers of the alias get the new image, the previous version stays for a
+# rollback. Reads [[ .Brand.VarPrefix ]]_LAMBDA_FUNCTION (a variable of the deploy
+# environment) and the short-lived AWS session from the cloud login step. The
+# AWS CLI runs as a pinned container, like every other tool.
+set -eu
+
+image="${1:?usage: lambda-image-deploy.sh <registry>/<repository>@sha256:<digest>}"
+function="${[[ .Brand.VarPrefix ]]_LAMBDA_FUNCTION:?set [[ .Brand.VarPrefix ]]_LAMBDA_FUNCTION on the deploy environment}"
+alias=[[ shq .P.CD.Alias ]]
+digest="${image##*@}"
+case "$digest" in
+  sha256:*) ;;
+  *) echo "Refusing to deploy $image: deploy by digest only." >&2; exit 1 ;;
+esac
+
+aws() {
+  docker run --rm -i -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \
+    [[ toolRef "awscli" ]] "$@"
+}
+
+echo "Updating $function to $image ..."
+aws lambda update-function-code --function-name "$function" --image-uri "$image" \
+  --query LastUpdateStatus --output text > /dev/null
+aws lambda wait function-updated-v2 --function-name "$function"
+# shellcheck disable=SC2046 # split the two fields into $1 and $2
+set -- $(aws lambda get-function --function-name "$function" \
+  --query '[Configuration.LastUpdateStatus, Code.ResolvedImageUri]' --output text)
+if [ "${1:-}" != "Successful" ]; then
+  echo "Update of $function ended ${1:-unknown}: check the function in the Lambda console." >&2
+  exit 1
+fi
+case "${2:-}" in
+  *"@$digest") ;;
+  *) echo "Lambda resolved ${2:-nothing}, not the image $digest." >&2; exit 1 ;;
+esac
+
+version=$(aws lambda publish-version --function-name "$function" \
+  --description "[[ .Brand.Name ]] ${[[ .Brand.VarPrefix ]]_COMMIT:-} image $digest" --query Version --output text)
+aws lambda wait published-version-active --function-name "$function" --qualifier "$version"
+previous=$(aws lambda get-alias --function-name "$function" --name "$alias" --query FunctionVersion --output text)
+aws lambda update-alias --function-name "$function" --name "$alias" --function-version "$version" \
+  --query AliasArn --output text > /dev/null
+echo "Deployed $image to $function: alias $alias now version $version (was $previous)."

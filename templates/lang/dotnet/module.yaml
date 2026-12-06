@@ -1,6 +1,6 @@
 id: dotnet
 kind: language
-version: 0.2.0
+version: 0.3.0
 title: .NET (C#)
 runtime: dotnet
 toolchain:
@@ -43,6 +43,7 @@ package:
 base_images:
   build: "dotnet-sdk-{{language.dotnet_version}}"
   runtime: "aspnet-chiseled-{{language.dotnet_version}}"
+  lambda: "lambda-dotnet{{language.dotnet_version}}"
 files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl

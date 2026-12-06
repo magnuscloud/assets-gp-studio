@@ -1,6 +1,6 @@
 id: go
 kind: language
-version: 0.2.0
+version: 0.3.0
 title: Go
 runtime: go
 toolchain:
@@ -41,6 +41,7 @@ package:
 base_images:
   build: "golang-{{language.go_version}}"
   runtime: "distroless-static"
+  lambda: "lambda-provided-al2023"
 files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl

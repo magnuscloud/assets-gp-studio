@@ -1,6 +1,6 @@
 id: python-uv
 kind: language
-version: 0.2.0
+version: 0.3.0
 title: Python (uv)
 runtime: python
 toolchain:
@@ -53,6 +53,7 @@ package:
 base_images:
   build: "uv-python{{language.python_version}}"
   runtime: "distroless-python3"
+  lambda: "lambda-python{{language.python_version}}"
 files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl

@@ -11,9 +11,19 @@ COPY . .
 # Static binary (no cgo), reproducible paths, no debug symbols.
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app [[ .Lang.main_package ]]
 
+[[ if .P.LambdaImage -]]
+# AWS Lambda base image (Amazon Linux 2023 with the Lambda runtime interface
+# client), for the lambda-image target. Lambda runs the function as its own
+# non-root user and serves no port.
+#checkov:skip=CKV_DOCKER_3:Lambda runs the function as its own non-root user.
+FROM [[ baseImage "lambda" ]]
+COPY --from=build /out/app /var/task/bootstrap
+ENTRYPOINT ["/var/task/bootstrap"]
+[[ else -]]
 # Distroless static: no shell, no libc, runs as non-root (uid 65532).
 FROM [[ baseImage "runtime" ]]
 COPY --from=build /out/app /app
 USER nonroot
 EXPOSE 8080
 ENTRYPOINT ["/app"]
+[[ end -]]

@@ -14,6 +14,17 @@ RUN /opt/poetry/bin/poetry check --lock \
  && /opt/poetry/bin/poetry export --only main --format requirements.txt --output /tmp/requirements.txt \
  && pip install --no-cache-dir --require-hashes --target /deps -r /tmp/requirements.txt
 
+[[ if .P.LambdaImage -]]
+# AWS Lambda base image (Amazon Linux 2023 with the Lambda runtime interface
+# client), for the lambda-image target. Lambda runs the function as its own
+# non-root user and serves no port.
+#checkov:skip=CKV_DOCKER_3:Lambda runs the function as its own non-root user.
+FROM [[ baseImage "lambda" ]]
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY --from=build /deps ${LAMBDA_TASK_ROOT}
+COPY . ${LAMBDA_TASK_ROOT}
+CMD ["[[ .P.CD.Handler ]]"]
+[[ else -]]
 # Distroless Python (3.13, Debian 13): no shell or pip, runs as non-root (uid 65532).
 FROM [[ baseImage "runtime" ]]
 WORKDIR /app
@@ -23,3 +34,4 @@ COPY . /app
 USER nonroot
 EXPOSE 8080
 CMD [[ jsonArgs .Lang.start ]]
+[[ end -]]

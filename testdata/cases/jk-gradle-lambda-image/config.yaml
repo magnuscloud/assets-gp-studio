@@ -1,0 +1,19 @@
+# Java (Gradle) function on Jenkins, deployed to AWS Lambda as a container
+# image. Fake example data only: no real organisation, account or repository.
+project:
+  name: quotes-fn
+ci:
+  system: jenkins
+  repository: quotes/quotes-fn
+  jenkins_url: https://jenkins.example.com
+language:
+  id: java-gradle
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: quotes/fn
+deploy:
+  target: lambda-image
+  handler: com.example.quotes.Handler::handleRequest

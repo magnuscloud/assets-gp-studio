@@ -1,6 +1,6 @@
 id: node
 kind: language
-version: 0.2.0
+version: 0.3.0
 title: Node.js (npm)
 runtime: node
 toolchain:
@@ -38,6 +38,7 @@ package:
 base_images:
   build: "node-{{language.node_version}}"
   runtime: "distroless-node{{language.node_version}}"
+  lambda: "lambda-nodejs{{language.node_version}}"
 files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl

@@ -1,0 +1,28 @@
+id: lambda-image
+kind: deploy
+version: 0.1.0
+title: AWS Lambda (container image)
+# The image is built on AWS's Lambda base image for the language and kept in
+# ECR (Lambda takes images from ECR only, in its own region); CD verifies the
+# signature before every environment after the first, as for ECS.
+requires_registry: ecr
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/lambda-image-deploy.sh"
+    template: lambda-image-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+
+features:
+  - {card: Deployment, text: "AWS Lambda from a container image: point the function at the image by digest, check Lambda resolved exactly that digest, publish a version, move the alias"}
+  - {card: Supply chain, text: "Lambda images start from AWS Lambda base images pinned by digest, and are scanned, signed and verified like every other image"}
+
+tips:
+  - title: Build native modules for Amazon Linux.
+    text: >-
+      Lambda images run on Amazon Linux 2023, while the build stage uses the
+      language's usual Debian image. Pure Python wheels and JavaScript are
+      fine; packages that compile native code should come as manylinux
+      wheels or prebuilt binaries for glibc 2.34.

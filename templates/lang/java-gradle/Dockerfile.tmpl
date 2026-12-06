@@ -12,6 +12,15 @@ RUN ./gradlew --no-daemon dependencies > /dev/null
 COPY . .
 RUN ./gradlew --no-daemon assemble
 
+[[ if .P.LambdaImage -]]
+# AWS Lambda base image (Amazon Linux 2023 with the Lambda runtime interface
+# client), for the lambda-image target. Lambda runs the function as its own
+# non-root user and serves no port.
+#checkov:skip=CKV_DOCKER_3:Lambda runs the function as its own non-root user.
+FROM [[ baseImage "lambda" ]]
+COPY --from=build /src/[[ .Lang.jar_path ]] ${LAMBDA_TASK_ROOT}/lib/app.jar
+CMD ["[[ .P.CD.Handler ]]"]
+[[ else -]]
 # Distroless: no shell or package manager, runs as non-root (uid 65532).
 FROM [[ baseImage "runtime" ]]
 WORKDIR /app
@@ -19,3 +28,4 @@ COPY --from=build /src/[[ .Lang.jar_path ]] /app/app.jar
 USER nonroot
 EXPOSE 8080
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]
+[[ end -]]

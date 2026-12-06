@@ -11,6 +11,15 @@ COPY . .
 RUN dotnet restore [[ .Lang.project ]]
 RUN dotnet publish [[ .Lang.project ]] -c Release -o /out --no-restore
 
+[[ if .P.LambdaImage -]]
+# AWS Lambda base image (Amazon Linux 2023 with the Lambda runtime interface
+# client), for the lambda-image target. Lambda runs the function as its own
+# non-root user and serves no port.
+#checkov:skip=CKV_DOCKER_3:Lambda runs the function as its own non-root user.
+FROM [[ baseImage "lambda" ]]
+COPY --from=build /out ${LAMBDA_TASK_ROOT}
+CMD ["[[ .P.CD.Handler ]]"]
+[[ else -]]
 # Chiseled: no shell or package manager, runs as the non-root app user (uid 1654).
 FROM [[ baseImage "runtime" ]]
 WORKDIR /app
@@ -18,3 +27,4 @@ COPY --from=build /out /app
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "/app/[[ trimSuffix ".csproj" (pathBase .Lang.project) ]].dll"]
+[[ end -]]

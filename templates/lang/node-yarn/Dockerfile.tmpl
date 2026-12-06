@@ -13,6 +13,16 @@ RUN corepack yarn install --immutable \
  && corepack yarn workspaces focus --all --production \
  && rm -rf .yarn/cache .yarn/install-state.gz
 
+[[ if .P.LambdaImage -]]
+# AWS Lambda base image (Amazon Linux 2023 with the Lambda runtime interface
+# client), for the lambda-image target. Lambda runs the function as its own
+# non-root user and serves no port.
+#checkov:skip=CKV_DOCKER_3:Lambda runs the function as its own non-root user.
+FROM [[ baseImage "lambda" ]]
+ENV NODE_ENV=production
+COPY --from=build /app ${LAMBDA_TASK_ROOT}
+CMD ["[[ .P.CD.Handler ]]"]
+[[ else -]]
 # Distroless: no shell or package manager, runs as non-root (uid 65532).
 FROM [[ baseImage "runtime" ]]
 WORKDIR /app
@@ -21,3 +31,4 @@ COPY --from=build /app /app
 USER nonroot
 EXPOSE 8080
 CMD ["[[ .Lang.entrypoint ]]"]
+[[ end -]]

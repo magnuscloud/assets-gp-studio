@@ -1,6 +1,6 @@
 id: java-maven
 kind: language
-version: 0.2.0
+version: 0.3.0
 title: Java (Maven)
 runtime: java
 # How each CI system sets up and caches the toolchain (see ToolchainSpec).
@@ -41,6 +41,7 @@ package:
 base_images:
   build: "maven-temurin-{{language.java_version}}"
   runtime: "distroless-java{{language.java_version}}"
+  lambda: "lambda-java{{language.java_version}}"
 files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl

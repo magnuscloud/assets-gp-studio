@@ -1,23 +1,23 @@
 {
   "config_sha256": "226b5ddd47dd190475e53c4f50a63ca9caa1af3312f387c49fa3503b32df89fe",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "d7e2bf176334cfc724c2451da883c594cd4bb325a417c67bdfe4c3b722ea9bbf",
-    ".gpstudio/NEXT_STEPS.md": "675f2126097fc8dd5f76685b53b374dc4f1b4b094650c79ee99d163bc9b8e1a4",
-    ".gpstudio/architecture.md": "fcadaeb931a5edd3d235149dc1d1bdc2362998831936c3deede0157d19511eab",
-    ".gpstudio/aws-permissions.md": "5d166dec090fcc6a7217514e1f1077984f870c0deb9a8deb3786ef38221d3a11",
+    ".gitlab/gpstudio-ci.yml": "f749657e42c1bd5f7a66b9e80c48c8c7f3b94d663c445b36fc3c2230c52d7b78",
+    ".gpstudio/NEXT_STEPS.md": "3ebd3c47cb5f456fdf039200cb8ec953e4baa863f20fa92d535b83f3a9f0ca81",
+    ".gpstudio/architecture.md": "44905757dba0a78467d351328bed88b465da3e34eccc3816da80fdf6e1959f07",
+    ".gpstudio/aws-permissions.md": "8df7fd9d50add8662bd6988076517c4ff6ae3ffb1a66c38e574e11787bafa850",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "8b688797c6d6644cbd54ddb845bbc09f4b90a4dffa6044a953f0fe21e158f1c6",
-    ".gpstudio/deploy/smoke-test.sh": "8a3c9cbae4398d37f9672a1f9c151ab65139da107b14f425d4af82ddcf4436c8",
-    ".gpstudio/policy.yaml": "430e1dc56110b62dcf847b336ca706124687d8770abe42d9aa398b9a0082d67a",
-    "Dockerfile": "244099c593080845ff6b826b43a8997e013051abfccd4d74e8c66d9188aefd24"
+    ".gpstudio/deploy/ecs-deploy.sh": "b4251efde354cadbfbf720172140fb02e1133e3b8f06f7830e78b8eded982cdd",
+    ".gpstudio/deploy/smoke-test.sh": "df397afe0a48f81ee979e7a7fb4a16ee93920d17884a6e853832b70732202dc1",
+    ".gpstudio/policy.yaml": "4b05ad83b19257e339f7ece73153178da30da9b8906e36ca3852e1f71ed83566",
+    "Dockerfile": "4689ecfd3492bec49a0fd9c960e12b2472c6a587c83d0202feb5b710117d85e8"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "gitlab-ci@0.4.0",
-    "cloud": "aws@0.9.1",
+    "ci": "gitlab-ci@0.5.0",
+    "cloud": "aws@0.10.0",
     "deploy": "ecs@0.4.1",
-    "language": "go@0.2.0",
+    "language": "go@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.19.0"
+  "template_set": "0.20.0"
 }

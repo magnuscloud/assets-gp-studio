@@ -30,6 +30,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		p.ImageName = p.Project
 	}
 	p.Zip = sel.Deploy != nil && sel.Deploy.Package == "zip"
+	p.LambdaImage = sel.Deploy != nil && sel.Deploy.ID == "lambda-image"
 	if p.Zip {
 		// The registry settings do not apply: packages go to S3.
 		p.Registry, p.RegistryLogin, p.RegistryHost, p.Repository = "Amazon S3", "", "", ""
@@ -92,6 +93,11 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		p.baseImages = map[string]string{}
 		stages := make([]string, 0, len(sel.Language.BaseImages))
 		for st := range sel.Language.BaseImages {
+			// Lambda images start from AWS's Lambda base image instead of
+			// the runtime image; other targets never pull it.
+			if (st == "lambda" && !p.LambdaImage) || (st == "runtime" && p.LambdaImage) {
+				continue
+			}
 			stages = append(stages, st)
 		}
 		sort.Strings(stages)

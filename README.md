@@ -13,7 +13,8 @@ leaves your machine.
 > C: GitLab CI, Azure DevOps Pipelines and Jenkins, each with CD to Amazon
 > ECS and to EKS with GitOps. Milestone D: Go, Python (pip, uv or Poetry),
 > Node.js with npm, pnpm or Yarn, Java with Gradle and .NET builds on all four CI systems, and AWS Lambda and Amazon
-> EC2 deploys (signed zip packages in S3; EC2 in place through SSM Run Command).
+> EC2 deploys (signed zip packages in S3; EC2 in place through SSM Run Command;
+> Lambda also from container images).
 
 ## Get the code
 

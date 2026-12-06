@@ -123,6 +123,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		}
 	} else {
 		cd.Container = orDefault(str("deploy.container"), p.Project)
+		if sel.Deploy.ID == "lambda-image" {
+			cd.Alias = str("deploy.alias")
+			cd.Handler = orDefault(str("deploy.handler"), lambdaHandlers[sel.Language.Runtime])
+		}
 		cd.ToolRefs = map[string]string{"awscli": img("awscli"), "jq": img("jq")}
 	}
 	cd.Input, cd.Noun, cd.Example, cd.RefVar, cd.What = "image", "release image", "<registry>/"+p.Repository+"@sha256:<digest>", ev("IMAGE_REF"), "image"
@@ -239,7 +243,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				With: map[string]string{"role_var": roleVar, "region": region, "environment": env, "connection": CloudConnection(env)}})
 		}
 		switch {
-		case sel.Deploy.ID == "lambda":
+		case sel.Deploy.ID == "lambda" || sel.Deploy.ID == "lambda-image":
 			j.Env = append(j.Env, EnvVar{Name: lambdaVar, Var: lambdaVar})
 		case sel.Deploy.ID == "ec2":
 			j.Env = append(j.Env, EnvVar{Name: ec2Var, Var: ec2Var})
@@ -332,6 +336,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		} else if sel.Deploy.ID == "lambda" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to AWS Lambda", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("lambda-deploy.sh") + ` "$` + cd.RefVar + `"`})
+		} else if sel.Deploy.ID == "lambda-image" {
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to AWS Lambda (image by digest)", Kind: StepRun, Tool: "awscli",
+				Run: `sh ` + script("lambda-image-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
 		} else if sel.Deploy.ID == "ec2" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Amazon EC2 (SSM Run Command, one instance at a time)", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("ec2-deploy.sh") + ` "$` + cd.RefVar + `"`})
@@ -471,7 +478,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		if needsRole(verify) && !sel.CI.CloudConnections {
 			vars = append(vars, Variable{roleVar, "ARN of the " + e.title + " deploy role (see " + brand.Dir + "/aws-permissions.md)."})
 		}
-		if sel.Deploy.ID == "lambda" {
+		if sel.Deploy.ID == "lambda" || sel.Deploy.ID == "lambda-image" {
 			vars = append(vars, Variable{lambdaVar, "Name or ARN of the " + e.title + " Lambda function (it must already exist, with the alias " + cd.Alias + ")."})
 		} else if sel.Deploy.ID == "ec2" {
 			vars = append(vars, Variable{ec2Var, "Tag of the " + e.title + " instances, as key=value (e.g. app=" + p.Project + "-" + e.name + "); every running instance with it gets the release."})
@@ -486,7 +493,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				host = p.Project + ".example.com"
 			}
 			what := "service"
-			if sel.Deploy.ID == "lambda" {
+			if sel.Deploy.ID == "lambda" || sel.Deploy.ID == "lambda-image" {
 				what = "function (Function URL or API Gateway stage)"
 			} else if sel.Deploy.ID == "ec2" {
 				what = "service (its load balancer)"
@@ -517,6 +524,15 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			perms = []string{
 				"Lambda: update code, publish versions, move the alias " + cd.Alias + " of the " + e.title + " function only",
 				"S3 read of " + cd.PackagePrefix + "/* in " + bucket,
+			}
+		} else if sel.Deploy.ID == "lambda-image" {
+			repo := p.Repository + "-candidate (candidate)"
+			if verify {
+				repo = p.Repository + " (release; cross-account if needed)"
+			}
+			perms = []string{
+				"Lambda: update code, publish versions, move the alias " + cd.Alias + " of the " + e.title + " function only",
+				"ECR pull from " + repo + ", which Lambda needs to take the image",
 			}
 		} else if sel.Deploy.ID == "ec2" {
 			perms = []string{
@@ -616,4 +632,14 @@ func gitopsRepoURL(ci, repo, gitlabURL string) string {
 		return "https://<git host>/<repository>.git"
 	}
 	return "https://github.com/" + orDefault(repo, "<owner>/<name>") + ".git"
+}
+
+// lambdaHandlers is each runtime's default handler for Lambda images, as
+// the AWS base images take it (the image's CMD).
+var lambdaHandlers = map[string]string{
+	"node":   "index.handler",
+	"python": "app.handler",
+	"java":   "example.Handler::handleRequest",
+	"dotnet": "<Assembly>::<Namespace>.Function::FunctionHandler",
+	"go":     "bootstrap",
 }

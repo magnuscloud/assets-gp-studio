@@ -1,6 +1,6 @@
 id: python-poetry
 kind: language
-version: 0.1.0
+version: 0.2.0
 title: Python (Poetry)
 runtime: python
 toolchain:
@@ -61,6 +61,7 @@ package:
 base_images:
   build: "python-{{language.python_version}}"
   runtime: "distroless-python3"
+  lambda: "lambda-python{{language.python_version}}"
 files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl

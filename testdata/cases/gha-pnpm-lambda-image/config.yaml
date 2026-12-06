@@ -1,0 +1,18 @@
+# Node.js (pnpm) function on GitHub Actions, deployed to AWS Lambda as a
+# container image. Fake example data only: no real organisation, account or
+# repository.
+project:
+  name: notify-img-fn
+ci:
+  system: github-actions
+  repository: example-org/notify-img-fn
+language:
+  id: node-pnpm
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: notify/fn
+deploy:
+  target: lambda-image

@@ -1,6 +1,6 @@
 id: java-gradle
 kind: language
-version: 0.2.0
+version: 0.3.0
 title: Java (Gradle)
 runtime: java
 toolchain:
@@ -42,6 +42,7 @@ package:
 base_images:
   build: "temurin-jdk-{{language.java_version}}"
   runtime: "distroless-java{{language.java_version}}"
+  lambda: "lambda-java{{language.java_version}}"
 files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl

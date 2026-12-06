@@ -1,23 +1,23 @@
 {
   "config_sha256": "8a929a3a3f04b557044c37bb1d7ed5b3b7724a8a38759f342344b278a1530217",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "4fa00942fb2d7f226f865b08b16edb3380b9db73bb8f8b009e6b0c4e6bd549ce",
-    ".gpstudio/architecture.md": "ab515c28c09698fc79fcaaffc22cc3318f4ab9d9e212b99d48d5510111461d63",
-    ".gpstudio/aws-permissions.md": "40bba944932440cb6b30d363409739a32469b1b7ac9ee36a792d445e89c9200b",
+    ".gpstudio/NEXT_STEPS.md": "47b1d3a041c35fa27b37336d8095a6881279a982afcaeee808ee415c51553e92",
+    ".gpstudio/architecture.md": "58c0cb496f7904b257cb46946bd75f70538001e7352d39bcfbd139e7240e4bae",
+    ".gpstudio/aws-permissions.md": "62ca13ffd353242530f417e8ca227bd4e25fcb30a78d12b8bc3bee37637fb984",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "c6ed233d92d4fcdede4d0b3653cd041a11ba55366af553ea64859366076cbecc",
-    ".gpstudio/deploy/smoke-test.sh": "4e32f0e2a37a72d95f005b4e993b87cc6be56f9e33000447e45abb7cb250d2ea",
-    ".gpstudio/policy.yaml": "d63e72eac12a935b4e3ea23e88a9bbcf77fbc311373b231cb2de42438f3c5d09",
-    ".jenkins/gpstudio.Jenkinsfile": "2d9b8715adff7078f638c64dd075ec0e21ff62a2340f4cd9a0b6182948d94367",
-    "Dockerfile": "b194608356bcf94c8f032718d7308592756be5ed75c5a32614f2abc507a788b8"
+    ".gpstudio/deploy/ecs-deploy.sh": "ae3f0308d83a1639f5438edb771c5e05f685a1cc14fa408e24729d8622760b3e",
+    ".gpstudio/deploy/smoke-test.sh": "d94cd5b90e9f05883164668862b82a22d8901f790c192fad3501f23f6c02420a",
+    ".gpstudio/policy.yaml": "4aad9fe45187443b7255b16788bf42099d69923dc8700d2d1ec638b351b6de00",
+    ".jenkins/gpstudio.Jenkinsfile": "3bd3bcbbaa97d5e95aebd7ca7f1b55d3602ff8ed04a45355de2f9a9b924a394b",
+    "Dockerfile": "3e99fada0b5c89bbd4b34aaad9896ff8be05295f897a9c8d3eff287cc27020b6"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "jenkins@0.4.0",
-    "cloud": "aws@0.9.1",
+    "ci": "jenkins@0.5.0",
+    "cloud": "aws@0.10.0",
     "deploy": "ecs@0.4.1",
-    "language": "python-uv@0.2.0",
+    "language": "python-uv@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.19.0"
+  "template_set": "0.20.0"
 }

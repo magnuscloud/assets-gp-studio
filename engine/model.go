@@ -33,16 +33,19 @@ type Pipeline struct {
 	Runtime           Runtime
 	// Zip: the deploy target takes a zip package in S3 instead of a
 	// container image (docs/design/zip-packages.md).
-	Zip        bool
-	Env        []EnvVar   // pipeline-wide environment variables (literal values)
-	Variables  []Variable // values the user sets in the CI system (not secrets)
-	Secrets    []Variable // secrets the user creates in the CI system (never seen by the tool)
-	Jobs       []Job
-	CD         *CD // deploy pipeline; nil when deploy.target is none
-	Identities []Identity
-	Artifacts  []Artifact
-	Gates      []Gate
-	Warnings   []string
+	Zip bool
+	// LambdaImage: the image is built on an AWS Lambda base image (target
+	// lambda-image).
+	LambdaImage bool
+	Env         []EnvVar   // pipeline-wide environment variables (literal values)
+	Variables   []Variable // values the user sets in the CI system (not secrets)
+	Secrets     []Variable // secrets the user creates in the CI system (never seen by the tool)
+	Jobs        []Job
+	CD          *CD // deploy pipeline; nil when deploy.target is none
+	Identities  []Identity
+	Artifacts   []Artifact
+	Gates       []Gate
+	Warnings    []string
 	// Terms are the CI system's words for environments and approvals.
 	Terms Terms
 	// EnvOIDC: deploy roles can trust one deploy environment (GitHub). When
@@ -203,6 +206,8 @@ type CD struct {
 	// EC2: the systemd unit restarted on each instance and the folder that
 	// holds releases/<sha256> and the current link.
 	Service, InstallDir string
+	// Handler is the Lambda handler a Lambda image starts (its CMD).
+	Handler string
 	// CI is the CI system's id; scripts that talk to the repository host
 	// differ by it (Kubernetes: how the deploy branch is pushed).
 	CI string

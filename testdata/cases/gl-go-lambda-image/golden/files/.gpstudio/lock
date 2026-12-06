@@ -1,0 +1,23 @@
+{
+  "config_sha256": "fca99b59727e22e81515a7ba283478eab3d4e57c7b0e15ecd7f3df130d5db7c1",
+  "files": {
+    ".gitlab/gpstudio-ci.yml": "ce68199a2ba160440676223707f59c8179f946ee6c6adec4f95defb402d64758",
+    ".gpstudio/NEXT_STEPS.md": "b32bbd4c72846abe497811240d1c9badf29660b4611bd9509f228bf313f400a7",
+    ".gpstudio/architecture.md": "3938fc926458eb1e8c74e34236f312fbd3c491106b61e2f4f494adb0925d2d05",
+    ".gpstudio/aws-permissions.md": "741c61e10422268d8adcbd60779b6c61c64ce6afded5310883622de41413160a",
+    ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
+    ".gpstudio/deploy/lambda-image-deploy.sh": "3f2fbd759d553133bddd492bd1efaaceabe48e9a881956ccbf1f3bef9e97f674",
+    ".gpstudio/deploy/smoke-test.sh": "420d59def91386a5fadb7519f7ba2de101dc46cf7b88d5903e52402b38cafe37",
+    ".gpstudio/policy.yaml": "7e45f779dbd74dc4a6e788aeb65b7f931e0ba8b6a5ec37da210e19380d6fc228",
+    "Dockerfile": "d9bcd1d49f3258e10d207f1e970a40f8f2f17e3303b56da318dac54d11e4a2dc"
+  },
+  "generator": "GP Studio",
+  "modules": {
+    "ci": "gitlab-ci@0.5.0",
+    "cloud": "aws@0.10.0",
+    "deploy": "lambda-image@0.1.0",
+    "language": "go@0.3.0",
+    "registry": "ecr@0.2.0"
+  },
+  "template_set": "0.20.0"
+}
