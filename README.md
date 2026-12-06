@@ -102,11 +102,12 @@ gpstudio modernize --dir ../orders-api           # preview the fixes as a diff
 gpstudio modernize --dir ../orders-api --apply   # write them, after a confirmation
 ```
 
-`modernize` fixes what Assess found in the team's own GitHub Actions workflows
-and Dockerfiles: least-privilege permissions, actions pinned by SHA and images
-by digest (from GP Studio's own pins, offline), checkout settings, weakened
-gates, secrets and pushes kept off pull requests, deploy concurrency and a scan
-job for missing scans. Everything else is listed with the fix to make by hand.
+`modernize` fixes what Assess found in the team's own pipelines (GitHub
+Actions, GitLab CI, Azure Pipelines, Jenkinsfiles) and Dockerfiles:
+least-privilege permissions, actions pinned by SHA and images by digest (from
+GP Studio's own pins, offline), checkout settings, weakened gates, untrusted
+values pasted into scripts, publishing and deploying only from the default
+branch, one deploy at a time, and jobs for missing scans. Everything else is listed with the fix to make by hand.
 Files GP Studio generated are left to `gpstudio upgrade`.
 
 Or use the local web UI (same engine, same output):

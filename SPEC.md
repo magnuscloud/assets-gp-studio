@@ -530,3 +530,8 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 
 - New setting `ci.renovate` (default on) for the three CI systems without Dependabot: a seed file `renovate.json5` (created once, then the team's) with weekly updates, minor and patch dependency updates grouped, and container images kept pinned by digest in one group. Azure DevOps turns on Renovate's opt-in `azure-pipelines` manager. With a mirror, image lookups are off, with a comment on adding `hostRules`. The team runs Renovate (hosted app or self-hosted); GP Studio does not.
 - Assess GP-MT-01 passes for every generated pipeline on every CI system; the test's platform-gap allowance is gone.
+
+### 2026-12-06: Modernize on GitLab CI, Azure Pipelines and Jenkins
+
+- The same command and API now fix the other three CI systems (design `docs/design/assess.md` section 8.1): publish and deploy only from the default branch (GitLab `rules`, Azure `condition`, Jenkins `when { branch }`), one deploy at a time (GitLab `resource_group`, Jenkins `disableConcurrentBuilds()`; Azure's exclusive lock stays a setting), scanners that fail the build again, untrusted values read from the environment instead of pasted into scripts, Azure checkouts that do not keep the token, and missing scans as GitLab `.pre` jobs with pinned images. GitHub Actions gains the script-injection fix (expressions moved to `env:`).
+- Score on the fixtures after Modernize: gitlab-team 48 to 55, azure-team 38 to 80, jenkins-team 27 to 62.

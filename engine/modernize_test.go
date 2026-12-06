@@ -74,7 +74,7 @@ var rank = map[string]int{assess.Fail: 0, assess.Partial: 1, assess.Unknown: 2, 
 // and a second run must find nothing more to do for those controls.
 func TestModernizeImproves(t *testing.T) {
 	tl := loadModTools(t)
-	for _, name := range []string{"typical-team", "weakened-gates", "opaque-reusable", "k8s-kubeconfig"} {
+	for _, name := range []string{"typical-team", "weakened-gates", "opaque-reusable", "k8s-kubeconfig", "gitlab-team", "azure-team", "jenkins-team"} {
 		t.Run(name, func(t *testing.T) {
 			dir := copyTree(t, filepath.Join("..", "testdata", "assess", name, "repo"))
 			before, err := assess.Assess(dir, tl.ac, tl.ts, assess.Options{})
@@ -186,6 +186,151 @@ func TestModernizeLeavesGoldenAlone(t *testing.T) {
 		}
 		for _, f := range cs.Files {
 			t.Errorf("%s: %s changed:\n%s", dir, f.Path, f.Diff)
+		}
+	}
+}
+
+func diffs(cs *engine.ChangeSet) string {
+	var b strings.Builder
+	for _, f := range cs.Files {
+		b.WriteString(f.Diff)
+	}
+	return b.String()
+}
+
+// TestModernizeOtherCI: the GitLab, Azure Pipelines and Jenkins fixes.
+func TestModernizeOtherCI(t *testing.T) {
+	tl := loadModTools(t)
+	cases := map[string][]string{
+		"gitlab-team": {
+			"+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH",
+			"+  resource_group: deploy-staging",
+			"+  resource_group: deploy-production",
+			"-  allow_failure: true",
+			"+    - trivy fs --exit-code 1",
+		},
+		"azure-team": {
+			"-            persistCredentials: true",
+			"+              failOnIssues: true",
+			`+          - script: echo "Building $BUILD_SOURCEBRANCHNAME"`,
+			"+        condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))",
+			"+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))",
+		},
+		"jenkins-team": {
+			"+      when { branch 'main' }",
+			"+    disableConcurrentBuilds()",
+			`registry.example.com/orders:\${BRANCH_NAME}`,
+			"--scan . --failOnCVSS 7'",
+		},
+	}
+	for name, want := range cases {
+		dir := copyTree(t, filepath.Join("..", "testdata", "assess", name, "repo"))
+		r, _ := assess.Assess(dir, tl.ac, tl.ts, assess.Options{})
+		cs, err := tl.cat.Modernize(dir, r, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := diffs(cs)
+		for _, w := range want {
+			if !strings.Contains(d, w) {
+				t.Errorf("%s: diff lacks %q\n%s", name, w, d)
+			}
+		}
+	}
+}
+
+func writeRepo(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for p, c := range files {
+		os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755)
+		if err := os.WriteFile(filepath.Join(dir, p), []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// TestModernizeGitLabScanJobs: missing scans become .pre jobs with pinned
+// images; a publish job with needs: waits for them.
+func TestModernizeGitLabScanJobs(t *testing.T) {
+	tl := loadModTools(t)
+	dir := writeRepo(t, map[string]string{
+		"package.json": `{"name":"x","version":"1.0.0"}`,
+		".gitlab-ci.yml": `stages: [build, publish]
+
+build:
+  stage: build
+  image: node:22
+  script:
+    - npm ci
+    - npm test
+
+publish:
+  stage: publish
+  image: node:22
+  needs: [build]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - docker push registry.example.com/app:1
+`})
+	r, _ := assess.Assess(dir, tl.ac, tl.ts, assess.Options{})
+	before := results(r)
+	cs, err := tl.cat.Modernize(dir, r, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := diffs(cs)
+	for _, w := range []string{"+gpstudio-secret-scan:", "+  stage: .pre", `+    GIT_DEPTH: "0"`, "+gpstudio-sast:", "+gpstudio-dependency-scan:", "needs: [build, gpstudio-secret-scan"} {
+		if !strings.Contains(d, w) {
+			t.Errorf("diff lacks %q\n%s", w, d)
+		}
+	}
+	if _, err := engine.ApplyChangeSet(dir, cs); err != nil {
+		t.Fatal(err)
+	}
+	r2, _ := assess.Assess(dir, tl.ac, tl.ts, assess.Options{})
+	after := results(r2)
+	for _, id := range []string{"GP-CS-01", "GP-CS-02", "GP-CS-03"} {
+		if before[id] != assess.Fail || rank[after[id]] < rank[assess.Pass] {
+			t.Errorf("%s: %s -> %s", id, before[id], after[id])
+		}
+	}
+}
+
+// TestModernizeAzureWindowsMacro: a script step on a Windows pool keeps its
+// macro (cmd reads %VAR%, not $VAR), with a note.
+func TestModernizeAzureWindowsMacro(t *testing.T) {
+	tl := loadModTools(t)
+	dir := writeRepo(t, map[string]string{"azure-pipelines.yml": `trigger: [main]
+pool:
+  vmImage: windows-latest
+steps:
+  - script: echo $(Build.SourceBranchName)
+  - bash: echo "$(Build.SourceBranchName)"
+`})
+	r, _ := assess.Assess(dir, tl.ac, tl.ts, assess.Options{})
+	cs, _ := tl.cat.Modernize(dir, r, []string{"GP-PI-06"})
+	d := diffs(cs)
+	if strings.Contains(d, "-  - script:") || !strings.Contains(d, `+  - bash: echo "$BUILD_SOURCEBRANCHNAME"`) {
+		t.Errorf("diff:\n%s", d)
+	}
+	if !strings.Contains(strings.Join(cs.Notes, "\n"), "Windows") {
+		t.Errorf("notes %v", cs.Notes)
+	}
+}
+
+// TestModernizeGitHubInjection: an expression in run: moves to env:.
+func TestModernizeGitHubInjection(t *testing.T) {
+	tl := loadModTools(t)
+	dir := copyTree(t, filepath.Join("..", "testdata", "assess", "weakened-gates", "repo"))
+	r, _ := assess.Assess(dir, tl.ac, tl.ts, assess.Options{})
+	cs, _ := tl.cat.Modernize(dir, r, []string{"GP-PI-06"})
+	d := diffs(cs)
+	for _, w := range []string{"+        env:", "+          PULL_REQUEST_TITLE: ${{ github.event.pull_request.title }}", `+        run: echo "Checking $PULL_REQUEST_TITLE"`} {
+		if !strings.Contains(d, w) {
+			t.Errorf("diff lacks %q\n%s", w, d)
 		}
 	}
 }
