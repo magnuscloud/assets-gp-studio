@@ -470,3 +470,10 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - **Locking and sync wait stay GitHub-only:** `deploy.lock_branches` needs the GitHub deploy App, and `deploy.sync_status` reads GitHub commit statuses. Elsewhere both are off (a warning says so for sync); `kubernetes-setup.md` section 1 explains per CI system how to protect `gpstudio-deploy/*` (GitLab protected branches and environments; Azure branch security that lets only the build service push; Jenkins: push rights only for the credential's account) and what remains. The controller's repository URL follows the CI system (GitLab URL, dev.azure.com, a placeholder for Jenkins).
 - Golden cases `gl-node-k8s-argocd`, `az-java-k8s-flux`, `jk-python-k8s-argocd`; sample `gitlab-k8s-argocd`. The three "refuses GitOps" tests are gone.
 - **Later:** sync wait through GitLab and Azure DevOps commit statuses (Flux providers `gitlab`, `azuredevops`; Argo CD via webhook notifications). **To verify on real runners:** the job-token push on GitLab, the build-service push on Azure DevOps, the credential push from Jenkins.
+
+### 2026-12-06: Assess, phase 2 (reports, suggestions, UI API)
+
+- **Formats:** `--format md|html|sarif` beside text and JSON. HTML is one page with inline CSS, no scripts and no external links; SARIF 2.1.0 maps critical/high to error, medium to warning, low to note, one result per evidence location.
+- **Suggested settings:** `engine.SuggestSettings` starts from `Detect` and adds what the report saw (CI system, region, registry, deploy target, environments, GitOps tool); the result always passes `Generate`. The report recommends `adopt` or `patch`.
+- **validate:** its generic workflow rules now run the catalogue checks GP-PI-01, -03 and -04 through the GitHub reader; messages unchanged.
+- **UI API:** `GET /api/assess/repos`, `POST /api/assess`, `GET /api/catalogue`; token required, read-only, ids not paths; `gpstudio ui --assess <folder>`. Design `docs/design/assess.md` section 3.4.

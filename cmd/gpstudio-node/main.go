@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"syscall/js"
 
 	"github.com/magnuscloud/assets-gp-studio/cli"
@@ -34,11 +35,17 @@ func main() {
 	var dir string
 	fl.StringVar(&dir, "dir", "", "output directory (default output/<project name>)")
 	fl.StringVar(&dir, "d", "", "shorthand for --dir")
+	var assessDirs multiFlag
+	fl.Var(&assessDirs, "assess", "a repository the UI may assess, read-only (repeatable)")
 	if err := fl.Parse(os.Args[2:]); err != nil {
 		os.Exit(2)
 	}
 	srv, abs, err := cli.NewUIServer(dir)
 	if err != nil {
+		fmt.Fprintln(os.Stderr, "Error:", err)
+		os.Exit(1)
+	}
+	if err := srv.AllowAssess(assessDirs); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
@@ -123,3 +130,9 @@ func newPromise(fn func() (string, error)) js.Value {
 	})
 	return js.Global().Get("Promise").New(exec)
 }
+
+// multiFlag is a repeatable string flag.
+type multiFlag []string
+
+func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
+func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }

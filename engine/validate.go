@@ -4,13 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path"
 	"regexp"
 	"sort"
 	"strings"
 
-	"github.com/goccy/go-yaml"
-
+	"github.com/magnuscloud/assets-gp-studio/engine/assess"
+	_ "github.com/magnuscloud/assets-gp-studio/engine/assess/github" // workflow rules
 	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 )
 
@@ -138,7 +137,7 @@ func (c *Catalog) Validate(dir string, cfg map[string]any) (*Validation, error) 
 			checkGates(v, ch.Path, expected[ch.Path], actual)
 		}
 	}
-	if err := checkWorkflows(v, dir, expected); err != nil {
+	if err := c.checkWorkflows(v, dir, expected); err != nil {
 		return nil, err
 	}
 	sort.SliceStable(v.Findings, func(i, j int) bool {
@@ -219,82 +218,47 @@ func stripComments(b []byte) []byte {
 	return []byte(strings.Join(out, "\n"))
 }
 
-// shaPinnedRE matches an action reference pinned to a full commit SHA.
-var shaPinnedRE = regexp.MustCompile(`@[0-9a-f]{40}$`)
+// workflowRules are the Assess controls every GitHub Actions workflow must
+// meet, generated or not: top-level permissions, no pull_request_target,
+// actions pinned by commit SHA.
+var workflowRules = []string{"GP-PI-01", "GP-PI-03", "GP-PI-04"}
 
-// checkWorkflows applies the rules every GitHub Actions workflow in dir must
-// follow, whether generated or not. Breaking them in a generated workflow is
-// an error; in the team's own workflows a warning.
-func checkWorkflows(v *Validation, dir string, generated map[string][]byte) error {
-	wfDir := path.Join(".github", "workflows")
-	abs, err := SafeJoin(dir, wfDir)
+// checkWorkflows applies workflowRules to every workflow in dir, with the
+// same checks `assess` runs. Breaking them in a generated workflow is an
+// error; in the team's own workflows a warning.
+func (c *Catalog) checkWorkflows(v *Validation, dir string, generated map[string][]byte) error {
+	ts, err := c.assessTools()
 	if err != nil {
 		return err
 	}
-	entries, err := os.ReadDir(abs)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
+	repo, err := assess.OpenRepository(dir)
 	if err != nil {
 		return err
 	}
-	for _, e := range entries {
-		rel := path.Join(wfDir, e.Name())
-		if !e.Type().IsRegular() || !isWorkflow(rel) {
-			continue
+	o, err := assess.Observe(repo, ts, "github-actions")
+	if err != nil {
+		return err
+	}
+	for _, u := range o.Unresolved {
+		if isWorkflow(u.Pos.File) && strings.HasPrefix(u.Why, "not valid YAML") {
+			v.add(LevelError, u.Pos.File, "%s", u.Why)
 		}
-		level := LevelWarning
-		if _, ok := generated[rel]; ok {
-			level = LevelError
-		}
-		b, err := os.ReadFile(mustJoin(dir, rel))
-		if err != nil {
-			return err
-		}
-		var wf struct {
-			On          any            `yaml:"on"`
-			Permissions any            `yaml:"permissions"`
-			Jobs        map[string]job `yaml:"jobs"`
-		}
-		if err := yaml.Unmarshal(b, &wf); err != nil {
-			v.add(LevelError, rel, "not valid YAML: %v", firstLine(err.Error()))
-			continue
-		}
-		if wf.Permissions == nil {
-			v.add(level, rel, "no top-level permissions: the token gets the repository's default access")
-		}
-		if triggers(wf.On)["pull_request_target"] {
-			v.add(level, rel, "runs on pull_request_target, which gives code from forks a write token and secrets")
-		}
-		var unpinned []string
-		for _, id := range sortedKeys(wf.Jobs) {
-			j := wf.Jobs[id]
-			uses := []string{j.Uses}
-			for _, s := range j.Steps {
-				uses = append(uses, s.Uses)
+	}
+	found := assess.Check(o, workflowRules...)
+	for _, id := range workflowRules {
+		for _, e := range found[id] {
+			level := LevelWarning
+			if _, ok := generated[e.Pos.File]; ok {
+				level = LevelError
 			}
-			for _, u := range uses {
-				if u == "" || strings.HasPrefix(u, "./") || strings.HasPrefix(u, "docker://") {
-					continue
-				}
-				if !shaPinnedRE.MatchString(u) {
-					unpinned = append(unpinned, u)
-				}
-			}
-		}
-		for _, u := range dedupe(unpinned) {
-			v.add(level, rel, "%s is not pinned to a commit SHA", u)
+			v.add(level, e.Pos.File, "%s", e.Text)
 		}
 	}
 	return nil
 }
 
-type job struct {
-	Uses  string `yaml:"uses"`
-	Steps []struct {
-		Uses string `yaml:"uses"`
-	} `yaml:"steps"`
-}
+// assessTools loads Assess's tool recognition from the template set.
+func (c *Catalog) assessTools() (*assess.ToolSet, error) { return assess.LoadTools(c.fsys) }
 
 // triggers returns the event names of a workflow's `on:` (a string, a list
 // or a map).

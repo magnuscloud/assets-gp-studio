@@ -229,3 +229,37 @@ func (j *Job) HasRole(role string) bool {
 	}
 	return false
 }
+
+// Environments lists the deploy environments in deploy order.
+func (o *Observed) Environments() []string { return newAnalysis(o, "high").environments() }
+
+// ToolsUsed lists the ids of every recognised tool, sorted.
+func (o *Observed) ToolsUsed() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, p := range o.Pipelines {
+		for _, j := range p.Jobs {
+			for _, s := range j.Steps {
+				for _, t := range s.Tools {
+					if !seen[t.Tool] {
+						seen[t.Tool] = true
+						out = append(out, t.Tool)
+					}
+				}
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Steps calls fn for every step of every job.
+func (o *Observed) Steps(fn func(j *Job, s *Step)) {
+	for _, p := range o.Pipelines {
+		for _, j := range p.Jobs {
+			for _, s := range j.Steps {
+				fn(j, s)
+			}
+		}
+	}
+}

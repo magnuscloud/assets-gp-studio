@@ -2,13 +2,15 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/magnuscloud/assets-gp-studio/engine"
 	"github.com/magnuscloud/assets-gp-studio/engine/assess"
 	_ "github.com/magnuscloud/assets-gp-studio/engine/assess/readers" // platform readers
 	"github.com/magnuscloud/assets-gp-studio/internal/brand"
@@ -44,6 +46,8 @@ func newAssess() *cobra.Command {
 			"--strict when a critical control fails, so it can run in CI as a ratchet.",
 		Example: "  " + brand.Command + " assess --dir ../orders-api\n" +
 			"  " + brand.Command + " assess --dir . --format json --out assess.json\n" +
+			"  " + brand.Command + " assess --dir . --format html --out assess.html\n" +
+			"  " + brand.Command + " assess --dir . --format sarif --out assess.sarif\n" +
 			"  " + brand.Command + " assess --dir . --fail-under 70 --strict --exceptions assess-exceptions.yaml",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return runAssess(cmd, o) },
@@ -53,18 +57,18 @@ func newAssess() *cobra.Command {
 	f.StringVar(&o.platform, "platform", "auto", "only this platform's pipelines (auto: every platform found)")
 	f.StringVar(&o.profile, "profile", "", "profile file adjusting the standard (severities, disabled controls, fail_on); default: the standard")
 	f.StringVar(&o.exceptions, "exceptions", "", "file of accepted gaps (control, reason, owner, expires)")
-	f.StringVar(&o.format, "format", "text", "text or json")
+	f.StringVar(&o.format, "format", "text", "text, json, md (Markdown), html (self-contained page) or sarif (code scanning)")
 	f.StringVarP(&o.out, "out", "o", "", "write the report to this file instead of the terminal")
 	f.IntVar(&o.failUnder, "fail-under", 0, "exit with status 1 when the score is below this")
 	f.BoolVar(&o.strict, "strict", false, "exit with status 1 when any critical control fails")
 	f.BoolVar(&o.noSnippets, "no-snippets", false, "leave matched pipeline text out of the report")
-	f.BoolVar(&o.all, "all", false, "text format: list passing and n/a controls too")
+	f.BoolVar(&o.all, "all", false, "text and md formats: list passing and n/a controls too")
 	return cmd
 }
 
 func runAssess(cmd *cobra.Command, o *assessOpts) error {
-	if o.format != "text" && o.format != "json" {
-		return fmt.Errorf("--format must be text or json")
+	if !validFormat(o.format) {
+		return fmt.Errorf("--format must be one of %s", strings.Join(assess.Formats, ", "))
 	}
 	cat, err := assess.LoadCatalogue(templates.FS)
 	if err != nil {
@@ -93,15 +97,12 @@ func runAssess(cmd *cobra.Command, o *assessOpts) error {
 	if err != nil {
 		return err
 	}
+	if r.Suggested, err = engine.SuggestSettings(o.dir, r); err != nil {
+		return err
+	}
 	var buf bytes.Buffer
-	if o.format == "json" {
-		enc := json.NewEncoder(&buf)
-		enc.SetIndent("", "  ")
-		if err := enc.Encode(r); err != nil {
-			return err
-		}
-	} else {
-		r.WriteText(&buf, brand.Name, o.all)
+	if err := r.Write(&buf, o.format, brand.Name, brand.Version, o.all); err != nil {
+		return err
 	}
 	if o.out != "" {
 		if err := os.WriteFile(o.out, buf.Bytes(), 0o600); err != nil {
@@ -124,3 +125,5 @@ func runAssess(cmd *cobra.Command, o *assessOpts) error {
 	}
 	return nil
 }
+
+func validFormat(f string) bool { return slices.Contains(assess.Formats, f) }

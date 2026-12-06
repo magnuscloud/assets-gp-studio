@@ -42,6 +42,8 @@ type Server struct {
 	token      string
 	web        fs.FS
 	port       int // set once listening; used to check Host and Origin
+	// assessRepos are folders the person allowed the UI to assess (read-only).
+	assessRepos []AssessRepo
 }
 
 // WritePerProject makes the server write each project into its own
@@ -118,6 +120,9 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/restore", s.restoreProject)
 	api.HandleFunc("GET /api/defaults", s.getDefaults)
 	api.HandleFunc("POST /api/defaults", s.setDefaults)
+	api.HandleFunc("GET /api/assess/repos", s.assessList)
+	api.HandleFunc("POST /api/assess", s.assess)
+	api.HandleFunc("GET /api/catalogue", s.catalogue)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", s.guardAPI(api))

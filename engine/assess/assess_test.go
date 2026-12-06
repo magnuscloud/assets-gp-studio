@@ -1,6 +1,8 @@
 package assess_test
 
 import (
+	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -317,5 +319,68 @@ func TestLogicalLines(t *testing.T) {
 	want := []string{"docker run --rm image@sha256:x scan .", "echo done"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestFormats(t *testing.T) {
+	r := run(t, "../../testdata/assess/typical-team/repo", assess.Options{})
+	for _, f := range assess.Formats {
+		var b strings.Builder
+		if err := r.Write(&b, f, "GP Studio", "test", false); err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		out := b.String()
+		switch f {
+		case "md":
+			for _, want := range []string{"# GP Studio assessment", "| Category | Score |", "## Gaps", "GP-CR-01", "`.github/workflows/build.yml:30`"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("md: missing %q", want)
+				}
+			}
+		case "html":
+			if strings.Contains(out, "<script") || strings.Contains(out, "http://") || strings.Contains(out, "src=") || strings.Contains(out, "@import") {
+				t.Error("html: must be self-contained, with no scripts or remote resources")
+			}
+			if !strings.Contains(out, "GP-CR-01") || !strings.Contains(out, "<!DOCTYPE html>") {
+				t.Error("html: missing content")
+			}
+		case "sarif":
+			var s struct {
+				Version string `json:"version"`
+				Runs    []struct {
+					Tool struct {
+						Driver struct {
+							Rules []struct{ ID string } `json:"rules"`
+						} `json:"driver"`
+					} `json:"tool"`
+					Results []struct {
+						RuleID    string `json:"ruleId"`
+						Level     string `json:"level"`
+						Locations []struct {
+							PhysicalLocation struct {
+								ArtifactLocation struct{ URI string } `json:"artifactLocation"`
+							} `json:"physicalLocation"`
+						} `json:"locations"`
+					} `json:"results"`
+				} `json:"runs"`
+			}
+			if err := json.Unmarshal([]byte(out), &s); err != nil {
+				t.Fatal(err)
+			}
+			if s.Version != "2.1.0" || len(s.Runs) != 1 || len(s.Runs[0].Tool.Driver.Rules) != len(r.Findings) || len(s.Runs[0].Results) == 0 {
+				t.Fatalf("sarif: unexpected shape %+v", s)
+			}
+			for _, res := range s.Runs[0].Results {
+				if len(res.Locations) == 0 || res.Locations[0].PhysicalLocation.ArtifactLocation.URI == "" {
+					t.Errorf("sarif: %s has no location", res.RuleID)
+				}
+			}
+		}
+	}
+	if err := r.Write(io.Discard, "pdf", "GP Studio", "test", false); err == nil {
+		t.Error("unknown format accepted")
+	}
+	if r.Recommendation != "adopt" {
+		t.Errorf("recommendation %q, want adopt", r.Recommendation)
 	}
 }

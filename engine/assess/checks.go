@@ -332,9 +332,9 @@ func checkPermissionsSet(a *analysis) outcome {
 		n++
 		switch {
 		case p.Permissions == nil:
-			fails = append(fails, at(p.Pos, "no top-level permissions"))
+			fails = append(fails, at(p.Pos, "no top-level permissions: the token gets the repository's default access"))
 		case p.Permissions.All == "write-all":
-			fails = append(fails, at(p.Permissions.Pos, "permissions: write-all"))
+			fails = append(fails, at(p.Permissions.Pos, "permissions: write-all gives every job write access"))
 		case len(p.Permissions.Writes()) > 0:
 			partials = append(partials, at(p.Permissions.Pos, "top-level write scopes: %s", strings.Join(p.Permissions.Writes(), ", ")))
 		}
@@ -387,11 +387,11 @@ func checkPullRequestTarget(a *analysis) outcome {
 		if !p.HasTrigger("pull_request_target") {
 			continue
 		}
-		msg := "runs on pull_request_target"
+		msg := "runs on pull_request_target, which gives code from forks a write token and secrets"
 		for _, j := range p.Jobs {
 			for _, s := range j.Steps {
 				if isCheckout(s) && headCheckoutRE.MatchString(s.With["ref"]) {
-					msg = "runs on pull_request_target and checks out the pull request's code"
+					msg = "runs on pull_request_target and checks out the pull request's code with a write token and secrets"
 				}
 			}
 		}
@@ -417,9 +417,9 @@ func checkActionsPinned(a *analysis) outcome {
 			return
 		}
 		total++
-		if !shaPinnedRE.MatchString(ref) && !seen[ref] {
-			seen[ref] = true
-			bad = append(bad, at(p, "%s", ref))
+		if key := p.File + " " + ref; !shaPinnedRE.MatchString(ref) && !seen[key] {
+			seen[key] = true
+			bad = append(bad, at(p, "%s is not pinned to a commit SHA", ref))
 		}
 	}
 	for _, j := range a.jobs {
@@ -435,6 +435,24 @@ func checkActionsPinned(a *analysis) outcome {
 		return outcome{result: Fail, message: fmt.Sprintf("%d action references are not pinned to a commit SHA", len(bad)), evidence: bad}
 	}
 	return outcome{result: Pass, message: fmt.Sprintf("all %d action references pinned by SHA", total)}
+}
+
+// Check runs the checks of the given controls on o and returns the
+// evidence of each that is not met (fail or partial), for front ends such
+// as validate that apply a few controls to files they already know.
+func Check(o *Observed, ids ...string) map[string][]Evidence {
+	a := newAnalysis(o, "high")
+	out := map[string][]Evidence{}
+	for _, id := range ids {
+		c := checks[id]
+		if c == nil {
+			continue
+		}
+		if r := c(a); r.result == Fail || r.result == Partial {
+			out[id] = r.evidence
+		}
+	}
+	return out
 }
 
 func checkImagesPinned(a *analysis) outcome {
