@@ -46,7 +46,7 @@ function Details({ pipeline: p, selected }: { pipeline: Pipeline; selected: stri
   const panel = (title: string, body: React.ReactNode) => <div className="panel detail"><h4>{title}</h4>{body}</div>;
   switch (selected) {
     case "source":
-      return panel("Source repository", <p>{p.CI.Title} runs the pipeline on pull requests and on pushes to <code>{p.DefaultBranch}</code>. Pull requests run every job up to the image scan; only pushes to <code>{p.DefaultBranch}</code> publish and sign.</p>);
+      return panel("Source repository", <p>{p.CI.Title} runs the pipeline on pull requests and on pushes to <code>{p.DefaultBranch}</code>. Pull requests run every job up to the image scan; only pushes to <code>{p.DefaultBranch}</code> publish{p.Artifacts.some((x) => x.Name === "Signature") ? " and sign" : ""}.</p>);
     case "registry":
       return panel(p.Registry, <>
         {p.RegistryHost && <p>Host: <code>{p.RegistryHost}</code></p>}
