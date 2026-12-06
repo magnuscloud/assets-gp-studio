@@ -1,6 +1,6 @@
 # Design: Microsoft Azure (milestone E, part 1)
 
-Status: **proposed** (2026-12-06). Section 8 lists the choices for the owner.
+Status: **approved** (2026-12-06, owner chose option A as recommended).
 
 SPEC section 5 names Azure as the second cloud, with VMs, functions, managed
 containers and Kubernetes (AKS). This page says how the AWS golden path maps

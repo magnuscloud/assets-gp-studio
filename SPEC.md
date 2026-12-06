@@ -549,3 +549,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 ### 2026-12-06: Migrate
 
 - New command `gpstudio migrate --dir <repo> --to <ci.system>` and UI API `POST /api/migrate(/apply)`: reads the old pipeline with the Assess readers, generates the golden path on the target CI system from the suggested settings, maps each old job (mapped, partial, manual, dropped), lists variables to recreate or that OIDC replaces, custom steps and outside references as manual work, and writes `.gpstudio/MIGRATION.md`. The old pipeline files are kept. Design and decisions (recommendations adopted): `docs/design/migrate.md`.
+
+### 2026-12-06: Microsoft Azure approach (milestone E, part 1)
+
+- **Owner decision (2026-12-06), option A of `docs/design/azure.md`:** user-assigned managed identities with federated credentials (one per role, one subject each, no secrets); one Azure Container Registry with ABAC repository permissions for `<name>-candidate` and `<name>`; Cosign signing with an Azure Key Vault key (`azurekms://`), CD verifying with the committed public key; targets in order AKS with GitOps, Azure Container Apps, Azure Functions (zip in Blob Storage, staging slot swap), App Service, VM Scale Sets, each on all four CI systems before the next. GP Studio creates no Azure resources; `azure-permissions.md` lists them.
