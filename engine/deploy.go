@@ -85,6 +85,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	envs := deployEnvironments(cfg)
 	first := envs[0]
 	roleVar, clusterVar, serviceVar, urlVar := ev("AWS_DEPLOY_ROLE_ARN"), ev("ECS_CLUSTER"), ev("ECS_SERVICE"), ev("BASE_URL")
+	appIDVar, appKeySecret := ev("DEPLOY_APP_CLIENT_ID"), ev("DEPLOY_APP_PRIVATE_KEY")
 	script := func(name string) string { return brand.Dir + "/deploy/" + name }
 
 	orDefault := func(v, def string) string {
@@ -108,6 +109,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		cd.Namespace = orDefault(str("deploy.namespace"), p.Project)
 		cd.Port, _ = strconv.Atoi(fmt.Sprint(lookup(cfg, "deploy.port")))
 		cd.SyncStatus, _ = lookup(cfg, "deploy.sync_status").(bool)
+		cd.LockBranches, _ = lookup(cfg, "deploy.lock_branches").(bool)
 		cd.BranchPrefix = brand.Command + "-deploy/"
 		cd.RepoURL = "https://github.com/" + orDefault(str("ci.repository"), "<owner>/<name>") + ".git"
 		cd.ToolRefs = map[string]string{"kustomize": img("kustomize")}
@@ -154,7 +156,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	// needsRole: the environment's deploy job assumes a cloud role. ECS
 	// always (it changes the service); GitOps only to verify signatures.
 	needsRole := func(verify bool) bool { return !gitops || verify }
-	deployJob := func(env, title string, verify bool, needs []string, refFrom string) Job {
+	// locked: the environment's deploy branch only takes pushes from the
+	// deploy GitHub App, whose key only approved jobs of that environment get.
+	locked := func(e deployEnv) bool { return gitops && cd.LockBranches && e.approval }
+	deployJob := func(e deployEnv, verify bool, needs []string, refFrom string) Job {
+		env, title := e.name, e.title
 		j := Job{
 			ID: "deploy-" + env, Name: "Deploy to " + title, Purpose: "Deploy the image by digest to " + title + " and smoke test it",
 			Needs: needs, PublishOnly: !verify, Environment: env,
@@ -164,8 +170,13 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		if gitops {
 			j.Purpose = "Render " + title + "'s manifests with the image pinned by digest, commit them to " + cd.BranchPrefix + env + ", wait for " + cd.GitOpsTitle + ", smoke test"
 			// contents:write: push the deploy branch. The token is handed to the
-			// push step only; the checkout does not keep it.
+			// push step only; the checkout does not keep it. A locked branch is
+			// pushed with the deploy App's token instead, so the run's own
+			// token only reads.
 			j.Permissions = []string{"contents:write"}
+			if locked(e) {
+				j.Permissions = []string{"contents:read"}
+			}
 			if cd.SyncStatus {
 				j.Permissions = append(j.Permissions, "statuses:read")
 			}
@@ -240,8 +251,14 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			if verify {
 				source = EnvVar{Name: ev("SOURCE_COMMIT"), Output: "release.commit"}
 			}
+			push := EnvVar{Name: ev("PUSH_TOKEN"), Context: CtxToken}
+			if locked(e) {
+				j.Steps = append(j.Steps, Step{ID: "app-token", Name: "Get a push token from the deploy GitHub App (" + cd.BranchPrefix + env + " is locked to it)", Kind: StepAppToken,
+					With: map[string]string{"client_id_var": appIDVar, "private_key_secret": appKeySecret}})
+				push = EnvVar{Name: ev("PUSH_TOKEN"), Context: CtxAppToken}
+			}
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Render manifests and commit them to " + cd.BranchPrefix + env, Kind: StepRun, Tool: "kustomize",
-				Env: []EnvVar{{Name: "GITHUB_TOKEN", Context: CtxToken}, source},
+				Env: []EnvVar{push, source},
 				Run: `sh ` + script("gitops-deploy.sh") + " " + env + ` "$` + ev("IMAGE_REF") + `"`})
 			if cd.SyncStatus {
 				j.Steps = append(j.Steps, Step{ID: "sync", Name: "Wait for " + cd.GitOpsTitle + " to report " + title + " healthy", Kind: StepRun, Tool: "jq",
@@ -262,7 +279,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	}
 
 	// 2. The first environment, from CI, with the candidate.
-	deployFirst := deployJob(first.name, first.title, false, []string{"push-candidate"}, "push-candidate.ref")
+	deployFirst := deployJob(first, false, []string{"push-candidate"}, "push-candidate.ref")
 
 	// 3. Promote: copy the tested digest to the release repository unchanged,
 	// then sign it and attest the SBOM (the publish job's signing steps).
@@ -344,7 +361,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		if i > 0 {
 			needs = append(needs, deployJobs[i].ID) // the environment before it
 		}
-		j := deployJob(e.name, e.title, true, needs, "release.ref")
+		j := deployJob(e, true, needs, "release.ref")
 		cd.Jobs = append(cd.Jobs, j)
 		deployJobs = append(deployJobs, j)
 	}
@@ -358,6 +375,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	}
 	if smokeRule(cd) == "" {
 		p.Warnings = append(p.Warnings, "No smoke test: a deploy that starts but does not serve still promotes to the next environment. Set deploy.smoke_path.")
+	}
+	if gitops && !cd.LockBranches {
+		p.Warnings = append(p.Warnings, "deploy.lock_branches is off: anyone with write access to the repository can push a deploy branch and skip the approvals.")
 	}
 	if gitops && !cd.SyncStatus {
 		p.Warnings = append(p.Warnings, "deploy.sync_status is off: the pipeline does not wait for "+cd.GitOpsTitle+" to apply a release, so the smoke test may test the previous one and a failed rollout still promotes.")
@@ -384,7 +404,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " service, e.g. https://" + host + "; the runner must be able to reach it."})
 		}
-		env := Environment{Name: e.name, Title: e.title, Pipeline: e.pipeline, Approval: e.approval, Variables: vars}
+		env := Environment{Name: e.name, Title: e.title, Pipeline: e.pipeline, Approval: e.approval, Variables: vars, Locked: locked(e)}
+		if env.Locked {
+			env.Variables = append(env.Variables, Variable{appIDVar, "Client ID of the deploy GitHub App (see " + brand.Dir + "/kubernetes-setup.md, section 1)."})
+			env.Secrets = append(env.Secrets, Variable{appKeySecret, "Private key of the deploy GitHub App. Keep it in this environment only, never as a repository secret."})
+		}
 		if gitops {
 			env.Branch = cd.BranchPrefix + e.name
 			env.StatusContext = gitopsStatusContext(cd, p.Project, e.name)

@@ -8,6 +8,7 @@
 [[- else if eq .Context "trigger_commit" ]]${{ github.event.workflow_run.head_sha || github.sha }}
 [[- else if eq .Context "ref" ]]${{ github.ref }}
 [[- else if eq .Context "token" ]]${{ github.token }}
+[[- else if eq .Context "app_token" ]]${{ steps.app-token.outputs.token }}
 [[- else if .Context ]][[ fail (printf "unknown EnvVar context %q" .Context) ]]
 [[- else ]][[ quote .Value ]][[ end -]]
 [[- end -]]
@@ -127,6 +128,17 @@
           username: ${{ vars.[[ index .With "username_var" ]] }}
           password: ${{ secrets.[[ index .With "password_secret" ]] }}
 [[- end ]]
+[[- else if eq .Kind "app-token" ]]
+      - name: [[ quote .Name ]]
+        id: app-token
+        # A token of the deploy GitHub App, for this repository only, with
+        # contents: write; revoked when the job ends. Its key is a secret of
+        # this environment only, so the job gets it after the approval.
+        uses: [[ action "app-token" ]]
+        with:
+          client-id: ${{ vars.[[ index .With "client_id_var" ]] }}
+          private-key: ${{ secrets.[[ index .With "private_key_secret" ]] }}
+          permission-contents: write
 [[- else if eq .Kind "upload" ]]
       - name: [[ quote .Name ]]
 [[- if .PublishOnly ]]

@@ -1020,6 +1020,21 @@ func TestCustomEnvironments(t *testing.T) {
 	if fmt.Sprint(needs) != fmt.Sprint(wantNeeds) {
 		t.Errorf("CD needs %v, want %v", needs, wantNeeds)
 	}
+	// Branches of environments with required reviewers are locked to the
+	// deploy App: those jobs mint its token and do not get contents: write.
+	for _, j := range p.CD.Jobs {
+		if j.ID == "release" {
+			continue
+		}
+		hasApp := false
+		for _, s := range j.Steps {
+			hasApp = hasApp || s.Kind == engine.StepAppToken
+		}
+		wantLocked := j.ID == "deploy-uat" || j.ID == "deploy-prod"
+		if hasApp != wantLocked || strings.Contains(strings.Join(j.Permissions, ","), "contents:write") == wantLocked {
+			t.Errorf("%s: app token %v, permissions %v; locked should be %v", j.ID, hasApp, j.Permissions, wantLocked)
+		}
+	}
 	for _, j := range p.Jobs {
 		if j.ID == "promote" && strings.Join(j.Needs, ",") != "push-candidate,deploy-dev" {
 			t.Errorf("promote needs %v", j.Needs)

@@ -1,4 +1,4 @@
-GP Studio architecture: catalog-web                                        template set 0.8.0
+GP Studio architecture: catalog-web                                        template set 0.9.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -97,6 +97,7 @@ Deploy environments (variables are set on each, not in the repository)
    prod  CD, required reviewers, role deploy-prod, branch gpstudio-deploy/prod
          GPSTUDIO_AWS_DEPLOY_ROLE_ARN
 
+! deploy.lock_branches is off: anyone with write access to the repository can push a deploy branch and skip the approvals.
 ! deploy.sync_status is off: the pipeline does not wait for Flux to apply a release, so the smoke test may test the previous one and a failed rollout still promotes.
 ! GitHub repository (owner/name) not set: the role's trust policy in .gpstudio/aws-permissions.md shows <owner>/<name> to fill in. Set it in the settings to fill it in for you.
 ────────────────────────────────────────────────────────────────────────────

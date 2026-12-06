@@ -69,6 +69,7 @@ const (
 	CtxTriggerCommit = "trigger_commit" // CD: the commit CI built (when CI started CD), else this run's
 	CtxRef           = "ref"            // the branch or tag this run is for (refs/heads/...)
 	CtxToken         = "token"          // the run's own short-lived repository token
+	CtxAppToken      = "app_token"      // the token the job's app-token step minted
 )
 
 // Variable is a non-secret value configured in the CI system's settings.
@@ -105,6 +106,10 @@ const (
 	StepUpload        = "upload"
 	StepDownload      = "download"
 	StepRun           = "run"
+	// StepAppToken mints a short-lived GitHub App installation token with
+	// contents: write on this repository only (With: client_id_var,
+	// private_key_secret); steps read it through CtxAppToken.
+	StepAppToken = "app-token"
 )
 
 // Step is one action inside a job.
@@ -151,6 +156,7 @@ type CD struct {
 	Namespace    string
 	Port         int
 	SyncStatus   bool   // wait for the controller's commit status before the smoke test
+	LockBranches bool   // deploy branches of environments with approval are pushed by a GitHub App only
 	BranchPrefix string // deploy branches: BranchPrefix + environment name
 	RepoURL      string // the repository the controller reads, for the cluster setup
 }
@@ -218,10 +224,35 @@ type Environment struct {
 	Approval  bool       // a person approves each deploy
 	Identity  string     // cloud identity of its deploy job; empty when it needs none
 	Variables []Variable // set on the environment in the CI system
+	Secrets   []Variable // environment secrets
 	// GitOps targets: the branch the cluster applies, and the commit status
 	// the controller reports on it (StatusContext is a prefix for Flux).
 	Branch        string
 	StatusContext string
+	// Locked: only the deploy GitHub App may push Branch (a ruleset the team
+	// applies); the deploy job pushes with that App's token, not the run's.
+	Locked bool
+}
+
+// LockedList formats each locked environment with format, where %s is the
+// title, %n the name and %b the deploy branch, joined as prose.
+func (cd *CD) LockedList(format, conj string) string {
+	var w []string
+	for _, e := range cd.Locked() {
+		w = append(w, strings.NewReplacer("%s", e.Title, "%n", e.Name, "%b", e.Branch).Replace(format))
+	}
+	return joinWords(w, conj)
+}
+
+// Locked are the environments whose deploy branches only the deploy App may push.
+func (cd *CD) Locked() []Environment {
+	var out []Environment
+	for _, e := range cd.Environments {
+		if e.Locked {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // Gate is a quality gate enforced by a step.

@@ -1,4 +1,4 @@
-GP Studio architecture: ledger-api                                         template set 0.8.0
+GP Studio architecture: ledger-api                                         template set 0.9.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Java (Maven) · java 21
      runs on: pull requests and pushes to main; publishes only from main
@@ -51,23 +51,25 @@ CD   GP Studio CD, a separate workflow: after a successful CI run on a push to m
    • Commit whose manifests are deployed
    │
  2 Deploy to INT  (after release)  [environment int, approval]
-   permissions: contents:write, statuses:read, id-token:write, assumes deploy-int
+   permissions: contents:read, statuses:read, id-token:write, assumes deploy-int
    • Log in to AWS as the INT deploy role…
    • Check the image comes from the relea…
    • Log in to the release registry (pull… awscli 2.43.3
    • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
    • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Get a push token from the deploy Git…
    • Render manifests and commit them to … kustomize v5.8.3
    • Wait for Argo CD to report INT healt… jq 1.8.2          gate: not synced and healthy within 15 minutes = FAIL
    • Smoke test INT                                          gate: GET /health not 200 = FAIL
    │
  3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
-   permissions: contents:write, statuses:read, id-token:write, assumes deploy-prod
+   permissions: contents:read, statuses:read, id-token:write, assumes deploy-prod
    • Log in to AWS as the PROD deploy rol…
    • Check the image comes from the relea…
    • Log in to the release registry (pull… awscli 2.43.3
    • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
    • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Get a push token from the deploy Git…
    • Render manifests and commit them to … kustomize v5.8.3
    • Wait for Argo CD to report PROD heal… jq 1.8.2          gate: not synced and healthy within 15 minutes = FAIL
    • Smoke test PROD                                         gate: GET /health not 200 = FAIL
@@ -97,8 +99,8 @@ Deploy environments (variables are set on each, not in the repository)
    dev   CI, no approval, no cloud role, branch gpstudio-deploy/dev
          GPSTUDIO_BASE_URL
    int   CD, required reviewers, role deploy-int, branch gpstudio-deploy/int
-         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_BASE_URL
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_BASE_URL, GPSTUDIO_DEPLOY_APP_CLIENT_ID
    prod  CD, required reviewers, role deploy-prod, branch gpstudio-deploy/prod
-         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_BASE_URL
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_BASE_URL, GPSTUDIO_DEPLOY_APP_CLIENT_ID
 ────────────────────────────────────────────────────────────────────────────
 Files: 13 generated, 8 user-owned (created once, never overwritten)

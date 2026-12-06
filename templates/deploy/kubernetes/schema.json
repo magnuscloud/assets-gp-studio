@@ -70,6 +70,12 @@
       "minimum": 1,
       "maximum": 65535
     },
+    "lock_branches": {
+      "title": "Lock the deploy branches",
+      "description": "For environments with required reviewers, only a deploy GitHub App may push the deploy branch, so nobody can skip the approvals by pushing to it. The App's key is a secret of those environments only; kubernetes-setup.md has the App and the ruleset to create. Off: the run's own token pushes, and anyone with write access to the repository can push a deploy branch.",
+      "type": "boolean",
+      "default": true
+    },
     "sync_status": {
       "title": "Wait for the GitOps controller",
       "description": "After pushing a deploy, wait for Argo CD or Flux to report the release healthy on the deploy commit (a GitHub commit status), then smoke test. Needs the status reporting set up in the cluster (see kubernetes-setup.md). Off: the smoke test runs straight away and may test the previous release.",

@@ -34,7 +34,7 @@
    - `[[ .Name ]]`: [[ .Description ]]
 [[- end ]]
 [[- else ]]
-   No secrets or access keys are needed.
+   No repository secrets or access keys are needed.
 [[- end ]]
 [[- if .P.CD ]]
 [[- $prefix := .Brand.VarPrefix ]]
@@ -43,6 +43,12 @@
    - `[[ .Name ]]` ([[ .Title ]], deployed by [[ .Pipeline ]])[[ if .Approval ]]: add *Required reviewers* and turn on *Prevent self-review*[[ end ]].[[ if .Variables ]] Environment variables:[[ else ]] No variables.[[ end ]]
 [[- range .Variables ]]
      - `[[ .Name ]]`: [[ .Description ]]
+[[- end ]]
+[[- if .Secrets ]]
+     Environment secrets:
+[[- range .Secrets ]]
+     - `[[ .Name ]]`: [[ .Description ]]
+[[- end ]]
 [[- end ]]
 [[- end ]]
    Required reviewers on private repositories depend on your GitHub plan: check yours offers them before relying on the approvals.
@@ -66,7 +72,7 @@
 [[- if .P.CD ]]
 8. **Rolling back**: run [[ .Brand.Name ]] CD by hand (Actions → [[ .Brand.Name ]] CD → Run workflow) with an earlier release image `<registry>/[[ .P.Repository ]]@sha256:<digest>`. It goes through the same checks and approvals[[ if $gitops ]], with the manifests of `[[ .P.DefaultBranch ]]` as they are now[[ end ]].
 [[- if $gitops ]]
-9. **Set up the clusters** as `[[ .Brand.Dir ]]/kubernetes-setup.md` describes: [[ .P.CD.GitOpsTitle ]] watching `[[ .P.CD.BranchPrefix ]]<env>`[[ if .P.CD.SyncStatus ]], commit status reporting (the deploy jobs wait for it)[[ end ]], a ruleset protecting the deploy branches, and signature enforcement in [[ .P.CD.LaterTitles "and" ]].
+9. **Set up the clusters** as `[[ .Brand.Dir ]]/kubernetes-setup.md` describes: [[ .P.CD.GitOpsTitle ]] watching `[[ .P.CD.BranchPrefix ]]<env>`[[ if .P.CD.SyncStatus ]], commit status reporting (the deploy jobs wait for it)[[ end ]][[ if .P.CD.Locked ]], the deploy GitHub App and the ruleset that locks [[ .P.CD.LockedList "`%b`" "and" ]] to it (until both exist, those deploys fail)[[ else ]], a ruleset protecting the deploy branches[[ end ]], and signature enforcement in [[ .P.CD.LaterTitles "and" ]].
 [[- else ]]
 9. **Keep the IaC away from the image**: the code that owns each ECS service must ignore its task definition (see `[[ .Brand.Dir ]]/aws-permissions.md`), or its next run rolls the image back.
 [[- end ]]

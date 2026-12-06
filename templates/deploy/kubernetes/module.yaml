@@ -1,6 +1,6 @@
 id: kubernetes
 kind: deploy
-version: 0.3.0
+version: 0.4.0
 title: Kubernetes with GitOps (Amazon EKS; Argo CD or Flux)
 # Images come from ECR (cluster nodes pull with their own role); CD verifies
 # signatures before every environment after the first, as for ECS.
@@ -37,8 +37,10 @@ features:
 
 # Start-page "Using it well" tips (see catalog.yaml tips).
 tips:
-  - title: Protect the deploy branches.
+  - title: Lock the deploy branches.
     text: >-
-      The cluster runs whatever gpstudio-deploy/<env> holds. Add a ruleset
-      that blocks force pushes and deletions, and enforce signatures in the
-      cluster as well (the Kyverno policy in kubernetes-setup.md).
+      The cluster runs whatever gpstudio-deploy/<env> holds. By default, only
+      a deploy GitHub App, whose key the approved environments keep, may push
+      the branches of environments with required reviewers: create the App
+      and the ruleset from kubernetes-setup.md. Enforce signatures in the
+      cluster as well (the Kyverno policy there).
