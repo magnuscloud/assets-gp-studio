@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, BROWSER_EDITION, type ChangeSet } from "./api";
+import ReviewApply from "./ReviewApply";
 
 interface Props {
   repoId: string; // an id from /api/repos; never a path
@@ -9,16 +10,6 @@ interface Props {
   onAdopt?: () => void; // adopt the golden path instead (Generate)
 }
 
-/** A unified diff with added and removed lines coloured. */
-function Diff({ text }: { text: string }) {
-  return (
-    <div className="evidence diff-view">
-      {text.split("\n").map((l, i) => (
-        <div key={i} className={l.startsWith("@@") ? "d-h" : l.startsWith("+") && !l.startsWith("+++") ? "d-a" : l.startsWith("-") && !l.startsWith("---") ? "d-d" : ""}>{l || " "}</div>
-      ))}
-    </div>
-  );
-}
 
 /**
  * Modernize (UI-4): fixes for an existing pipeline as one change set. Pick the
@@ -30,8 +21,6 @@ export default function ModernizeView({ repoId, name, dir, onAssess, onAdopt }: 
   const [all, setAll] = useState<ChangeSet>(); // every fixable control, for the choice list
   const [cs, setCs] = useState<ChangeSet>(); // the change set for the chosen controls
   const [chosen, setChosen] = useState<Set<string>>();
-  const [file, setFile] = useState(0);
-  const [reviewed, setReviewed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [done, setDone] = useState<string[]>();
@@ -44,8 +33,6 @@ export default function ModernizeView({ repoId, name, dir, onAssess, onAdopt }: 
       setAll(x);
       setCs(x);
       setChosen(new Set(fixControls(x)));
-      setFile(0);
-      setReviewed(false);
     } catch (e: any) {
       setError(String(e?.message ?? e));
     } finally {
@@ -63,8 +50,6 @@ export default function ModernizeView({ repoId, name, dir, onAssess, onAdopt }: 
 
   const choose = async (next: Set<string>) => {
     setChosen(next);
-    setReviewed(false);
-    setFile(0);
     if (next.size === 0) { setCs(undefined); return; }
     setBusy(true);
     setError(undefined);
@@ -110,7 +95,6 @@ export default function ModernizeView({ repoId, name, dir, onAssess, onAdopt }: 
     );
   }
 
-  const f = cs?.files[file];
   return (
     <section className="modernize" aria-label={`Modernize ${name}`}>
       <div className="assess-head">
@@ -156,33 +140,20 @@ export default function ModernizeView({ repoId, name, dir, onAssess, onAdopt }: 
               <p className="muted">Choose at least one fix to see its changes.</p>
             ) : (
               <>
-                <div className="np-filters">
-                  <b>Review changes</b>
-                  <span className="muted small">{cs.files.length} file{cs.files.length === 1 ? "" : "s"} · nothing is written until you apply</span>
-                </div>
-                <div className="mod-files">
-                  {cs.files.map((x, i) => (
-                    <button key={x.path} className={i === file ? "cur" : ""} onClick={() => setFile(i)}><code>{x.path}</code> <span className="muted small">{x.fixes.length} fix{x.fixes.length === 1 ? "" : "es"}</span></button>
-                  ))}
-                </div>
-                {f && (
-                  <>
-                    <ul className="plain small">{f.fixes.map((x, i) => <li key={i}><code>{x.control}</code> {x.line ? <span className="muted">line {x.line}:</span> : null} {x.summary}</li>)}</ul>
-                    <Diff text={f.diff} />
-                  </>
-                )}
-                {(cs.notes?.length ?? 0) > 0 && <div className="warnings">{cs.notes!.map((n, i) => <p key={i}>{n}</p>)}</div>}
-                {cs.writable ? (
-                  <div className="savebar">
-                    <label className="status"><input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} /> I reviewed every file's changes</label>
-                    <button className="primary" disabled={!reviewed || busy} onClick={apply}>{busy ? "Working…" : `Apply ${cs.files.length} file${cs.files.length === 1 ? "" : "s"}`}</button>
-                  </div>
-                ) : (
-                  <div className="callout">
-                    This folder was named on the command line, so the UI only shows the changes. To apply them, run{" "}
-                    <code>gpstudio modernize --dir {dir ?? "<folder>"} --apply</code>, or put the repository inside the output folder.
-                  </div>
-                )}
+                <ReviewApply
+                  key={cs.id}
+                  files={cs.files.map((x) => ({
+                    path: x.path, status: "update", diff: x.diff, count: `${x.fixes.length} fix${x.fixes.length === 1 ? "" : "es"}`,
+                    detail: <ul className="plain small">{x.fixes.map((fx, i) => <li key={i}><code>{fx.control}</code> {fx.line ? <span className="muted">line {fx.line}:</span> : null} {fx.summary}</li>)}</ul>,
+                  }))}
+                  intro={(cs.notes?.length ?? 0) > 0 && <div className="warnings">{cs.notes!.map((n, i) => <p key={i}>{n}</p>)}</div>}
+                  writable={cs.writable}
+                  readOnly={<>This folder was named on the command line, so the UI only shows the changes. To apply them, run <code>gpstudio modernize --dir {dir ?? "<folder>"} --apply</code>, or put the repository inside the output folder.</>}
+                  applyLabel={`Apply ${cs.files.length} file${cs.files.length === 1 ? "" : "s"}`}
+                  busy={busy}
+                  onApply={apply}
+                  patchName={`${name}-modernize.patch`}
+                />
               </>
             )}
           </div>

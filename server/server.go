@@ -53,6 +53,8 @@ type Server struct {
 	// demoBase holds working copies of the sample existing pipelines ("" = no samples).
 	demoBase string
 	demoMu   sync.Mutex
+	// summaries remembers the last Assess numbers per folder (user cache).
+	summaries summaryStore
 }
 
 // WritePerProject makes the server write each project into its own
@@ -522,6 +524,10 @@ func (s *Server) projects(w http.ResponseWriter, _ *http.Request) {
 				list[i].Modules = s.cat.ModuleTitles(cfg)
 			}
 			s.cat.Status(&list[i])
+		}
+		sums := s.summaries.load()
+		for i := range list {
+			list[i].LastAssess = s.summaries.lookup(sums, list[i].Dir)
 		}
 	} else {
 		list = []engine.SavedProject{}

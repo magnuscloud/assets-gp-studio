@@ -162,7 +162,10 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   **+ Add repository**, and four **sample pipelines** (GitHub Actions,
   GitLab CI, Azure DevOps, Jenkins) to try them on: the tool works on a copy
   in your user cache folder, and **Reset** puts a sample back. Checking only
-  reads files. The top bar has **Home**
+  reads files; Assess numbers are remembered in your user cache folder so the
+  next start shows them. Generate, Modernize and Migrate share one review
+  step: the files with their diffs, **Download patch** (Modernize and
+  Migrate), a tick for "I reviewed", then apply. The top bar has **Home**
   (the start page), **Supported** (what this version supports and what comes
   next, by CI system, language, cloud, registry and deploy target, read from
   the template catalog), **Settings** (starting settings, the Assess control

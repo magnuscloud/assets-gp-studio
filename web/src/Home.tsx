@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type AssessReport, type AvailableSection, type ChangeSet, type Config, type Repo, type Sample, type SavedProject } from "./api";
+import { api, type AssessReport, type AssessSummary, type AvailableSection, type ChangeSet, type Config, type Repo, type Sample, type SavedProject } from "./api";
 import { AddRepo } from "./Repos";
 import NewPipeline from "./NewPipeline";
 import { MODULES, type Module } from "./Modules";
@@ -44,7 +44,7 @@ const when = (iso?: string | number) => {
 };
 
 /** A row on the Assess, Modernize and Migrate pages: a repository or a saved pipeline. */
-interface Row { id: string; name: string; dir: string; ci?: string; kind: "repo" | "project" | "demo"; repo?: Repo }
+interface Row { id: string; name: string; dir: string; ci?: string; kind: "repo" | "project" | "demo"; repo?: Repo; last?: AssessSummary }
 
 /** What a module page shows for one row; kept in this browser tab so "last run" survives moving between pages. */
 interface Summary { at: number; error?: string; level?: number; level_title?: string; score?: number; coverage?: number; fixes?: number; files?: number; skipped?: number }
@@ -231,8 +231,8 @@ const COPY: Record<RepoModule, { action: string; empty: string; sample: string }
 function RepoModulePage({ module, available, repos, projects, busy, onRepoModule, onProjectModule, onReposChanged, onPage }: Props & { module: RepoModule }) {
   const ci = available.find((a) => a.section === "ci")?.modules ?? [];
   const rows: Row[] = [
-    ...repos.map((r): Row => ({ id: r.id, name: r.name, dir: r.dir, ci: r.ci, kind: r.demo ? "demo" : "repo", repo: r })),
-    ...projects.filter((p) => p.name).map((p): Row => ({ id: `project:${p.name}`, name: p.name, dir: p.dir, ci: ci.find((m) => m.title === p.modules?.ci)?.id, kind: "project" })),
+    ...repos.map((r): Row => ({ id: r.id, name: r.name, dir: r.dir, ci: r.ci, kind: r.demo ? "demo" : "repo", repo: r, last: r.last_assess })),
+    ...projects.filter((p) => p.name).map((p): Row => ({ id: `project:${p.name}`, name: p.name, dir: p.dir, ci: ci.find((m) => m.title === p.modules?.ci)?.id, kind: "project", last: p.last_assess })),
   ];
   const mine = rows.filter((r) => r.kind !== "demo");
   const samples = rows.filter((r) => r.kind === "demo");
@@ -264,8 +264,11 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
   };
   // Fill in rows never checked in this browser tab. Assess and Modernize only read.
   const ids = rows.map((r) => r.id).join("|");
-  // Samples are checked only once they are shown.
-  useEffect(() => { rows.filter((r) => (showSamples || r.kind !== "demo") && !loadCache()[key(module, r)]).forEach(run); }, [module, ids, showSamples]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What the tool remembers from earlier runs (Assess numbers only), used when this tab has not checked a row yet.
+  const remembered = (r: Row): Summary | undefined =>
+    module !== "modernize" && r.last ? { at: Date.parse(r.last.at), level: r.last.level, level_title: r.last.level_title, score: r.last.score, coverage: r.last.coverage } : undefined;
+  // Check rows nothing is known about yet; samples only once they are shown.
+  useEffect(() => { rows.filter((r) => (showSamples || r.kind !== "demo") && !loadCache()[key(module, r)] && !remembered(r)).forEach(run); }, [module, ids, showSamples]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = (r: Row) => (r.kind !== "project" && r.repo ? onRepoModule(module, r.repo) : onProjectModule(module, r.name));
   const reset = async (r: Row) => {
@@ -277,7 +280,7 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
     await run(r);
     onReposChanged?.();
   };
-  const cell = (r: Row) => sums[key(module, r)];
+  const cell = (r: Row) => sums[key(module, r)] ?? remembered(r);
   const pending = (r: Row) => running.has(r.id) && !cell(r);
   const err = (s?: Summary) => s?.error && <span className="muted small" title={s.error}>{/no pipeline|nothing to/i.test(s.error) ? "no pipeline found" : "could not read"}</span>;
 
@@ -364,7 +367,7 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
           {showSamples && table(samples)}
         </>
       )}
-      <p className="muted small">Checking only reads files: nothing is run, sent or changed. Results are kept in this browser tab.</p>
+      <p className="muted small">Checking only reads files: nothing is run, sent or changed. Assess results are remembered (numbers only, in your user cache folder) so the next start shows them.</p>
     </section>
   );
 }

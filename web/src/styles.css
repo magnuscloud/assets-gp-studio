@@ -388,12 +388,6 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .file-pick label.link { cursor: pointer; color: var(--accent); text-decoration: underline; }
 .fix-list li { padding: 4px 0; border-bottom: 1px solid var(--line); }
 .fix-list li:last-child { border-bottom: 0; }
-.mod-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.mod-files button { padding: 4px 10px; }
-.mod-files button.cur { border-color: var(--accent); background: var(--add); }
-.diff-view .d-a { background: var(--add); }
-.diff-view .d-d { background: var(--fail-bg); }
-.diff-view .d-h { background: var(--cloud); color: #1e3a8a; }
 .modernize .savebar { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
 
 /* Migrate (UI-5) */
@@ -401,8 +395,7 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .migrate-stats > button { margin-left: auto; }
 .migrate .np-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
 .mark.st-keep, .mark.st-unchanged { color: var(--muted); }
-.migrate .diff-view { max-height: 460px; overflow: auto; }
-.migrate h3 { margin-top: 18px; }
+.migrate .migrate h3 { margin-top: 18px; }
 
 /* Add repository */
 .repo-add { margin: 10px 0 14px; max-width: 760px; }
@@ -441,3 +434,12 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .module-page .projects-head { margin-top: 22px; }
 .module-page .projects-head h3 { white-space: nowrap; }
 .projects-head button.fold { font: inherit; font-weight: 700; color: inherit; text-decoration: none; padding: 0; }
+
+/* Shared review-and-apply step (Generate, Modernize, Migrate) */
+.review-apply .files { grid-template-columns: minmax(220px, 34%) minmax(0, 1fr); min-height: 360px; }
+.review-apply .tree li .fpath { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-apply .diff { max-height: 520px; }
+.ra-detail { padding: 8px 12px 0; border-bottom: 1px solid var(--line); }
+.ra-detail ul { margin: 0 0 8px; }
+.ra-empty { padding: 12px; }
+.ra-bar .status { display: flex; flex-wrap: wrap; gap: 6px 18px; }

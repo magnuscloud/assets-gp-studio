@@ -214,6 +214,9 @@ func (s *Server) assess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep.Repo = filepath.Base(dir)
+	if req.Profile == "" && req.Exceptions == "" {
+		s.summaries.remember(dir, rep) // the standard view only, so pages compare like with like
+	}
 	if rep.Suggested, err = engine.SuggestSettings(dir, rep); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
