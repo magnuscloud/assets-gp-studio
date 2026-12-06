@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Config, Sample, SavedProject } from "./api";
 import { SecondaryCards } from "./Modules";
 
@@ -22,6 +23,12 @@ interface Props {
   onGuide: () => void;
 }
 
+// Starter samples start folded; the choice is remembered in this browser.
+const SAMPLES_KEY = "gpstudio-samples-open";
+const readSamplesOpen = () => {
+  try { return localStorage.getItem(SAMPLES_KEY) === "1"; } catch { return false; }
+};
+
 const when = (iso?: string) => {
   if (!iso) return "";
   const d = new Date(iso);
@@ -34,6 +41,11 @@ const when = (iso?: string) => {
  * Modernize, Migrate) follow in a smaller area. The guide is its own page.
  */
 export default function Home({ name, samples, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
+  const [samplesOpen, setSamplesOpen] = useState(readSamplesOpen);
+  const toggleSamples = (open: boolean) => {
+    setSamplesOpen(open);
+    try { localStorage.setItem(SAMPLES_KEY, open ? "1" : "0"); } catch { /* storage off: still works for this visit */ }
+  };
 
   return (
     <section className="home" aria-label="Start">
@@ -112,11 +124,11 @@ export default function Home({ name, samples, onSample, projects, defaults, defa
       {projects.length > 0 && <p className="muted small">Folder: <code>{folder}</code></p>}
 
       {samples.length > 0 && (
-        <div className="samples">
-          <div className="projects-head">
-            <h3>Starter samples</h3>
+        <details className="samples" open={samplesOpen} onToggle={(e) => toggleSamples(e.currentTarget.open)}>
+          <summary className="projects-head">
+            <h3>Starter samples <span className="muted">({samples.length})</span></h3>
             <span className="muted small">Ready-made settings with example values. Open one to see every choice and preview the pipeline; nothing is saved until you press Save.</span>
-          </div>
+          </summary>
           <div className="sample-grid">
             {samples.map((s) => (
               <div key={s.id} className="sample">
@@ -127,7 +139,7 @@ export default function Home({ name, samples, onSample, projects, defaults, defa
               </div>
             ))}
           </div>
-        </div>
+        </details>
       )}
 
       <SecondaryCards />

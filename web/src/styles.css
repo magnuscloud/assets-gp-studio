@@ -302,3 +302,7 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .secondary-card h4 { margin: 0 0 6px; }
 .secondary-card p { margin: 0 0 6px; line-height: 1.45; }
 @media (max-width: 960px) { .secondary-grid { grid-template-columns: 1fr; } }
+details.samples > summary { cursor: pointer; list-style: none; }
+details.samples > summary::-webkit-details-marker { display: none; }
+details.samples > summary h3::before { content: "▸"; display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
+details.samples[open] > summary h3::before { transform: rotate(90deg); }
