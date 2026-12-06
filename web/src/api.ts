@@ -60,7 +60,11 @@ export interface Pipeline {
   Language: { ID: string; Title: string; Version: string };
   Cloud: { ID: string; Title: string; Version: string };
   Registry: string;
+  RegistryLogin: string;
   RegistryHost: string;
+  RegistryHostVar: string;
+  Repository: string;
+  RepositoryVar: string;
   Mirrors: { From: string; To: string }[] | null;
   Runtime: { Name: string; Version: string };
   Variables: { Name: string; Description: string }[] | null;

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import React, { useMemo, useState } from "react";
 import type { Job, Pipeline } from "./api";
+import ArchDiagram, { normalize, signingKey } from "./ArchDiagram";
 
 const HIDDEN_KINDS = new Set(["checkout", "upload", "download"]);
 
@@ -35,23 +36,49 @@ function JobCard({ job, branch }: { job: Job; branch: string }) {
   );
 }
 
-/** Groups jobs into columns by dependency depth, so the diagram reads left to right. */
-function columns(jobs: Job[]): Job[][] {
-  const depth: Record<string, number> = {};
-  const d = (j: Job): number => {
-    if (depth[j.ID] !== undefined) return depth[j.ID];
-    const needs = (j.Needs ?? []).map((n) => jobs.find((x) => x.ID === n)).filter(Boolean) as Job[];
-    return (depth[j.ID] = needs.length ? Math.max(...needs.map(d)) + 1 : 0);
-  };
-  const cols: Job[][] = [];
-  jobs.forEach((j) => (cols[d(j)] ??= []).push(j));
-  return cols;
+/** What the selected box stands for, in full. */
+function Details({ pipeline: p, selected }: { pipeline: Pipeline; selected: string | null }) {
+  if (!selected) return <div className="panel"><p className="muted">Click a box in the diagram to see its details.</p></div>;
+  if (selected.startsWith("job:")) {
+    const j = p.Jobs.find((x) => "job:" + x.ID === selected);
+    return j ? <JobCard job={j} branch={p.DefaultBranch} /> : null;
+  }
+  const panel = (title: string, body: React.ReactNode) => <div className="panel detail"><h4>{title}</h4>{body}</div>;
+  switch (selected) {
+    case "source":
+      return panel("Source repository", <p>{p.CI.Title} runs the pipeline on pull requests and on pushes to <code>{p.DefaultBranch}</code>. Pull requests run every job up to the image scan; only pushes to <code>{p.DefaultBranch}</code> publish and sign.</p>);
+    case "registry":
+      return panel(p.Registry, <>
+        {p.RegistryHost && <p>Host: <code>{p.RegistryHost}</code></p>}
+        {!p.RegistryHost && p.RegistryHostVar && <p>Host: read from the CI variable <code>{p.RegistryHostVar}</code></p>}
+        {p.Repository && <p>Repository: <code>{p.Repository}</code></p>}
+        {!p.Repository && p.RepositoryVar && <p>Repository: read from the CI variable <code>{p.RepositoryVar}</code></p>}
+        <p>{p.RegistryLogin === "ecr" ? "The publish job logs in with the short-lived OIDC session; no stored keys." : "The publish job logs in with a robot account token kept in a CI secret."}</p>
+        <p className="muted">The image is pushed and referenced by digest{p.Artifacts.some((a) => a.Name === "Signature") ? ", then signed" : ""}{p.Artifacts.some((a) => a.Name === "SBOM") ? " with the SBOM attached as a signed attestation" : ""}.</p>
+      </>);
+    case "key":
+      return panel("Signing key", <p>Cosign signs through KMS with <code>{signingKey(p)}</code>. The private key never leaves KMS; only the CI identity may use it.</p>);
+    case "mirror":
+      return panel("Image mirror", <>
+        <p>Scanner and base images are pulled through the mirror; digests stay the same.</p>
+        <ul>{(p.Mirrors ?? []).map((m) => <li key={m.From}><code>{m.From}</code> → <code>{m.To}</code></li>)}</ul>
+      </>);
+    case "cd":
+      return panel("CD", <p className="muted">Not generated yet (milestone B). Deploys will verify the signature by digest before they run.</p>);
+  }
+  const id = (p.Identities ?? []).find((x) => "role:" + x.Name === selected);
+  if (!id) return null;
+  return panel(`${id.Cloud}: ${id.Name}`, <>
+    <p>Used by <i>{id.UsedBy}</i>.</p>
+    <p className="muted">Trust: {id.Trust}</p>
+    <ul>{id.Permissions.map((x) => <li key={x}>{x}</li>)}</ul>
+  </>);
 }
 
 export default function Architecture({ pipeline, text }: { pipeline: Pipeline; text: string }) {
   const [showText, setShowText] = useState(false);
-  const p = pipeline;
-  const cols = columns(p.Jobs);
+  const p = useMemo(() => normalize(pipeline), [pipeline]);
+  const [selected, setSelected] = useState<string | null>(p.Jobs.find((j) => j.Identity) ? "job:" + p.Jobs.find((j) => j.Identity)!.ID : p.Jobs[0] ? "job:" + p.Jobs[0].ID : null);
   return (
     <section aria-label="Pipeline architecture">
       <div className="arch-head">
@@ -69,26 +96,26 @@ export default function Architecture({ pipeline, text }: { pipeline: Pipeline; t
         <pre className="arch-text">{text}</pre>
       ) : (
         <>
-          <div className="flow">
-            {cols.map((col, i) => (
-              <div className="flow-col-wrap" key={i}>
-                {i > 0 && <div className="arrow" aria-hidden>→</div>}
-                <div className="flow-col">{col.map((j) => <JobCard key={j.ID} job={j} branch={p.DefaultBranch} />)}</div>
-              </div>
-            ))}
-            <div className="flow-col-wrap">
-              <div className="arrow" aria-hidden>→</div>
-              <div className="flow-col">
-                <article className="job job-registry" aria-label="Registry">
-                  <h3>{p.Registry}</h3>
-                  {p.RegistryHost && <p className="muted"><code>{p.RegistryHost}</code></p>}
-                  <p className="purpose">Image by digest{p.Artifacts.some((a) => a.Name === "Signature") ? ", signed" : ""}{p.Artifacts.some((a) => a.Name === "SBOM") ? ", SBOM attested" : ""}</p>
-                </article>
-                <article className="job job-future" aria-label="CD (not generated yet)">
-                  <h3>CD</h3>
-                  <p className="purpose">Not generated yet (milestone B): verify signature, then deploy.</p>
-                </article>
-              </div>
+          <ArchDiagram pipeline={p} selected={selected} onSelect={(id) => setSelected(id === selected ? null : id)} />
+
+          <div className="arch-details">
+            <div aria-live="polite">
+              <Details pipeline={p} selected={selected} />
+            </div>
+            <div className="panel">
+              <h4>Quality gates</h4>
+              <table className="gates">
+                <thead><tr><th>Stage</th><th>Tool</th><th>Fails on</th><th>Mode</th></tr></thead>
+                <tbody>
+                  {p.Gates.map((g) => (
+                    <tr key={g.Stage + g.Tool}>
+                      <td>{g.Stage}</td><td className="tool">{g.Tool}</td><td>{g.Rule}</td>
+                      <td><span className={`gate ${g.Enforce ? "gate-fail" : "gate-warn"}`}>{g.Enforce ? "FAIL" : "WARN"}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {p.Gates.length === 0 && <p className="muted">No quality gates.</p>}
             </div>
           </div>
 
