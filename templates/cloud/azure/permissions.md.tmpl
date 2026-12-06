@@ -1,0 +1,114 @@
+[[- $acr := eq .P.RegistryLogin "acr" -]]
+[[- $gitops := and .P.CD .P.CD.IsGitOps -]]
+[[- $root := . -]]
+# Azure access needed by the [[ .P.Project ]] pipeline
+
+[[ .Brand.Name ]] creates nothing in Azure. The pipeline expects these resources
+to exist already, created by the infrastructure-as-code that owns your Azure
+subscriptions. This page lists exactly what that code must provide. Replace
+the values in angle brackets; no subscription or object IDs are written here.
+
+Every identity below is a **user-assigned managed identity** with one
+**federated credential** (Microsoft Entra workload identity federation): the
+pipeline signs in with [[ .P.CI.Title ]]'s short-lived OIDC token, so no client
+secret or certificate exists anywhere.
+
+| Resource | Needed for | Value the pipeline uses |
+|---|---|---|
+| Managed identity for CI (`ci-push`) | [[ if $acr ]]push to ACR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Key Vault[[ end ]] | repository variable `[[ index .P.Variables 0 | varName ]]` (client ID) |
+[[- if $acr ]]
+[[- if .P.CD ]]
+| Azure Container Registry `[[ .P.RegistryHost ]]`, repositories `[[ .Repository ]]-candidate` and `[[ .Repository ]]` | candidates, deployed to [[ .P.CD.First.Title ]]; released images, deployed to [[ .P.CD.LaterTitles "and" ]] | the name, written into the workflow |
+[[- else ]]
+| Azure Container Registry `[[ .P.RegistryHost ]]`, repository `[[ .Repository ]]` | image storage | the name, written into the workflow |
+[[- end ]]
+[[- end ]]
+[[- if .Security.sign ]]
+| Key Vault `[[ .Cloud.key_vault ]]`, key `[[ .Cloud.signing_key ]]` | Cosign signatures | the names, written into the workflow |
+[[- end ]]
+[[- if .P.CD ]]
+[[- range .P.CD.Environments ]]
+| [[ .Title ]]: existing AKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; managed identity `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the GitHub environment `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- end ]]
+[[- end ]]
+[[- if not .Cloud.tenant_id ]]
+
+The tenant is left blank in the settings: set the repository variable
+`[[ .Brand.VarPrefix ]]_AZURE_TENANT_ID` to the Directory (tenant) ID.
+[[- end ]]
+
+## Federated credentials
+
+Issuer `[[ .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`. Each subject must match
+exactly; Entra allows no wildcards[[ if .RepoBlank ]] (fill in `[[ .RepoPlaceholder ]]`)[[ end ]].
+
+| Managed identity | Subject | Used by |
+|---|---|---|
+[[- range .P.Identities ]]
+| `[[ .Name ]]` | `[[ .Subject ]]` | [[ .UsedBy ]] |
+[[- end ]]
+
+For example, with the Azure CLI:
+
+```sh
+az identity federated-credential create --resource-group <RESOURCE_GROUP> \
+  --identity-name <IDENTITY> --name github-[[ .P.Project ]] \
+  --issuer [[ .OIDC.Issuer ]] --audiences [[ .OIDC.Audience ]] \
+  --subject '<SUBJECT FROM THE TABLE>'
+```
+
+## Role assignments
+
+[[- range .P.Identities ]]
+
+### [[ .Name ]]
+
+[[ range .Permissions ]]- [[ . ]]
+[[ end ]]
+[[- end ]]
+[[- if $acr ]]
+
+### Repository permissions in ACR
+
+Set the registry's role assignment permissions mode to **RBAC Registry + ABAC
+Repository Permissions**, then assign the repository-scoped built-in roles
+with a condition on the repository name
+(https://learn.microsoft.com/azure/container-registry/container-registry-rbac-abac-repository-permissions).
+Without ABAC, a role on the registry covers every repository in it.
+
+- CI identity: **Container Registry Repository Writer**, condition: repository
+  name is `[[ .Repository ]]`[[ if .P.CD ]] or `[[ .Repository ]]-candidate`[[ end ]].
+
+Pull-only identities (deploy identities, AKS kubelet identities) get
+**Container Registry Repository Reader** with the same kind of condition, on
+`[[ .Repository ]]` only ([[ if .P.CD ]]the [[ .P.CD.First.Title ]] cluster: `[[ .Repository ]]-candidate`[[ end ]]).
+Keep the registry's admin user off. Turn on soft delete and, if your SKU
+allows, retention for untagged manifests; give `[[ .Repository ]]-candidate` a purge
+task for images older than 30 days.
+[[- end ]]
+[[- if .Security.sign ]]
+
+## Key Vault signing key
+
+- Key type EC, curve P-256, operations `sign` and `verify`; Premium vault for an
+  HSM-protected key. Name `[[ .Cloud.signing_key ]]` in `[[ .Cloud.key_vault ]]`.
+- Azure RBAC permission model on the vault. The CI identity gets **Key Vault
+  Crypto User** on this key only (scope `<VAULT_ID>/keys/[[ .Cloud.signing_key ]]`).
+- Cosign reads the key with the federated token
+  (`azurekms://[[ .Cloud.key_vault ]].vault.azure.net/[[ .Cloud.signing_key ]]`).
+[[- if .P.CD ]]
+- CD verifies with the public key committed as `[[ .Brand.Dir ]]/cosign.pub`, so
+  deploy identities need no vault access. After rotating the key, commit
+  the new public key.
+[[- end ]]
+[[- end ]]
+[[- if $gitops ]]
+
+## AKS clusters
+
+[[ .P.CD.GitOpsTitle ]] runs in each cluster and applies its deploy branch, so no
+identity here has cluster access. Give each cluster's **kubelet identity**
+Container Registry Repository Reader on the repository it runs
+([[ .P.CD.First.Title ]]: `[[ .Repository ]]-candidate`; [[ .P.CD.LaterTitles "and" ]]: `[[ .Repository ]]`), as above.
+See `[[ .Brand.Dir ]]/kubernetes-setup.md` for the Git side.
+[[- end ]]

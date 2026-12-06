@@ -294,9 +294,23 @@ func TestAllCombinationsGenerate(t *testing.T) {
 			for _, cl := range c.ModuleIDs("cloud") {
 				for _, reg := range c.ModuleIDs("registry") {
 					for _, sign := range []string{"true", "false"} {
+						if m, _ := c.Module("registry", reg); m != nil && m.RequiresCloud != "" && m.RequiresCloud != cl {
+							continue // refused by design (registry.type needs its cloud)
+						}
+						if cl == "azure" && ci != "github-actions" {
+							continue // Azure is GitHub Actions only so far
+						}
+						cloud := "cloud: {provider: aws, region: eu-west-1}"
+						if cl == "azure" {
+							cloud = "cloud: {provider: azure, tenant_id: 00000000-0000-4000-8000-0000000000aa, key_vault: example-kv}"
+						}
 						cfg := "project: {name: combo}\nci: {system: " + ci + ", repository: example-org/combo}\nlanguage: {id: " + lang + "}\n" +
-							"cloud: {provider: " + cl + ", region: eu-west-1}\nsecurity: {sign: " + sign + "}\nregistry: {type: " + reg
-						if reg != "ecr" {
+							cloud + "\nsecurity: {sign: " + sign + "}\nregistry: {type: " + reg
+						switch reg {
+						case "ecr":
+						case "acr":
+							cfg += ", name: exampleregistry"
+						default:
 							cfg += ", host: registry.example.com, repository: team/combo"
 						}
 						cfg += "}\n"

@@ -1,0 +1,49 @@
+GP Studio architecture: ledger-svc                                         template set 0.24.0
+────────────────────────────────────────────────────────────────────────────
+CI   GitHub Actions · Java (Maven) · java 21
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: contents:read, no cloud access
+   • Set up Java 21
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: contents:read, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: contents:read, no cloud access
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 4 Publish and sign  (after image)  [main only]
+   permissions: contents:read, id-token:write, assumes ci-push
+   • Log in to Azure (OIDC federated cred…
+   • Log in to Azure Container Registry (… azcli 2.94.0
+   • Push image
+   • Renew the Azure token (OIDC)
+   • Sign image (Cosign, Azure Key Vault … cosign v3.1.1
+   • Attest SBOM (Cosign)                  cosign v3.1.1
+
+Output
+   Container image  finance/ledger in Azure Container Registry (exampleapps.azurecr.io), referenced by digest
+   SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
+   Signature        Cosign, key in Azure Key Vault key gpstudio-cosign in example-signing-kv, no public transparency log
+
+Identities
+   ci-push (Azure managed identity), used by: publish
+     trust: OIDC: example-org/ledger-svc, branch main only
+     can:   Container Registry Repository Writer on repository finance/ledger only (ABAC condition), in exampleapps.azurecr.io; Key Vault Crypto User on the key gpstudio-cosign in example-signing-kv only
+
+CI variables to set (not secrets)
+   GPSTUDIO_AZURE_TENANT_ID
+   GPSTUDIO_AZURE_CI_CLIENT_ID
+
+CD   none: no deploy target chosen. With one, CD verifies the signature by digest, then deploys.
+────────────────────────────────────────────────────────────────────────────
+Files: 8 generated, 2 user-owned (created once, never overwritten)

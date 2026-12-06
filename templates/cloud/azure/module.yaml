@@ -1,0 +1,24 @@
+id: azure
+kind: cloud
+version: 0.1.0
+title: Microsoft Azure
+files:
+  # GP Studio generates no infrastructure code: the Azure resources come from
+  # the IaC that owns the subscriptions. This page lists what that code must provide.
+  - path: "{{dir}}/azure-permissions.md"
+    template: permissions.md.tmpl
+    comment: "<!--"
+    when: pipeline.cloud_identity
+# Microsoft Entra workload identity federation: the audience every federated
+# credential expects.
+oidc_audience: api://AzureADTokenExchange
+
+features:
+  - {card: Least privilege, text: "Exact managed identities, federated credentials and role assignments listed in `azure-permissions.md`"}
+
+tips:
+  - title: Hand the permissions list to the infrastructure owners.
+    text: >-
+      No infrastructure code is generated. `azure-permissions.md` tells the
+      team that owns your Azure IaC exactly which managed identities, federated
+      credentials and role assignments to provide.

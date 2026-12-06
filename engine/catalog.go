@@ -85,7 +85,7 @@ type Module struct {
 	RequiresCloud string            `yaml:"requires_cloud"` // registry: only valid with this cloud
 	// Deploy targets: the registry they can deploy from, and whether CD needs
 	// signed images to verify.
-	RequiresRegistry string `yaml:"requires_registry"`
+	RequiresRegistry string `yaml:"requires_registry"` // comma-separated registry ids
 	// Package is what a deploy target deploys: "" (a container image) or
 	// "zip" (a zip package kept in S3, see docs/design/zip-packages.md).
 	Package string `yaml:"package_kind"`

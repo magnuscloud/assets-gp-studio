@@ -1,15 +1,15 @@
 {
   "config_sha256": "c3ed225e05ebbc4770b32b013cbb8f29426ba74cf107fe4c40ad0d809f71cb70",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "904f4018e41ac99a080cd78f4389b0647a6d09283800bad848c6ed2a1dd2297f",
-    ".gpstudio/NEXT_STEPS.md": "556605cc9c45e07c5acd362134615778cf77ec19fbe5c88c7addeecaf1f57b6b",
-    ".gpstudio/architecture.md": "38ab6489f56d3ebab0e1a27828c70ed8d513a8607d4efc9db94fb214ede441e6",
-    ".gpstudio/aws-permissions.md": "3cd67cb9511af8cf1b3c84adba64315cac46bea05f78ec682069c90a1a428a8f",
+    ".azure-pipelines/gpstudio-ci.yml": "5398ef3d489d74ff121dfe1fbcdcbd63ea5d48c12c98010a48c9b61baf521195",
+    ".gpstudio/NEXT_STEPS.md": "d7ddf24aaae02f5c526c22ae491dd38b7e9566ef0ea0ef1f89be702fca376775",
+    ".gpstudio/architecture.md": "5321a57edf520db6c31cf9a5d938b8fd8848c6abfa6bef012fa8af8366f1fe21",
+    ".gpstudio/aws-permissions.md": "b703f7e60c0e4029a42b389babe8e8b59b652cd31d6726d025ef0451e98fbae1",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "6220bc132ef03afb2ccb0e770064cb93fa86400a333f4095ec5234fc46571d8c",
-    ".gpstudio/deploy/smoke-test.sh": "cfd06558df15aa563edb3cc6d5c226245af28ff98851bfe30187333beae9210a",
-    ".gpstudio/policy.yaml": "9bbf988d81262a3768da6987548a8d716d5beec61336992af123ece6c6e974ca",
-    "Dockerfile": "86eed4a1fb57befda6479c6b010562a7596bb11901d6f896c6c7e18caf4d958e"
+    ".gpstudio/deploy/ecs-deploy.sh": "cc192e81a44b8c6678d8f59aba6f85df516ee6422efb551afd2c3ebdfb5a7cd5",
+    ".gpstudio/deploy/smoke-test.sh": "a922bc7d9f9f42954421b883dc0d576322fbdad29e14589a1fcf5a1d9f0217fd",
+    ".gpstudio/policy.yaml": "d703a4df3424a1b80c01f9d2d69d781a9a1f39b59ea4abbce749e6f8297ca5ce",
+    "Dockerfile": "3fd22a7c82a75b0092a56e2d1a3ffa90d95a8db6cef1cd3234c70334c839030f"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "node@0.4.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.23.0"
+  "template_set": "0.24.0"
 }

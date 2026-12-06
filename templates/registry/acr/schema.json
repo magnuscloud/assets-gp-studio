@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "name": {
+      "title": "Registry name",
+      "description": "Name of the existing Azure Container Registry (its login server is <name>.azurecr.io). Its role assignment permissions mode should be \"RBAC Registry + ABAC Repository Permissions\" (see azure-permissions.md).",
+      "type": "string",
+      "default": "",
+      "pattern": "^[A-Za-z0-9]{5,50}$",
+      "examples": ["contosoapps"]
+    },
+    "repository": {
+      "title": "Repository name",
+      "description": "Repository in the registry. Defaults to the project name; CD deploys from it and the first environment from <name>-candidate.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9][a-z0-9._/-]*)?$"
+    }
+  },
+  "required": ["name"]
+}

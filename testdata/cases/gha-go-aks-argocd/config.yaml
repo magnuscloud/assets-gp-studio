@@ -1,0 +1,20 @@
+# Go service on GitHub Actions, published to Azure Container Registry, signed
+# with a Key Vault key, deployed to AKS with Argo CD.
+# Fake example data only: no real organisation, tenant or repository.
+project:
+  name: orders-api
+ci:
+  system: github-actions
+  repository: example-org/orders-api
+language:
+  id: go
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+registry:
+  type: acr
+  name: exampleapps
+deploy:
+  target: kubernetes
+  gitops: argocd

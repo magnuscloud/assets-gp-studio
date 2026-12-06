@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "tenant_id": {
+      "title": "Microsoft Entra tenant ID",
+      "description": "Directory (tenant) ID of the managed identities. Not a secret. Leave blank to set it as the CI variable GPSTUDIO_AZURE_TENANT_ID.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$"
+    },
+    "key_vault": {
+      "title": "Key Vault name",
+      "description": "Name of the existing Key Vault that holds the signing key (https://<name>.vault.azure.net).",
+      "type": "string",
+      "default": "",
+      "pattern": "^([A-Za-z][A-Za-z0-9-]{1,22}[A-Za-z0-9])?$"
+    },
+    "signing_key": {
+      "title": "Signing key name",
+      "description": "Name of the EC P-256 key in that vault that signs images (Cosign).",
+      "type": "string",
+      "default": "gpstudio-cosign",
+      "pattern": "^[A-Za-z0-9-]{1,127}$"
+    }
+  }
+}

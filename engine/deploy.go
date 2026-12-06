@@ -85,6 +85,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	envs := deployEnvironments(cfg)
 	first := envs[0]
 	roleVar, clusterVar, serviceVar, urlVar := ev("AWS_DEPLOY_ROLE_ARN"), ev("ECS_CLUSTER"), ev("ECS_SERVICE"), ev("BASE_URL")
+	azure := p.Azure
+	if azure {
+		roleVar = ev("AZURE_CLIENT_ID")
+	}
 	appIDVar, appKeySecret := ev("DEPLOY_APP_CLIENT_ID"), ev("DEPLOY_APP_PRIVATE_KEY")
 	script := func(name string) string { return brand.Dir + "/deploy/" + name }
 
@@ -247,13 +251,16 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				j.Permissions = append([]string{"contents:read"}, j.Permissions...)
 			}
 			j.Identity = "deploy-" + env
-			j.Env = append([]EnvVar{{Name: "AWS_REGION", Value: region}}, j.Env...)
 			loginName := "Log in to AWS as the " + title + " deploy role (OIDC, no stored keys)"
 			if gitops {
 				loginName = "Log in to AWS as the " + title + " deploy role (OIDC; release pull only, to verify the signature)"
 			}
-			j.Steps = append(j.Steps, Step{ID: "cloud-login", Name: loginName, Kind: StepCloudLogin,
-				With: map[string]string{"role_var": roleVar, "region": region, "environment": env, "connection": CloudConnection(env)}})
+			if azure {
+				loginName = "Log in to Azure as the " + title + " deploy identity (OIDC; release pull only, to verify the signature)"
+			} else {
+				j.Env = append([]EnvVar{{Name: "AWS_REGION", Value: region}}, j.Env...)
+			}
+			j.Steps = append(j.Steps, cloudLogin(cfg, azure, loginName, roleVar, env, CloudConnection(env)))
 		}
 		switch {
 		case sel.Deploy.ID == "lambda" || sel.Deploy.ID == "lambda-image":
@@ -289,24 +296,31 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 					"  " + cmd + " --key " + keyPath + ` --insecure-ignore-tlog=true \`,
 				}, extra...), "\n")
 			}
+			refPattern, regWhere := releaseRefPattern(region, p.Repository), "ECR ("+region+")"
+			registryLogin := Step{ID: "registry-login", Name: "Log in to the release registry (pull only)", Kind: StepRun, Tool: "awscli", Run: strings.Join([]string{
+				`# The token covers any registry this role may read, including the`,
+				`# CI account's release repository (cross-account pull).`,
+				`docker run --rm -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \`,
+				"  " + img("awscli") + ` ecr get-login-password \`,
+				`  | docker login --username AWS --password-stdin "${` + ev("IMAGE_REF") + `%%/*}"`,
+			}, "\n")}
+			if azure {
+				refPattern, regWhere = `^`+regexp.QuoteMeta(p.RegistryHost)+`/`+regexp.QuoteMeta(p.Repository)+`@sha256:[0-9a-f]{64}$`, p.RegistryHost
+				registryLogin = Step{ID: "registry-login", Name: "Log in to the release registry (pull only)", Kind: StepRun, Tool: "azcli",
+					Run: "# A short-lived ACR token for this identity, which may only pull " + p.Repository + ".\n" + acrLoginRun(img, str("registry.name"))}
+			}
 			j.Steps = append(j.Steps,
 				Step{ID: "check-ref", Name: "Check the image comes from the release repository", Kind: StepRun, Run: strings.Join([]string{
 					`# Only released images (promoted by CI after DEV passed) may go further.`,
-					`# The registry must be ECR in ` + region + `: the next step sends it a login token.`,
-					`release_re=` + shellQuote(releaseRefPattern(region, p.Repository)),
+					`# The registry must be ` + regWhere + `: the next step sends it a login token.`,
+					`release_re=` + shellQuote(refPattern),
 					`if [ "$(printf '%s\n' "$` + ev("IMAGE_REF") + `" | grep -Ex "$release_re")" != "$` + ev("IMAGE_REF") + `" ]; then`,
-					`  echo "Refusing $` + ev("IMAGE_REF") + `: not a release image of ` + p.Repository + ` in ECR (` + region + `), pinned by digest." >&2`,
+					`  echo "Refusing $` + ev("IMAGE_REF") + `: not a release image of ` + p.Repository + ` in ` + regWhere + `, pinned by digest." >&2`,
 					`  exit 1`,
 					`fi`,
 					`test -s ` + brand.Dir + `/cosign.pub || { echo "` + brand.Dir + `/cosign.pub is missing: see ` + brand.Dir + `/NEXT_STEPS.md." >&2; exit 1; }`,
 				}, "\n")},
-				Step{ID: "registry-login", Name: "Log in to the release registry (pull only)", Kind: StepRun, Tool: "awscli", Run: strings.Join([]string{
-					`# The token covers any registry this role may read, including the`,
-					`# CI account's release repository (cross-account pull).`,
-					`docker run --rm -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \`,
-					"  " + img("awscli") + ` ecr get-login-password \`,
-					`  | docker login --username AWS --password-stdin "${` + ev("IMAGE_REF") + `%%/*}"`,
-				}, "\n")},
+				registryLogin,
 				Step{ID: "verify", Name: "Verify signature (Cosign, public key in " + brand.Dir + "/cosign.pub)", Kind: StepRun, Tool: "cosign",
 					Gate: &Gate{Stage: "Signature (" + title + ")", Tool: "cosign", Rule: "image not signed with the release key", Enforce: true},
 					Run:  "# --insecure-ignore-tlog: images are signed without a public transparency log.\n" + verifyRun("verify", `  "$`+ev("IMAGE_REF")+`" > /dev/null`)},
@@ -430,6 +444,23 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	promote.Steps = append(promote.Steps, Step{ID: "upload-release", Name: "Hand the release to CD", Kind: StepUpload,
 		Artifact: "release-ref", Paths: []string{"image-ref.txt"}, PublishOnly: true})
 
+	if azure {
+		// No region: the registry is the ACR login server; the token for
+		// Key Vault is renewed before signing.
+		for _, j := range []*Job{&pushCandidate, &promote} {
+			for i, e := range j.Env {
+				if e.Name == "AWS_REGION" {
+					j.Env[i] = EnvVar{Name: ev("REGISTRY"), Value: p.RegistryHost}
+				}
+			}
+		}
+		for i, st := range promote.Steps {
+			if st.ID == "sign" {
+				promote.Steps = append(promote.Steps[:i:i], append([]Step{refreshLogin(step["cloud-login"])}, promote.Steps[i:]...)...)
+				break
+			}
+		}
+	}
 	if zip {
 		pushCandidate = zipUploadCandidate(cd, publish, region, img, sbom)
 		promote = zipPromote(cd, publish, deployFirst.ID, region, img, sbom)
@@ -528,7 +559,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		verify := e.pipeline == "CD"
 		var vars []Variable
 		if needsRole(verify) && !sel.CI.CloudConnections {
-			vars = append(vars, Variable{roleVar, "ARN of the " + e.title + " deploy role (see " + brand.Dir + "/aws-permissions.md)."})
+			if azure {
+				vars = append(vars, Variable{roleVar, "Client ID of the " + e.title + " deploy managed identity (see " + brand.Dir + "/azure-permissions.md)."})
+			} else {
+				vars = append(vars, Variable{roleVar, "ARN of the " + e.title + " deploy role (see " + brand.Dir + "/aws-permissions.md)."})
+			}
 		}
 		if sel.Deploy.ID == "lambda" || sel.Deploy.ID == "lambda-image" {
 			vars = append(vars, Variable{lambdaVar, "Name or ARN of the " + e.title + " Lambda function (it must already exist, with the alias " + cd.Alias + ")."})
@@ -623,6 +658,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			if verify {
 				perms = append(perms, "S3 read of "+cd.PackagePrefix+"/* in "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+" (release, to verify the signature; cross-account if needed)")
 			}
+		} else if gitops && azure {
+			perms = []string{"Container Registry Repository Reader on repository " + p.Repository + " only (ABAC condition) in " + p.RegistryHost + ", to verify the signature", "no cluster access: " + cd.GitOpsTitle + " deploys"}
 		} else if gitops {
 			perms = []string{"ECR pull from " + p.Repository + " (release; cross-account if needed), to verify the signature", "no cluster access: " + cd.GitOpsTitle + " deploys"}
 		} else {
@@ -635,7 +672,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 		}
 		ids = append(ids, Identity{
-			Name: "deploy-" + e.name, Cloud: "AWS IAM role (" + e.title + " account)",
+			Name: "deploy-" + e.name, Cloud: map[bool]string{true: "Azure managed identity (" + e.title + ")", false: "AWS IAM role (" + e.title + " account)"}[azure],
 			Trust:       "OIDC: " + trustRepo + ", " + envTrust(cfg, sel.CI.OIDC, e.name),
 			Environment: e.name, Permissions: perms, UsedBy: "deploy-" + e.name,
 		})

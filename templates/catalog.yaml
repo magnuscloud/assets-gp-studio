@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.23.0
+template_set: 0.24.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -22,8 +22,10 @@ modules:
     dotnet: lang/dotnet
   cloud:
     aws: cloud/aws
+    azure: cloud/azure
   registry:
     ecr: registry/ecr
+    acr: registry/acr
     harbor: registry/harbor
     oci: registry/oci
   deploy:
@@ -178,9 +180,10 @@ roadmap:
   - text: Static sites
     section: deploy
     id: static-site
-  - text: "Microsoft Azure (ACR, AKS, App Service, Functions)"
+  - text: "Azure on GitLab CI, Azure DevOps and Jenkins"
     section: cloud
-    id: azure
+  - text: "Azure Container Apps, Functions, App Service and VM Scale Sets"
+    section: deploy
   - text: "Google Cloud (Artifact Registry, GKE, Cloud Run)"
     section: cloud
     id: gcp

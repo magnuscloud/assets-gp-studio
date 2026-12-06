@@ -1,0 +1,11 @@
+id: acr
+kind: registry
+version: 0.1.0
+title: Azure Container Registry
+# How the publish job logs in. acr: a short-lived ACR token for the job's
+# managed identity (federated credential), no stored credentials.
+login: acr
+requires_cloud: azure
+
+features:
+  - {card: Supply chain, text: "Azure Container Registry: candidate and release repositories, short-lived tokens from the managed identity, through the pinned Azure CLI", tool: azcli}

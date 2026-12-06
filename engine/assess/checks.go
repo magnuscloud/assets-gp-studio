@@ -341,7 +341,7 @@ func isCheckout(s *Step) bool {
 // ---- cloud logins and keys ----
 
 var cloudLoginActions = []string{"aws-actions/configure-aws-credentials", "azure/login", "google-github-actions/auth", "oracle-actions/configure-oci-credentials"}
-var cloudLoginRunRE = regexp.MustCompile(`\baws\s+sts\s+assume-role|\baz\s+login\b|\bgcloud\s+auth\s+(login|activate-service-account)\b|\bwithAWS\s*\(`)
+var cloudLoginRunRE = regexp.MustCompile(`audience=api://AzureADTokenExchange|\baws\s+sts\s+assume-role|\baz\s+login\b|\bgcloud\s+auth\s+(login|activate-service-account)\b|\bwithAWS\s*\(`)
 
 // serviceConnectionInputs are Azure Pipelines task inputs that name a
 // service connection to a cloud: the task logs in with it.
@@ -374,7 +374,8 @@ func serviceConnection(s *Step) string {
 }
 
 // roleRunRE finds the role a shell login assumes.
-var roleRunRE = regexp.MustCompile(`(?:--role-arn|ROLE_ARN=|\brole\s*:)\s*["']?(\$\{?\w+\}?|\$\(\w[\w.]*\)|arn:aws:iam::\d+:role/[\w+=,.@/-]+)`)
+// Azure federated logins name the managed identity by its client ID.
+var roleRunRE = regexp.MustCompile(`(?:--role-arn|ROLE_ARN=|AZURE_CLIENT_ID=|--username|\brole\s*:)\s*["']?(\$\{?\w+\}?|\$\(\w[\w.]*\)|arn:aws:iam::\d+:role/[\w+=,.@/-]+)`)
 
 // loginRole is the role or identity a cloud login step uses.
 func loginRole(s *Step) string {
@@ -388,10 +389,20 @@ func loginRole(s *Step) string {
 	}
 	for _, m := range roleRunRE.FindAllStringSubmatch(s.Run, -1) {
 		if v := m[1]; v != "$ROLE_ARN" && v != "${ROLE_ARN}" {
+			// A shell variable the step's own env sets: report its source.
+			if e, ok := s.Env[strings.Trim(v, "${}")]; ok && e != "" {
+				return e
+			}
 			return v
 		}
 	}
 	return ""
+}
+
+// inheritedIdentity is a login that reuses the identity an earlier step of
+// the same job exported (Azure: AZURE_CLIENT_ID through the job environment).
+func inheritedIdentity(role string) bool {
+	return role == "$AZURE_CLIENT_ID" || role == "${AZURE_CLIENT_ID}"
 }
 
 var staticKeyRE = regexp.MustCompile(`(?i)secrets\.(AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AZURE_CREDENTIALS|AZURE_CLIENT_SECRET|ARM_CLIENT_SECRET|GCP_SA_KEY|GCP_CREDENTIALS|GOOGLE_CREDENTIALS|GOOGLE_APPLICATION_CREDENTIALS|\w*SERVICE_ACCOUNT_KEY|\w*_SA_KEY|OCI_\w*KEY)\b`)
@@ -776,11 +787,16 @@ func checkDeployIdentityPerEnv(a *analysis) outcome {
 		if j.Environment == "" {
 			continue
 		}
+		last := ""
 		for _, s := range j.Steps {
 			if !isCloudLogin(s) {
 				continue
 			}
 			role := loginRole(s)
+			if inheritedIdentity(role) && last != "" {
+				continue // the same identity as the job's earlier login
+			}
+			last = role
 			// A ${{ vars.X }} or ${{ secrets.X }} in a job with an environment
 			// reads that environment's value, so it differs per environment;
 			// so does a GitLab variable (environment scope) or an Azure

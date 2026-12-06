@@ -1,0 +1,17 @@
+# Java (Maven) on GitHub Actions publishing to Azure Container Registry, no
+# deploy; tenant from a CI variable.
+# Fake example data only: no real organisation, tenant or repository.
+project:
+  name: ledger-svc
+ci:
+  system: github-actions
+  repository: example-org/ledger-svc
+language:
+  id: java-maven
+cloud:
+  provider: azure
+  key_vault: example-signing-kv
+registry:
+  type: acr
+  name: exampleapps
+  repository: finance/ledger

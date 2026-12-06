@@ -171,8 +171,9 @@ func (c *Catalog) Resolve(raw map[string]any) (map[string]any, Selection, error)
 	if err := validate(schema, cfg); err != nil {
 		return nil, sel, err
 	}
-	if d := sel.Deploy; d.RequiresRegistry != "" && d.RequiresRegistry != sel.Registry.ID {
-		return nil, sel, &ConfigError{[]Problem{{"deploy.target", fmt.Sprintf("%s deploys images from %s only; choose registry type %s", d.Title, d.RequiresRegistry, d.RequiresRegistry)}}}
+	if d := sel.Deploy; d.RequiresRegistry != "" && !slices.Contains(strings.Split(d.RequiresRegistry, ","), sel.Registry.ID) {
+		want := strings.ReplaceAll(d.RequiresRegistry, ",", " or ")
+		return nil, sel, &ConfigError{[]Problem{{"deploy.target", fmt.Sprintf("%s deploys images from %s only; choose registry type %s", d.Title, want, want)}}}
 	}
 	if sign, _ := lookup(cfg, "security.sign").(bool); sel.Deploy.RequiresSign && !sign {
 		return nil, sel, &ConfigError{[]Problem{{"security.sign", "must be on to deploy: CD verifies the image signature before every deploy after the first environment"}}}

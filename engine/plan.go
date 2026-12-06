@@ -35,6 +35,17 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		// The registry settings do not apply: packages go to S3.
 		p.Registry, p.RegistryLogin, p.RegistryHost, p.Repository = "Amazon S3", "", "", ""
 	}
+	azure := sel.Cloud != nil && sel.Cloud.ID == "azure"
+	p.Azure = azure
+	if azure {
+		if err := azureOnly(sel); err != nil {
+			return nil, err
+		}
+	}
+	acr := p.RegistryLogin == "acr"
+	if acr {
+		p.RegistryHost = acrHost(str("registry.name"))
+	}
 	ecr := p.RegistryLogin == "ecr"
 	// Values only the engineer knows may be left blank. They are then read
 	// from CI variables (or, for the CI repository, asked for when the cloud
@@ -43,7 +54,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		p.RegistryHostVar = brand.VarPrefix + "_REGISTRY_HOST"
 	}
 	if p.Repository == "" && !p.Zip {
-		if ecr {
+		if ecr || acr {
 			p.Repository = p.Project
 		} else {
 			p.RepositoryVar = brand.VarPrefix + "_REGISTRY_REPOSITORY"
@@ -247,8 +258,19 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 
 	region := str("cloud.region")
 	roleVar := brand.VarPrefix + "_AWS_CI_ROLE_ARN"
-	kmsURI := "awskms:///" + str("cloud.kms_key_alias")
-	cloudAccess := ecr || sign
+	roleHelp := "ARN of the CI role (see " + brand.Dir + "/aws-permissions.md). Not a secret; kept out of the repo so no account ID is committed."
+	loginName, keyName := "Log in to AWS (OIDC, no stored keys)", "AWS KMS key"
+	if azure {
+		roleVar = ev("AZURE_CI_CLIENT_ID")
+		roleHelp = "Client ID of the CI managed identity (see " + brand.Dir + "/azure-permissions.md). Not a secret."
+		loginName, keyName = "Log in to Azure (OIDC federated credential, no stored keys)", "Azure Key Vault key"
+	}
+	if azure && str("cloud.tenant_id") == "" {
+		p.Variables = append(p.Variables, Variable{ev("AZURE_TENANT_ID"), "Directory (tenant) ID of the managed identities (left blank in the settings). Not a secret."})
+	}
+	kmsURI := signingKeyURI(cfg, azure)
+	cloudFlags := cloudEnvFlags(azure)
+	cloudAccess := ecr || acr || sign
 	if p.Zip {
 		// Zip package (Lambda, EC2): no image, no registry; S3 and signing
 		// need the cloud.
@@ -259,21 +281,20 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		}
 		publish := Job{ID: "publish", Identity: "ci-push", PublishOnly: true, Permissions: []string{"id-token:write"}}
 		if !sel.CI.CloudConnections {
-			p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (see " + brand.Dir + "/aws-permissions.md). Not a secret; kept out of the repo so no account ID is committed."})
+			p.Variables = append(p.Variables, Variable{roleVar, roleHelp})
 		}
-		publish.Steps = []Step{{ID: "cloud-login", Name: "Log in to AWS (OIDC, no stored keys)", Kind: StepCloudLogin,
-			With: map[string]string{"role_var": roleVar, "region": region, "connection": CloudConnection("")}}}
+		publish.Steps = []Step{cloudLogin(cfg, azure, loginName, roleVar, "", CloudConnection(""))}
 		blobRun := func(args ...string) string {
 			return strings.Join([]string{
 				"# AWS credentials are the short-lived OIDC session from the cloud login step.",
 				`docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work \`,
-				`  -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \`,
+				"  " + cloudFlags + ` \`,
 				"  " + img("cosign") + ` \`,
 				"  " + strings.Join(args, "\n  "),
 			}, "\n")
 		}
 		cfgPath := "/work/" + brand.Dir + "/cosign-signing-config.json"
-		publish.Steps = append(publish.Steps, Step{ID: "sign", Name: "Sign package (Cosign sign-blob, AWS KMS key)", Kind: StepRun, Tool: "cosign",
+		publish.Steps = append(publish.Steps, Step{ID: "sign", Name: "Sign package (Cosign sign-blob, " + keyName + ")", Kind: StepRun, Tool: "cosign",
 			Run: blobRun("sign-blob --yes --key "+kmsURI+" --signing-config "+cfgPath+` \`, `--bundle package.zip.sig.json package.zip`)})
 		if sbom {
 			publish.Steps = append(publish.Steps, Step{ID: "attest-sbom", Name: "Attest SBOM (Cosign attest-blob)", Kind: StepRun, Tool: "cosign",
@@ -321,14 +342,14 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		cosignRun := func(args ...string) string {
 			auth := "# Registry auth comes from the docker login above"
 			if cloudAccess {
-				auth += "; AWS credentials are the\n# short-lived OIDC session from the cloud login step"
+				auth += "; cloud credentials are the\n# short-lived OIDC session from the cloud login step"
 			}
 			return strings.Join([]string{
 				auth + ". Runs as the runner's",
 				"# user so it can read the docker login file, which is private to that user.",
 				`docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \`,
 				`  -v "$PWD:/work:ro" -v "$HOME/.docker:/dockercfg:ro" -e DOCKER_CONFIG=/dockercfg \`,
-				`  -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \`,
+				"  " + cloudFlags + ` \`,
 				"  " + img("cosign") + ` \`,
 				"  " + strings.Join(args, "\n  "),
 			}, "\n")
@@ -336,19 +357,26 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		publish := Job{
 			ID: "publish", Name: "Publish and sign", Purpose: "Push to registry, sign, attest SBOM",
 			Needs: []string{"image"}, PublishOnly: true,
-			Env:   []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: ev("REPOSITORY"), Value: p.Repository, Var: p.RepositoryVar}},
+			Env:   []EnvVar{{Name: ev("REPOSITORY"), Value: p.Repository, Var: p.RepositoryVar}},
 			Steps: []Step{{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"}},
 		}
 		if cloudAccess {
 			if !sel.CI.CloudConnections {
-				p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (see " + brand.Dir + "/aws-permissions.md). Not a secret; kept out of the repo so no account ID is committed."})
+				p.Variables = append(p.Variables, Variable{roleVar, roleHelp})
 			}
 			publish.Permissions = []string{"id-token:write"}
 			publish.Identity = "ci-push"
-			publish.Steps = append(publish.Steps, Step{ID: "cloud-login", Name: "Log in to AWS (OIDC, no stored keys)", Kind: StepCloudLogin,
-				With: map[string]string{"role_var": roleVar, "region": region, "connection": CloudConnection("")}})
+			publish.Steps = append(publish.Steps, cloudLogin(cfg, azure, loginName, roleVar, "", CloudConnection("")))
+			if !azure {
+				publish.Env = append([]EnvVar{{Name: "AWS_REGION", Value: region}}, publish.Env...)
+			}
 		}
-		if ecr {
+		if acr {
+			publish.Env = append(publish.Env, EnvVar{Name: ev("REGISTRY"), Value: p.RegistryHost})
+			publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to Azure Container Registry (token from the managed identity)", Kind: StepRegistryLogin,
+				Tool: "azcli", With: map[string]string{"login": "acr", "registry": str("registry.name")},
+				Run: acrLoginRun(img, str("registry.name"))})
+		} else if ecr {
 			publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to Amazon ECR", Kind: StepRegistryLogin,
 				With: map[string]string{"login": "ecr"}})
 		} else {
@@ -382,7 +410,10 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			cfgPath := "/work/" + brand.Dir + "/cosign-signing-config.json"
 			publish.Steps = append([]Step{{ID: "checkout", Name: "Check out signing config", Kind: StepCheckout}}, publish.Steps...)
 			publish.Permissions = append([]string{"contents:read"}, publish.Permissions...)
-			publish.Steps = append(publish.Steps, Step{ID: "sign", Name: "Sign image (Cosign, AWS KMS key)", Kind: StepRun, Tool: "cosign",
+			if azure {
+				publish.Steps = append(publish.Steps, refreshLogin(stepByID(publish, "cloud-login")))
+			}
+			publish.Steps = append(publish.Steps, Step{ID: "sign", Name: "Sign image (Cosign, " + keyName + ")", Kind: StepRun, Tool: "cosign",
 				Run: cosignRun("sign --yes --key " + kmsURI + " --signing-config " + cfgPath + ` "$(cat image-ref.txt)"`)})
 			if sbom {
 				publish.Steps = append(publish.Steps, Step{ID: "attest-sbom", Name: "Attest SBOM (Cosign)", Kind: StepRun, Tool: "cosign",
@@ -449,13 +480,21 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		cd := p.CD
 		perms = append(perms, "S3 write of "+cd.PackagePrefix+"/* in "+bucketText(cd.CandidateBucket, cd.CandidateBucketVar)+" and "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+
 			", S3 read of "+cd.PackagePrefix+"/* in the candidate bucket")
+	} else if acr && deploying {
+		perms = append(perms, "Container Registry Repository Writer on repositories "+repo+"-candidate and "+repo+" only (ABAC condition), in "+p.RegistryHost)
+	} else if acr {
+		perms = append(perms, "Container Registry Repository Writer on repository "+repo+" only (ABAC condition), in "+p.RegistryHost)
 	} else if ecr && deploying {
 		perms = append(perms, "ecr:GetAuthorizationToken", "ECR push to repositories "+repo+"-candidate and "+repo)
 	} else if ecr {
 		perms = append(perms, "ecr:GetAuthorizationToken", "ECR push to repository "+repo)
 	}
 	if sign {
-		perms = append(perms, "kms:Sign, kms:GetPublicKey on "+str("cloud.kms_key_alias"))
+		if azure {
+			perms = append(perms, "Key Vault Crypto User on the key "+str("cloud.signing_key")+" in "+str("cloud.key_vault")+" only")
+		} else {
+			perms = append(perms, "kms:Sign, kms:GetPublicKey on "+str("cloud.kms_key_alias"))
+		}
 	}
 	if sel.Deploy != nil && sel.Deploy.ID == "ec2-asg" {
 		perms = append(perms,
@@ -469,7 +508,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			trust = fmt.Sprintf("OIDC: %s, service connection %s only (branch control: %s)", ciRepoText(str("ci.repository"), sel.CI.OIDC), CloudConnection(""), p.DefaultBranch)
 		}
 		p.Identities = []Identity{{
-			Name: "ci-push", Cloud: "AWS IAM role",
+			Name: "ci-push", Cloud: map[bool]string{true: "Azure managed identity", false: "AWS IAM role"}[azure],
 			Trust:       trust,
 			Permissions: perms, UsedBy: "publish",
 		}}
@@ -526,7 +565,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		p.Artifacts = append([]Artifact{{"Container image", fmt.Sprintf("%s in %s, referenced by digest", repo, where)}}, p.Artifacts...)
 	}
 	if sign {
-		p.Artifacts = append(p.Artifacts, Artifact{"Signature", "Cosign, key in AWS KMS (" + str("cloud.kms_key_alias") + "), no public transparency log"})
+		p.Artifacts = append(p.Artifacts, Artifact{"Signature", "Cosign, key in " + signingKeyText(cfg, azure) + ", no public transparency log"})
 	}
 
 	if !enforce {

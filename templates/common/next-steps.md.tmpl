@@ -1,3 +1,6 @@
+[[- define "pubkey" -]]
+[[ if .P.Azure ]]`docker run --rm [[ toolRef "azcli" ]] sh -c 'az login --use-device-code --allow-no-subscriptions --output none && az keyvault key download --vault-name [[ .Cloud.key_vault ]] --name [[ .Cloud.signing_key ]] --encoding PEM --file /tmp/cosign.pub && cat /tmp/cosign.pub' > [[ .Brand.Dir ]]/cosign.pub`[[ else ]]`docker run --rm -e AWS_REGION=[[ .Cloud.region ]] -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN [[ toolRef "cosign" ]] public-key --key awskms:///[[ .Cloud.kms_key_alias ]] > [[ .Brand.Dir ]]/cosign.pub`[[ end ]]
+[[- end -]]
 [[- $ecr := eq .P.RegistryLogin "ecr" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $gl := eq .P.CI.ID "gitlab-ci" -]]
@@ -8,7 +11,9 @@
 [[ .Brand.Name ]] generated a [[ if .P.CD ]]CI pipeline that deploys to [[ .P.CD.First.Title ]] and a CD pipeline for [[ .P.CD.LaterTitles "and" ]][[ else ]]CI pipeline[[ end ]]. Nothing has been created in your cloud account yet.
 
 1. **Review the generated files**, especially [[ if $jk ]]the pipeline (`.jenkins/[[ .Brand.Command ]].Jenkinsfile`)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else if $az ]]the pipeline (`.azure-pipelines/[[ .Brand.Command ]]-ci.yml`; create a pipeline from it under Pipelines → New pipeline → Existing Azure Pipelines YAML file)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else if $gl ]]the pipeline (`.gitlab/[[ .Brand.Command ]]-ci.yml`, included from `.gitlab-ci.yml`)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else ]]the workflow[[ if .P.CD ]]s, the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ if $gitops ]], the starter manifests in `[[ .P.CD.ManifestsDir ]]/` (yours from now on: [[ .Brand.Command ]] never overwrites them)[[ end ]][[ end ]][[ if .P.Identities ]] and `[[ .Brand.Dir ]]/aws-permissions.md`[[ end ]].
-[[- if .P.Identities ]]
+[[- if and .P.Identities .P.Azure ]]
+2. **Make sure the Azure resources exist.** [[ .Brand.Name ]] creates nothing in Azure: the IaC that owns your subscriptions provides [[ if eq .P.RegistryLogin "acr" ]]the container registry `[[ .P.RegistryHost ]]` (ABAC repository permissions mode) with [[ if .P.CD ]]the repositories `[[ .P.Repository ]]-candidate` and `[[ .P.Repository ]]`[[ else ]]the repository `[[ .P.Repository ]]`[[ end ]], [[ end ]][[ if $gitops ]]the AKS clusters with [[ .P.CD.GitOpsTitle ]], [[ end ]][[ if .Security.sign ]]the Key Vault key `[[ .Cloud.signing_key ]]` in `[[ .Cloud.key_vault ]]`, [[ end ]]and a managed identity per role with one federated credential each. `[[ .Brand.Dir ]]/azure-permissions.md` lists the exact subjects and role assignments.
+[[- else if .P.Identities ]]
 2. **Make sure the AWS resources exist.** [[ .Brand.Name ]] creates nothing in AWS: the IaC that owns your accounts provides [[ if .P.Zip ]]the S3 buckets `[[ or .P.CD.CandidateBucket (printf "$%s" .P.CD.CandidateBucketVar) ]]` (candidates) and `[[ or .P.CD.ReleaseBucket (printf "$%s" .P.CD.ReleaseBucketVar) ]]` (releases), [[ if eq .P.CD.Target.ID "lambda" ]]the Lambda functions with the alias `[[ .P.CD.Alias ]]` and a deploy role per environment, [[ else if eq .P.CD.Target.ID "static-site" ]]a site bucket per environment (private, behind CloudFront with origin access control) and a deploy role per environment, [[ else if eq .P.CD.Target.ID "ec2" ]]the EC2 instances (tagged per environment, SSM agent, instance profile that reads the bucket, systemd unit `[[ .P.CD.Service ]]`; see `[[ .Brand.Dir ]]/ec2-setup.md`) and a deploy role per environment, [[ else if eq .P.CD.Target.ID "ec2-asg" ]]the base AMI, the bake subnet, bake instance profile and AMI KMS key, and per environment a launch template, an Auto Scaling group and a deploy role (see `[[ .Brand.Dir ]]/ec2-asg-setup.md`), [[ end ]][[ else if .P.CD ]]the ECR repositories `[[ .P.Repository ]]-candidate` and `[[ .P.Repository ]]`, [[ if $gitops ]]the EKS clusters, a signature-verifying role for [[ .P.CD.LaterTitles "and" ]], [[ else if eq .P.CD.Target.ID "lambda-image" ]]the Lambda functions (package type Image) with the alias `[[ .P.CD.Alias ]]` and a deploy role per environment, [[ else ]]the ECS services and a deploy role per environment, [[ end ]][[ else if $ecr ]]the ECR repository `[[ .P.Repository ]]`, [[ end ]][[ if .Security.sign ]]the KMS signing key `[[ .Cloud.kms_key_alias ]]`, [[ end ]]and an IAM role that [[ .P.CI.Title ]] can assume with OIDC. `[[ .Brand.Dir ]]/aws-permissions.md` lists the exact trust and permission policies to give it.
 [[- if .RepoBlank ]]
    The [[ .P.Terms.Platform ]] [[ if $jk ]]job[[ else if or $gl $az ]]project[[ else ]]repository[[ end ]] was left blank: fill in `[[ .RepoPlaceholder ]]` in the trust polic[[ if .P.CD ]]ies[[ else ]]y[[ end ]]. The role[[ if .P.CD ]]s[[ end ]] must trust only that [[ if $jk ]]job[[ else if or $gl $az ]]project[[ else ]]repository[[ end ]].
@@ -73,7 +78,7 @@
 [[- end ]]
 [[- end ]]
    **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):
-   `docker run --rm -e AWS_REGION=[[ .Cloud.region ]] -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN [[ toolRef "cosign" ]] public-key --key awskms:///[[ .Cloud.kms_key_alias ]] > [[ .Brand.Dir ]]/cosign.pub`
+   [[ template "pubkey" . ]]
    Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
 [[- end ]]
 4. **Protect `[[ .P.DefaultBranch ]]`** (Repos → Branches → `[[ .P.DefaultBranch ]]` → Branch policies): require a minimum number of reviewers, a *Build validation* policy that runs this pipeline (this is how Azure Repos pull requests run it), and automatically included reviewers for `/.azure-pipelines/*` and `/[[ .Brand.Dir ]]/*`. For a GitHub repository, require the pipeline's check in a ruleset instead.
@@ -126,7 +131,7 @@
 [[- end ]]
    Builds of `[[ .P.DefaultBranch ]]` run one at a time, so a build waiting for an approval holds back the next one; approve or abort it.
    **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):
-   `docker run --rm -e AWS_REGION=[[ .Cloud.region ]] -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN [[ toolRef "cosign" ]] public-key --key awskms:///[[ .Cloud.kms_key_alias ]] > [[ .Brand.Dir ]]/cosign.pub`
+   [[ template "pubkey" . ]]
    Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
 [[- end ]]
 4. **Protect `[[ .P.DefaultBranch ]]`** in your Git host: require pull requests, the Jenkins build's status check, and review for `.jenkins/` and `[[ .Brand.Dir ]]/`. The cloud roles trust every build of `[[ .P.DefaultBranch ]]` of this job, so whoever can change the Jenkinsfile there can use them. In Jenkins, give *Run/Replay* to nobody (a replay runs a changed Jenkinsfile with the job's credentials) and *Build* on this job only to the people who may deploy or roll back.
@@ -154,7 +159,7 @@
 [[- end ]]
    Protected environments and deployment approvals need GitLab Premium. Without them, anyone who can run pipelines on `[[ .P.DefaultBranch ]]` can start the manual deploy jobs.
    **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):
-   `docker run --rm -e AWS_REGION=[[ .Cloud.region ]] -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN [[ toolRef "cosign" ]] public-key --key awskms:///[[ .Cloud.kms_key_alias ]] > [[ .Brand.Dir ]]/cosign.pub`
+   [[ template "pubkey" . ]]
    Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
 [[- end ]]
 4. **Protect `[[ .P.DefaultBranch ]]`** (Settings → Repository → Protected branches): no direct pushes, merges by Maintainers, *Pipelines must succeed* before merging (Settings → Merge requests), and Code Owner approval for `.gitlab/` and `[[ .Brand.Dir ]]/`. The cloud roles trust every job on `[[ .P.DefaultBranch ]]`, so whoever can change the pipeline there can use them.
@@ -190,7 +195,7 @@
 [[- end ]]
    Required reviewers on private repositories depend on your GitHub plan: check yours offers them before relying on the approvals.
    **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):
-   `docker run --rm -e AWS_REGION=[[ .Cloud.region ]] -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN [[ toolRef "cosign" ]] public-key --key awskms:///[[ .Cloud.kms_key_alias ]] > [[ .Brand.Dir ]]/cosign.pub`
+   [[ template "pubkey" . ]]
    Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
 [[- end ]]
 4. **Protect `[[ .P.DefaultBranch ]]`**: require pull requests and the `Build and test`, `Code security scans` and [[ if .P.Zip ]]`Build package` and `Zip and scan package`[[ else ]]`Build and scan image`[[ end ]] checks.
@@ -207,7 +212,7 @@
 [[- end ]]
 [[- else ]]
 7. **Verifying signatures** (CD does this automatically when a deploy target is chosen):
-   `cosign verify --key awskms:///[[ .Cloud.kms_key_alias ]] --insecure-ignore-tlog=true <image>@<digest>`
+   `cosign verify --key [[ if .P.Azure ]]azurekms://[[ .Cloud.key_vault ]].vault.azure.net/[[ .Cloud.signing_key ]][[ else ]]awskms:///[[ .Cloud.kms_key_alias ]][[ end ]] --insecure-ignore-tlog=true <image>@<digest>`
 [[- end ]]
    `--insecure-ignore-tlog` is expected: [[ if .P.Zip ]]packages[[ else ]]images[[ end ]] are signed without a public transparency log so names stay private.
 [[- end ]]
