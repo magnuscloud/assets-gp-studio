@@ -278,3 +278,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - A blank `ci.repository` now shows `<owner>/<name>` in the trust policy to fill in (supersedes the Terraform `github_repository` input of the earlier entry).
 - Template set 0.3.0 (aws 0.2.0, ecr 0.2.0, github-actions 0.2.0).
 - Earlier entries that mention Terraform describe the 0.2.0 template set.
+
+2026-12-06 (owner request): start page explains the tool
+- The start page leads with "DevSecOps golden-path templates" and a one-paragraph pitch, then a collapsible *About* guide: what a golden path is, what every generated pipeline gets (code, container and supply-chain security, least privilege, quality gates, reviewability), how it works (Settings → Review → Architecture → Files → Apply), tips for using it well, and what is available today versus next.
+- The guide is open when there are no projects and folded once there are, so returning users see their projects first. Its feature list is hand-written in `web/src/About.tsx`; keep it in step with the templates when modules are added.

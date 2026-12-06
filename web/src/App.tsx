@@ -425,6 +425,7 @@ export default function App() {
               </p>
             )}
             <Home
+              name={info?.name ?? "SecureFlow"}
               projects={projects}
               defaults={defaults}
               defaultsSummary={defaultsSummary}

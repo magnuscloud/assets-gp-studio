@@ -1,6 +1,9 @@
+import { useState } from "react";
 import type { Config, SavedProject } from "./api";
+import About from "./About";
 
 interface Props {
+  name: string; // product name, from the server (kept in one place)
   projects: SavedProject[];
   defaults: Config | null;
   defaultsSummary: string;
@@ -24,20 +27,31 @@ const when = (iso?: string) => {
 };
 
 /** Start page: new project, saved projects, starting settings. */
-export default function Home({ projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
+export default function Home({ name, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
+  // The guide is open for first-time users (no projects yet) and folded once
+  // there are projects, until the user opens or closes it themselves.
+  const [aboutChoice, setAboutChoice] = useState<boolean | null>(null);
+  const aboutOpen = aboutChoice ?? projects.length === 0;
+  const setAboutOpen = (open: boolean) => { if (open !== aboutOpen) setAboutChoice(open); };
+
   return (
     <section className="home" aria-label="Start">
       <div className="home-hero">
         <div>
-          <h2>Secure pipeline templates</h2>
+          <p className="eyebrow">DevSecOps golden-path templates</p>
+          <h2>Secure CI/CD pipelines, the same way for every team</h2>
           <p className="muted">
-            Answer a few questions, one section at a time. Every answer has a default, so you can accept most of them. Settings are saved in {where}.
+            {name} generates ready-to-review pipeline files with security built in: secret, code, dependency and image scans, quality
+            gates, SBOM, image signing and least-privilege cloud access. Answer a few questions, one section at a time; every answer has a
+            secure default. Settings are saved in {where}.
           </p>
         </div>
         <button className="primary big" onClick={onNew} disabled={busy}>+ New project</button>
       </div>
 
-      {canUseDefaults && (
+      <About name={name} open={aboutOpen} onToggle={setAboutOpen} />
+
+      {canUseDefaults && (defaults || !aboutOpen) && (
         <div className="defaults-note">
           {defaults ? (
             <>
