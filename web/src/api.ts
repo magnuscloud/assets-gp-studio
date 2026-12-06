@@ -42,7 +42,8 @@ export interface Detection {
   suggested: Config;
 }
 
-export interface Info { name: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string }
+export interface AvailableSection { section: string; title: string; modules: { id: string; title: string }[] }
+export interface Info { name: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string; available?: AvailableSection[] }
 
 export interface Gate { Stage: string; Tool: string; Rule: string; Enforce: boolean }
 export interface Step { ID: string; Name: string; Kind: string; Tool: string; ToolVersion: string; Gate: Gate | null; PublishOnly: boolean }

@@ -210,12 +210,13 @@ func (s *Server) static() http.Handler {
 // --- API -------------------------------------------------------------------
 
 type infoResponse struct {
-	Name        string            `json:"name"`
-	Version     string            `json:"version"`
-	TemplateSet string            `json:"template_set"`
-	Detection   *engine.Detection `json:"detection"`
-	PerProject  bool              `json:"per_project"` // files go to <detection.dir>/<project name>
-	Privacy     string            `json:"privacy"`
+	Name        string                    `json:"name"`
+	Version     string                    `json:"version"`
+	TemplateSet string                    `json:"template_set"`
+	Detection   *engine.Detection         `json:"detection"`
+	PerProject  bool                      `json:"per_project"` // files go to <detection.dir>/<project name>
+	Available   []engine.AvailableSection `json:"available"`   // modules in the catalog, for the start page
+	Privacy     string                    `json:"privacy"`
 }
 
 func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
@@ -228,8 +229,13 @@ func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
 		// dir is the output folder, not a project: its name is no project name.
 		d.Suggested["project"] = map[string]any{"name": ""}
 	}
+	available, err := s.cat.Available()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, infoResponse{
-		Name: brand.Name, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d, PerProject: s.perProject,
+		Name: brand.Name, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d, PerProject: s.perProject, Available: available,
 		Privacy: "Runs only on this computer. No telemetry; no repository content or credentials leave this machine.",
 	})
 }

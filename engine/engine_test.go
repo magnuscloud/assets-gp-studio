@@ -389,3 +389,35 @@ func TestNoInfrastructureCode(t *testing.T) {
 		t.Error("retired option kept in the resolved config")
 	}
 }
+
+// The start page lists what the catalog offers; every module must appear,
+// with a title, in its own section.
+func TestAvailableListsEveryModule(t *testing.T) {
+	c := catalog(t)
+	got, err := c.Available()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(c.Modules) {
+		t.Fatalf("sections: got %d, catalog has %d", len(got), len(c.Modules))
+	}
+	if got[0].Section != "ci" {
+		t.Errorf("first section = %q, want ci", got[0].Section)
+	}
+	for _, s := range got {
+		if s.Title == "" {
+			t.Errorf("section %s has no title", s.Section)
+		}
+		if len(s.Modules) != len(c.Modules[s.Section]) {
+			t.Errorf("section %s: got %d modules, catalog has %d", s.Section, len(s.Modules), len(c.Modules[s.Section]))
+		}
+		for _, m := range s.Modules {
+			if _, ok := c.Modules[s.Section][m.ID]; !ok {
+				t.Errorf("section %s: unknown module %s", s.Section, m.ID)
+			}
+			if m.Title == "" || m.Title == m.ID {
+				t.Errorf("module %s/%s needs a title in module.yaml", s.Section, m.ID)
+			}
+		}
+	}
+}

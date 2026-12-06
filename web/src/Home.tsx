@@ -1,9 +1,10 @@
 import { useState } from "react";
-import type { Config, SavedProject } from "./api";
+import type { AvailableSection, Config, SavedProject } from "./api";
 import About from "./About";
 
 interface Props {
   name: string; // product name, from the server (kept in one place)
+  available: AvailableSection[]; // modules in the template catalog
   projects: SavedProject[];
   defaults: Config | null;
   defaultsSummary: string;
@@ -27,7 +28,7 @@ const when = (iso?: string) => {
 };
 
 /** Start page: new project, saved projects, starting settings. */
-export default function Home({ name, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
+export default function Home({ name, available, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
   // The guide is open for first-time users (no projects yet) and folded once
   // there are projects, until the user opens or closes it themselves.
   const [aboutChoice, setAboutChoice] = useState<boolean | null>(null);
@@ -49,7 +50,7 @@ export default function Home({ name, projects, defaults, defaultsSummary, canUse
         <button className="primary big" onClick={onNew} disabled={busy}>+ New project</button>
       </div>
 
-      <About name={name} open={aboutOpen} onToggle={setAboutOpen} />
+      <About name={name} available={available} open={aboutOpen} onToggle={setAboutOpen} />
 
       {canUseDefaults && (defaults || !aboutOpen) && (
         <div className="defaults-note">

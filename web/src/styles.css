@@ -200,3 +200,7 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .how li, .tips li { margin: 0 0 8px; line-height: 1.45; }
 .about-foot { border-top: 1px solid var(--line); padding-top: 10px; }
 @media (max-width: 960px) { .about-cols, .feature-grid { grid-template-columns: 1fr; } }
+.about-foot h4 { margin: 4px 0 6px; }
+.available { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 20px; margin: 0 0 10px; }
+.available dt { font-size: 12px; color: var(--muted); }
+.available dd { margin: 0; font-weight: 600; }

@@ -1,7 +1,8 @@
-import { BROWSER_EDITION } from "./api";
+import { BROWSER_EDITION, type AvailableSection } from "./api";
 
 interface Props {
   name: string;
+  available: AvailableSection[]; // from the template catalog, so it never goes stale
   open: boolean;
   onToggle: (open: boolean) => void;
 }
@@ -64,7 +65,7 @@ const features: { title: string; items: React.ReactNode[] }[] = [
 ];
 
 /** Start-page guide: what the tool is, what it generates, and how to use it well. */
-export default function About({ name, open, onToggle }: Props) {
+export default function About({ name, available, open, onToggle }: Props) {
   return (
     <details className="about" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
       <summary>
@@ -126,9 +127,21 @@ export default function About({ name, open, onToggle }: Props) {
         </div>
 
         <div className="about-foot">
+          {available.length > 0 && (
+            <>
+              <h4>Available in this version</h4>
+              <dl className="available">
+                {available.map((s) => (
+                  <div key={s.section}>
+                    <dt>{s.title}</dt>
+                    <dd>{s.modules.map((m) => m.title).join(" · ")}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
           <p>
-            <b>Available today:</b> GitHub Actions CI for Java (Maven) and Node.js, publishing a signed container image to Amazon ECR, Harbor or
-            any OCI registry. <b>Coming next:</b> deploy pipelines (CD) for AWS ECS and EKS, then GitLab CI, Azure DevOps and Jenkins.
+            <b>Coming next:</b> deploy pipelines (CD) for AWS ECS and EKS, then GitLab CI, Azure DevOps and Jenkins.
           </p>
           <p className="muted">
             🔒 Runs on this machine. No telemetry and no accounts. It never asks for credentials: you create secrets in your CI system yourself.

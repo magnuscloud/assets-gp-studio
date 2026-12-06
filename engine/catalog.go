@@ -141,3 +141,66 @@ func readYAML(fsys fs.FS, name string, v any) error {
 	}
 	return nil
 }
+
+// AvailableModule is one module a user can choose.
+type AvailableModule struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// AvailableSection lists the modules of one catalog section.
+type AvailableSection struct {
+	Section string            `json:"section"`
+	Title   string            `json:"title"`
+	Modules []AvailableModule `json:"modules"`
+}
+
+// sectionOrder and sectionTitles give the order and plural labels used when
+// listing what the catalog offers; sections not named here follow, sorted.
+var sectionOrder = []string{"ci", "language", "cloud", "registry"}
+
+var sectionTitles = map[string]string{
+	"ci": "CI systems", "language": "Languages", "cloud": "Clouds", "registry": "Registries",
+}
+
+// Available lists every module in the catalog with its title, section by
+// section, so front ends can say what is supported without hard-coding it.
+func (c *Catalog) Available() ([]AvailableSection, error) {
+	var sections []string
+	seen := map[string]bool{}
+	for _, s := range sectionOrder {
+		if _, ok := c.Modules[s]; ok {
+			sections = append(sections, s)
+			seen[s] = true
+		}
+	}
+	var rest []string
+	for s := range c.Modules {
+		if !seen[s] {
+			rest = append(rest, s)
+		}
+	}
+	sort.Strings(rest)
+	sections = append(sections, rest...)
+
+	out := make([]AvailableSection, 0, len(sections))
+	for _, s := range sections {
+		as := AvailableSection{Section: s, Title: sectionTitles[s]}
+		if as.Title == "" {
+			as.Title = s
+		}
+		for _, id := range c.ModuleIDs(s) {
+			m, err := c.Module(s, id)
+			if err != nil {
+				return nil, err
+			}
+			title := m.Title
+			if title == "" {
+				title = id
+			}
+			as.Modules = append(as.Modules, AvailableModule{ID: id, Title: title})
+		}
+		out = append(out, as)
+	}
+	return out, nil
+}

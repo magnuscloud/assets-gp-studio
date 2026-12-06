@@ -88,6 +88,13 @@ func TestTokenRequired(t *testing.T) {
 	if w := do(h, s, "GET", "/api/info", "", withToken(s.Token())); w.Code != http.StatusOK {
 		t.Fatalf("right token: %d %s", w.Code, w.Body)
 	}
+	var info infoResponse
+	if err := json.Unmarshal(do(h, s, "GET", "/api/info", "", withToken(s.Token())).Body.Bytes(), &info); err != nil {
+		t.Fatal(err)
+	}
+	if len(info.Available) == 0 || len(info.Available[0].Modules) == 0 {
+		t.Fatalf("info should list the catalog's modules, got %+v", info.Available)
+	}
 	if len(s.Token()) != 64 {
 		t.Fatalf("token should be 32 random bytes, got %d hex chars", len(s.Token()))
 	}
