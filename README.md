@@ -115,7 +115,7 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   the page); empty that folder yourself when you no longer need it. Projects
   generated before settings were saved are listed too: opening one recovers
   its CI system, language, cloud and registry from `.gpstudio/lock`.
-- **Starter samples:** folded by default (the page remembers if you open them). five ready-made projects with example values (Java
+- **Starter samples:** folded by default (the page remembers if you open them). Five ready-made projects with example values (Java
   service on AWS, Node.js web app, Harbor without internet on runners,
   Artifactory without cloud access, onboarding an existing app). **Open
   sample** shows every setting and lets you preview the pipeline; nothing is
