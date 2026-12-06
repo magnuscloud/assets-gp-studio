@@ -8,7 +8,7 @@ SecureFlow is a reusable DevSecOps asset for client engagements (owner works at 
 
 It is a **cross-platform CLI with an optional local web UI**. It is not a hosted service. Nothing is sent off the user's machine.
 
-Name status: SecureFlow is the working name (**OPEN**: trademark/npm/PyPI/GitHub conflict check and Deloitte naming rules are still pending). Alternatives considered: PipelineForge, GoldenPath Generator, SecureScaffold. Keep the name in one place (a constant / one config file) so it is easy to rename.
+Name status: **DECIDED (2026-12-06, owner): GP Studio**, tagline *"The golden path to secure delivery."* (see the decisions log). SecureFlow was the working name and the code still uses it until the rename is done. Still to do before client use: trademark/npm/PyPI/GitHub conflict check and Deloitte naming rules. Alternatives considered: SecureFlow, Golden Path Studio, Sentrail, Gildway, Pathora, PipelineForge, GoldenPath Generator, SecureScaffold. Keep the name in one place (a constant / one config file) so it is easy to rename.
 
 ## 2. Goals and non-goals
 
@@ -140,7 +140,7 @@ Do step 1 and 2 first and show the owner generated output before building the UI
 ## 11. Open questions for the owner
 
 1. Confirm Go vs Python.
-2. Final product name and the conflict/naming-rule checks.
+2. **DECIDED (2026-12-06, owner):** name GP Studio. Conflict checks and naming-rule approval still pending.
 3. Which CI systems and languages the first clients use (drives template order).
 4. Where the repo will live (approved GitHub Enterprise?) and how releases will be distributed.
 5. Which scanners to standardize on (e.g. Semgrep vs CodeQL for SAST, Trivy vs Grype for images).
@@ -284,3 +284,10 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - The guide is open when there are no projects and folded once there are, so returning users see their projects first. The feature cards come from the template catalog: `features:` in `catalog.yaml` (cards and items), plus `features:` in a module.yaml to add items to a named card (AWS adds its `aws-permissions.md` line). An item's `tool` names an image in tools.yaml and the page shows its pinned version. Tests: every tools.yaml image appears on a card, module items name a known card, and catalog/module YAML has no unknown fields (an unquoted comma in inline YAML silently cut text).
 - The "Using it well" tips also come from the catalog: `tips:` (title + text) in `catalog.yaml`, then each module's `tips:` in module.yaml (AWS adds the `aws-permissions.md` hand-over tip). Text may use `backticks` for code and *asterisks* for emphasis. "How it works" comes from `how_it_works:` in `catalog.yaml`; the UI fills `{sections}` (its settings pages, built from the schema) and `{output}` (where Apply puts files in this edition), and any other placeholder is an engine error. "Coming next" comes from `roadmap:` in `catalog.yaml`; an item may name the module that delivers it (`section` + `id`), and it is hidden once that module is in the catalog. Only the golden-path intro and the privacy line remain hand-written in `web/src/About.tsx`.
 - "Available in this version" is generated from the template catalog: `Catalog.Available()` lists every module's `title` from its module.yaml, by section, and `/api/info` (and the browser edition's info) returns it. Adding a module to `catalog.yaml` updates the start page with no UI change. Every module needs a `title` (tested). "Coming next" stays hand-written: it is roadmap, not catalog.
+
+2026-12-06 (owner): product name and tagline
+- Name: **GP Studio** (short for Golden Path Studio). Tagline: **"The golden path to secure delivery."** The tagline explains "GP", so the two appear together on covers, the README and the start page; "GP" alone is ambiguous (Group Policy, general practitioner). First mention in the README and RFPs: "GP Studio (Golden Path Studio)".
+- Identity: name only, no symbol (a shield read as antivirus). Wordmark: Space Grotesk Bold, two-tone ("GP" navy / "Studio" green on light; white / gold on navy; gold text only on navy). Small sizes (browser tab, app icon, avatar): a "G" monogram on a navy rounded square with a gold dot. Concepts: the "SecureFlow logo and tagline concepts" design canvas.
+- Considered and set aside: SecureFlow (generic, likely name clashes), Sentrail (close to Sentry and Sentinel), Golden Path Studio in full (repeats the tagline).
+- Pending before client use: trademark, company, domain, npm/PyPI/GitHub checks for "GP Studio", and the firm's naming-rule approval.
+- Rename in code: not done yet; scope (command, generated folder and file names, CI variable prefix) to be confirmed by the owner.
