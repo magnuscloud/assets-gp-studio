@@ -68,6 +68,12 @@ unstash [[ groovy $s.Artifact ]] // [[ $s.Name ]]
 [[- else ]]
 // [[ $s.Name ]]: already in this workspace.
 [[- end ]]
+[[- else if and (eq $s.Kind "run") (index $s.With "git_credential") ]]
+// Username and token of an account that may push the deploy branches: the
+// credential [[ index $s.With "git_credential" ]], bound to this step only.
+withCredentials([usernamePassword(credentialsId: [[ groovy (index $s.With "git_credential") ]], usernameVariable: '[[ $vp ]]_PUSH_USER', passwordVariable: '[[ $vp ]]_PUSH_TOKEN')]) {
+[[ indent 4 (include "jkSh" (dict "Label" $s.Name "Body" (include "jkRunBody" .))) ]]
+}
 [[- else if eq $s.Kind "run" ]]
 [[- if $s.Env ]]
 withEnv([

@@ -223,11 +223,3 @@ func TestJenkinsfile(t *testing.T) {
 func groovyQ(s string) string { return "'" + strings.ReplaceAll(s, "'", `\'`) + "'" }
 
 // Kubernetes (GitOps) deploys are not on Jenkins yet: refused at
-// deploy.target, not generated half-working.
-func TestJenkinsRefusesGitOps(t *testing.T) {
-	raw, _ := engine.ParseConfig([]byte("project: {name: kk}\nci: {system: jenkins}\nlanguage: {id: node}\ncloud: {provider: aws}\nregistry: {type: ecr}\ndeploy: {target: kubernetes}\n"))
-	_, err := catalog(t).Generate(raw)
-	if err == nil || !strings.Contains(err.Error(), "deploy.target") {
-		t.Fatalf("want a deploy.target error, got %v", err)
-	}
-}

@@ -453,13 +453,3 @@ func azStrings(v any) any {
 		return fmt.Sprint(x)
 	}
 }
-
-// Kubernetes (GitOps) deploys are not on Azure DevOps yet: refused at
-// deploy.target, not generated half-working.
-func TestAzureRefusesGitOps(t *testing.T) {
-	raw, _ := engine.ParseConfig([]byte("project: {name: kk}\nci: {system: azure-devops}\nlanguage: {id: node}\ncloud: {provider: aws}\nregistry: {type: ecr}\ndeploy: {target: kubernetes}\n"))
-	_, err := catalog(t).Generate(raw)
-	if err == nil || !strings.Contains(err.Error(), "deploy.target") {
-		t.Fatalf("want a deploy.target error, got %v", err)
-	}
-}

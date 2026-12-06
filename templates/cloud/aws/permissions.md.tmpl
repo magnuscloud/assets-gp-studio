@@ -265,9 +265,17 @@ reads the signatures from this repository.
 [[ .P.CD.GitOpsTitle ]] deploys inside each cluster, so no role here has any cluster or
 EKS access, and [[ .P.CD.First.Title ]] needs no AWS role at all: its deploy job only commits to
 `[[ .P.CD.First.Branch ]]`. [[ .P.CD.LaterTitles "and" ]] each have a role that can only read
-`[[ .Repository ]]`, to verify a release's signature before committing it. Each trusts
+`[[ .Repository ]]`, to verify a release's signature before committing it. [[ if $gl ]]Each trusts
+jobs on `[[ .P.DefaultBranch ]]` of this project (GitLab ID tokens cannot name the environment):
+the protected environments and their manual jobs are what keep one
+environment's stage from another's role.[[ else if $az ]]Each trusts
+only the AWS service connection of its environment (`[[ cloudConnection "<env>" ]]`); give each
+connection its environment's checks (branch control for `refs/heads/[[ .P.DefaultBranch ]]`, and
+the approvals).[[ else if $jk ]]Each trusts
+default-branch builds of this job; the input steps of [[ .P.CD.LaterTitles "and" ]] are the
+approvals.[[ else ]]Each trusts
 only jobs in its own GitHub environment, which start after the environment's
-required reviewers approve.
+required reviewers approve.[[ end ]]
 [[- else if $az ]]
 One role per environment, in that environment's account. Each trusts only
 the AWS service connection of its environment (`[[ cloudConnection "<env>" ]]`), so a

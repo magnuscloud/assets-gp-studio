@@ -1,0 +1,106 @@
+GP Studio architecture: search-api                                         template set 0.18.0
+────────────────────────────────────────────────────────────────────────────
+CI   Jenkins · Python (uv) · python 3.13
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: no repository token, no cloud access
+   • Set up Python 3.13
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: no repository token, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: no repository token, no cloud access
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 4 Push candidate  (after image)  [main only]
+   permissions: no repository token, ID token, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Log in to Amazon ECR
+   • Push candidate image
+   │
+ 5 Deploy to DEV  (after push-candidate)  [main only]  [environment dev]
+   permissions: no repository token, no cloud access
+   • Render manifests and commit them to … kustomize v5.8.3
+   • Smoke test DEV                                          gate: GET /health not 200 = FAIL
+   │
+ 6 Promote, sign and release  (after push-candidate, deploy-dev)  [main only]
+   permissions: no repository token, ID token, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Log in to Amazon ECR
+   • Copy candidate to release (same dige… crane v0.22.1
+   • Sign image (Cosign, AWS KMS key)      cosign v3.1.1
+   • Attest SBOM (Cosign)                  cosign v3.1.1
+
+CD   GP Studio CD, the later stages of the same build: after promote on a build of main, or in a build of main started by hand with an earlier release
+     deploys the released digest to INT, then PROD; never builds
+     GitOps: commits rendered manifests to gpstudio-deploy/<env>; Argo CD applies them. No cluster credentials in CI or CD.
+
+ 1 Release to deploy
+   permissions: no repository token, no cloud access
+   • Release reference
+   • Commit whose manifests are deployed
+   │
+ 2 Deploy to INT  (after release)  [environment int, approval]
+   permissions: no repository token, ID token, assumes deploy-int
+   • Log in to AWS as the INT deploy role…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… awscli 2.43.3
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Render manifests and commit them to … kustomize v5.8.3
+   • Smoke test INT                                          gate: GET /health not 200 = FAIL
+   │
+ 3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
+   permissions: no repository token, ID token, assumes deploy-prod
+   • Log in to AWS as the PROD deploy rol…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… awscli 2.43.3
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Render manifests and commit them to … kustomize v5.8.3
+   • Smoke test PROD                                         gate: GET /health not 200 = FAIL
+
+Output
+   Candidate image  search/api-candidate in Amazon ECR, deployed to DEV by digest; not signed
+   Release image    search/api in Amazon ECR: the same digest, copied after DEV passed; deployed to INT and PROD by CD
+   SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
+   Deploy branches  gpstudio-deploy/dev, gpstudio-deploy/int, gpstudio-deploy/prod in this repository: the rendered manifests of each deploy, one commit each; Argo CD applies them
+   Signature        Cosign, key in AWS KMS (alias/gpstudio-cosign), no public transparency log
+
+Identities
+   ci-push (AWS IAM role), used by: push-candidate, promote
+     trust: OIDC: search/search-api, branch main only
+     can:   ecr:GetAuthorizationToken; ECR push to repositories search/api-candidate and search/api; kms:Sign, kms:GetPublicKey on alias/gpstudio-cosign
+   deploy-int (AWS IAM role (INT account)), used by: deploy-int
+     trust: OIDC: search/search-api, the main branch job only (Jenkins id tokens cannot name the environment)
+     can:   ECR pull from search/api (release; cross-account if needed), to verify the signature; no cluster access: Argo CD deploys
+   deploy-prod (AWS IAM role (PROD account)), used by: deploy-prod
+     trust: OIDC: search/search-api, the main branch job only (Jenkins id tokens cannot name the environment)
+     can:   ECR pull from search/api (release; cross-account if needed), to verify the signature; no cluster access: Argo CD deploys
+
+CI variables to set (not secrets)
+   GPSTUDIO_AWS_CI_ROLE_ARN
+
+Deploy environments (variables are set on each, not in the repository)
+   dev   CI, no approval, no cloud role, branch gpstudio-deploy/dev
+         GPSTUDIO_BASE_URL
+   int   CD, input step, submitter group, role deploy-int, branch gpstudio-deploy/int
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_BASE_URL
+   prod  CD, input step, submitter group, role deploy-prod, branch gpstudio-deploy/prod
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_BASE_URL
+
+! deploy.sync_status: waiting for Argo CD to report healthy needs GitHub commit statuses; with Jenkins the deploy jobs go straight to the smoke test, so give it time to sync (see .gpstudio/kubernetes-setup.md).
+! Jenkins id tokens name the job, not the deploy environment, so every deploy role trusts any build of main: the separation between environments rests on who can change the Jenkinsfile on main, the credentials scoped to this job's folder and the input steps' submitter groups. Protect main and require review for .jenkins/.
+! deploy.lock_branches is off: anyone with write access to the repository can push a deploy branch and skip the approvals.
+! deploy.sync_status is off: the pipeline does not wait for Argo CD to apply a release, so the smoke test may test the previous one and a failed rollout still promotes.
+────────────────────────────────────────────────────────────────────────────
+Files: 12 generated, 8 user-owned (created once, never overwritten)

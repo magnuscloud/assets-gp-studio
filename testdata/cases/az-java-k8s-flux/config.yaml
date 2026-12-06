@@ -1,0 +1,21 @@
+# Java service on Azure DevOps, deployed to EKS the GitOps way with Flux: the
+# build's access token pushes the deploy branches.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: pricing-api
+ci:
+  system: azure-devops
+  repository: example-org/Pricing Platform
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000ab
+language:
+  id: java-maven
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: pricing/api
+deploy:
+  target: kubernetes
+  gitops: flux
+  sync_status: false

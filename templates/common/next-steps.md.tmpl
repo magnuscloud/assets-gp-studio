@@ -110,8 +110,11 @@
 [[- range .P.Secrets ]]
    - `[[ jkCredential .Name ]]`: [[ .Description ]]
 [[- end ]]
-[[- else ]]
+[[- else if not (and .P.CD .P.CD.IsGitOps) ]]
    No secrets or access keys are needed.
+[[- end ]]
+[[- if and .P.CD .P.CD.IsGitOps ]]
+   **Username with password credential** `[[ .Brand.Command ]]-git-push` in the job's folder: an account or access token that may push only `[[ .P.CD.BranchPrefix ]]*` of this repository over HTTPS (see `[[ .Brand.Dir ]]/kubernetes-setup.md`, section 1).
 [[- end ]]
 [[- if .P.CD ]]
    **Environments**: Jenkins has none, so each environment's settings are variables with its name in them, set like the ones above[[ if .P.CD.Environments ]], and an environment with approval waits for an input step that only its approvers may confirm: a group or comma-separated users named `[[ .Brand.Command ]]-<env>-approvers` (with Matrix or Role-based authorization)[[ end ]]:
@@ -211,7 +214,7 @@
 [[- if .P.CD ]]
 8. **Rolling back**: [[ if $jk ]]build `[[ .P.DefaultBranch ]]` with parameters (the job's `[[ .P.DefaultBranch ]]` branch → Build with Parameters) and set `[[ jkInput (cdInput) ]]` to[[ else if $az ]]run the pipeline on `[[ .P.DefaultBranch ]]` by hand (Pipelines → the pipeline → Run pipeline) with `[[ azInput (cdInput) ]]` set to[[ else if $gl ]]run a pipeline on `[[ .P.DefaultBranch ]]` by hand (Build → Pipelines → Run pipeline) with `[[ glInputVar (cdInput) ]]` set to[[ else ]]run [[ .Brand.Name ]] CD by hand (Actions → [[ .Brand.Name ]] CD → Run workflow) with[[ end ]] an earlier [[ .P.CD.Noun ]] `[[ .P.CD.Example ]]`. It goes through the same checks and approvals[[ if $gitops ]], with the manifests of `[[ .P.DefaultBranch ]]` as they are now[[ end ]].
 [[- if $gitops ]]
-9. **Set up the clusters** as `[[ .Brand.Dir ]]/kubernetes-setup.md` describes: [[ .P.CD.GitOpsTitle ]] watching `[[ .P.CD.BranchPrefix ]]<env>`[[ if .P.CD.SyncStatus ]], commit status reporting (the deploy jobs wait for it)[[ end ]][[ if .P.CD.Locked ]], the deploy GitHub App and the ruleset that locks [[ .P.CD.LockedList "`%b`" "and" ]] to it (until both exist, those deploys fail)[[ else ]], a ruleset protecting the deploy branches[[ end ]], and signature enforcement in [[ .P.CD.LaterTitles "and" ]].
+9. **Set up the clusters** as `[[ .Brand.Dir ]]/kubernetes-setup.md` describes: [[ .P.CD.GitOpsTitle ]] watching `[[ .P.CD.BranchPrefix ]]<env>`[[ if .P.CD.SyncStatus ]], commit status reporting (the deploy jobs wait for it)[[ end ]][[ if .P.CD.Locked ]], the deploy GitHub App and the ruleset that locks [[ .P.CD.LockedList "`%b`" "and" ]] to it (until both exist, those deploys fail)[[ else if eq .P.CD.CI "gitlab-ci" ]], the job token allowed to push and `[[ .P.CD.BranchPrefix ]]*` protected[[ else if eq .P.CD.CI "azure-devops" ]], the build service allowed to push and `[[ .P.CD.BranchPrefix ]]*` locked to it[[ else if eq .P.CD.CI "jenkins" ]], the push credential and `[[ .P.CD.BranchPrefix ]]*` protected on your Git host[[ else ]], a ruleset protecting the deploy branches[[ end ]], and signature enforcement in [[ .P.CD.LaterTitles "and" ]].
 [[- else ]]
 [[- if eq .P.CD.Target.ID "lambda" ]]
 9. **Keep the IaC away from the code**: the code that owns each Lambda function must ignore its code (S3 key, image URI) and the alias's version (see `[[ .Brand.Dir ]]/aws-permissions.md`), or its next run rolls the release back. A rollback by hand moves the alias back to an earlier version without a new deploy: `aws lambda update-alias --function-name <function> --name [[ .P.CD.Alias ]] --function-version <n>`.

@@ -1,0 +1,19 @@
+# Starter sample: a Node.js service on GitLab CI, deployed to EKS the GitOps
+# way. Each deploy commits rendered manifests, pinned by digest, to a deploy
+# branch per environment with the job token; Argo CD applies them. INT and
+# PROD are manual jobs behind protected environments. Fake data only.
+project:
+  name: catalog-web
+ci:
+  system: gitlab-ci
+  repository: example-org/catalog-web
+language:
+  id: node
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+deploy:
+  target: kubernetes
+  gitops: argocd

@@ -1,23 +1,23 @@
 {
   "config_sha256": "5ee3134eeee2051498ff12084f33a2c38476fd2a326da6609d32df64dc2520f8",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "3c6f160400bea4a177ee141086bccbc730e677ea3adbca8b29db10c73f3a33de",
-    ".gpstudio/NEXT_STEPS.md": "17caf0e8c10737cdeca3fc6efb86ad7f9f9ada99454aac29e48641653e293e34",
-    ".gpstudio/architecture.md": "c30380e439dd4e6160d0b07ab8d343472395b0ba4d12f0cd0c284e36366ba72b",
-    ".gpstudio/aws-permissions.md": "1e0dc065d9bcf74fd7c0cced4c7a195ca58068416decc1a4147b94a2f6789d88",
+    ".azure-pipelines/gpstudio-ci.yml": "34a59bd5315954dcde95f0100cc50ac018397c865b6104c1141a2744ad661afb",
+    ".gpstudio/NEXT_STEPS.md": "71476051a77e46f9c05e44efb713b6cc2eeaad880238899f825b127b382cb3a3",
+    ".gpstudio/architecture.md": "fbacba2ed88d76f6b3f7ffb17401e7a1a37d584004199f25e121f6144ab7cc7b",
+    ".gpstudio/aws-permissions.md": "0ce0f1077fe74d19a5c5a2077aa722b91fe1064bd24cb99bbb192b781443f083",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "218ee932ad6f2e822b60da7ec413e85edce46efd7acc64bfca358383d951c232",
-    ".gpstudio/deploy/smoke-test.sh": "2de2023a99ed2d3824522a224358a28f582b802ac9320adb2583cedd478bfc55",
-    ".gpstudio/policy.yaml": "7d295807a83f380e46a90a7727cad2e10fdb5f2dd82e0ce83d13bd242e788810",
-    "Dockerfile": "828ffecf54e70a28c01b50470a9081c04c88c5a1f123fd70ca2170137ebf2690"
+    ".gpstudio/deploy/ecs-deploy.sh": "a1957dc4a2f8d7a17ce5c8510b145ed4b5e0416a3cb985d585c70bf2ed833247",
+    ".gpstudio/deploy/smoke-test.sh": "6d6959a032fbeadd15b47af7f629e81450dbee91904f31f553669282b05203f6",
+    ".gpstudio/policy.yaml": "f24b28e41f9597df0f94e2bc1b5e4f71b11329ce3b50bcf45d151f78532dd4a4",
+    "Dockerfile": "c0f297e084da421efe185552f319e331044f50c1bc1a314f75e81ff73e07fa77"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "azure-devops@0.3.0",
-    "cloud": "aws@0.9.0",
+    "ci": "azure-devops@0.4.0",
+    "cloud": "aws@0.9.1",
     "deploy": "ecs@0.4.1",
     "language": "python-pip@0.2.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.17.0"
+  "template_set": "0.18.0"
 }

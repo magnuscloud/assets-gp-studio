@@ -18,6 +18,65 @@ before its smoke test[[ end ]].
 follows. Namespace `[[ $cd.Namespace ]]` must exist in each cluster.
 
 ## 1. Protect the deploy branches
+[[- if eq $cd.CI "gitlab-ci" ]]
+
+Each cluster runs whatever its branch holds, so the branches matter as much
+as the approvals. The deploy jobs push with their own job token:
+
+1. **Let the job token push** (Settings → CI/CD → Job token permissions:
+   allow Git push requests to the repository). A push with the job token
+   counts as the user who started the job and starts no pipeline.
+2. **Protect `[[ $cd.BranchPrefix ]]*`** (Settings → Repository → Protected branches):
+   allowed to merge *No one*, allowed to push *Maintainers* (or, on GitLab
+   Premium, only the people who approve [[ $cd.LaterTitles "and" ]]), force push off.
+3. **Protect the environments** [[ $cd.LaterTitles "and" ]] (Operate → Environments) with
+   their approvers, so their manual jobs wait for approval.
+
+What is left: anyone allowed to push `[[ $cd.BranchPrefix ]]*` can push a manifest without
+the pipeline. Keep that list short, protect `[[ .P.DefaultBranch ]]` (merge requests with
+approvals, code owners for `.gitlab-ci.yml`, `.gitlab/` and `[[ .Brand.Dir ]]/`), and
+enforce signatures in the [[ $cd.LaterTitles "and" ]] clusters (section 5), so a pushed
+manifest cannot run an image that did not pass [[ $cd.First.Title ]].
+[[- else if eq $cd.CI "azure-devops" ]]
+
+Each cluster runs whatever its branch holds, so the branches matter as much
+as the approvals. The deploy stages push with the build's own access token
+(`System.AccessToken`, handed to the push step only):
+
+1. **Let the build service push.** In Project settings → Repositories → this
+   repository → Security, give *<project> Build Service (<organization>)* **Contribute**
+   and **Create branch**. If the pipeline's job authorization scope is
+   limited to the project (the default), that is the identity to use.
+2. **Lock `[[ $cd.BranchPrefix ]]*` to it.** On the branch folder (Branches → `[[ $cd.BranchPrefix ]]`
+   → Branch security), deny **Contribute** and **Force push** to Contributors
+   and allow Contribute to the build service only. Then nobody but a pipeline
+   run can change a deploy branch.
+3. **Approvals** stay on the environments [[ $cd.LaterTitles "and" ]] (Pipelines →
+   Environments → Approvals and checks), as for the other targets.
+
+What is left: any pipeline of this project runs as the same build service,
+so a pipeline someone adds could push a deploy branch. Protect
+`[[ .P.DefaultBranch ]]` (branch policies with reviewers), limit who may create pipelines, and
+enforce signatures in the [[ $cd.LaterTitles "and" ]] clusters (section 5).
+[[- else if eq $cd.CI "jenkins" ]]
+
+Each cluster runs whatever its branch holds, so the branches matter as much
+as the approvals. The deploy stages push over HTTPS, to the repository
+Jenkins checked out, with the username and password credential
+`[[ .Brand.Command ]]-git-push` (an access token as the password):
+
+1. **Create a deploy account or token** on your Git host that may push only
+   `[[ $cd.BranchPrefix ]]*` (for example a GitLab project access token, a GitHub fine-grained
+   token or App, or a Bitbucket repository access token), and store it in
+   Jenkins as `[[ .Brand.Command ]]-git-push`, scoped to this job's folder.
+2. **Protect `[[ $cd.BranchPrefix ]]*`** on the Git host so that only that account may push
+   and nobody may force-push or delete.
+3. **Approvals** stay on the input steps of [[ $cd.LaterTitles "and" ]].
+
+What is left: Jenkins hands the credential to every build of the job, so
+whoever can change the Jenkinsfile on `[[ .P.DefaultBranch ]]` can use it. Protect
+`[[ .P.DefaultBranch ]]` and enforce signatures in the [[ $cd.LaterTitles "and" ]] clusters (section 5).
+[[- else ]]
 
 Each cluster runs whatever its branch holds, so the branches matter as much
 as the approvals. In the repository settings (Rules, Rulesets), add a branch
@@ -97,13 +156,14 @@ environments with required reviewers.[[ end ]] Limit write access, protect `[[ .
 and enforce signatures in the [[ $cd.LaterTitles "and" ]] clusters (section 5), so a pushed
 manifest cannot run an image that did not pass [[ $cd.First.Title ]].
 [[- end ]]
+[[- end ]]
 [[- if eq $cd.GitOps "argocd" ]]
 
 ## 2. Argo CD applications
 
 One application per environment, in that environment's cluster. If the
 repository is private, give Argo CD read access to it (a read-only deploy key
-or GitHub App, as a repository secret in Argo CD).
+or token, as a repository secret in Argo CD).
 [[- range $cd.Environments ]]
 
 [[ .Title ]] cluster:

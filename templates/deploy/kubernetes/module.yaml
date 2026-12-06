@@ -1,6 +1,6 @@
 id: kubernetes
 kind: deploy
-version: 0.5.0
+version: 0.6.0
 title: Kubernetes with GitOps (Amazon EKS; Argo CD or Flux)
 # Images come from ECR (cluster nodes pull with their own role); CD verifies
 # signatures before every environment after the first, as for ECS.

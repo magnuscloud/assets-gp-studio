@@ -203,6 +203,9 @@ type CD struct {
 	// EC2: the systemd unit restarted on each instance and the folder that
 	// holds releases/<sha256> and the current link.
 	Service, InstallDir string
+	// CI is the CI system's id; scripts that talk to the repository host
+	// differ by it (Kubernetes: how the deploy branch is pushed).
+	CI string
 
 	// Kubernetes (GitOps) target.
 	GitOps       string // argocd or flux

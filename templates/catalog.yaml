@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.17.0
+template_set: 0.18.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -165,8 +165,6 @@ roadmap:
     id: jenkins
   - text: "Python with Poetry"
     section: language
-  - text: "Kubernetes (GitOps) deploys from GitLab CI, Azure DevOps and Jenkins"
-    section: deploy
   - text: Deploy to Amazon EC2
     section: deploy
     id: ec2
@@ -204,6 +202,9 @@ samples:
   - id: gradle-gitlab-ecs
     title: Gradle on GitLab CI to Amazon ECS
     text: "A Java service built with the Gradle wrapper on GitLab, signed in Amazon ECR, DEV from CI, then INT and PROD as manual jobs."
+  - id: gitlab-k8s-argocd
+    title: GitLab CI to EKS with Argo CD
+    text: "GitOps from GitLab: signed image in Amazon ECR, manifests pinned by digest committed per environment with the job token, Argo CD applies them."
   - id: python-lambda
     title: Python function on AWS Lambda
     text: "A reproducible zip in S3: scanned, deployed to DEV, then the same bytes signed with a KMS key and released to INT and PROD."

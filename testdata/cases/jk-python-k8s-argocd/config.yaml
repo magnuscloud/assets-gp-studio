@@ -1,0 +1,20 @@
+# Python (uv) service on Jenkins, deployed to EKS the GitOps way with Argo CD:
+# a username and token credential pushes the deploy branches.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: search-api
+ci:
+  system: jenkins
+  repository: search/search-api
+  jenkins_url: https://jenkins.example.com
+language:
+  id: python-uv
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: search/api
+deploy:
+  target: kubernetes
+  gitops: argocd

@@ -104,8 +104,19 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		cd.Port, _ = strconv.Atoi(fmt.Sprint(lookup(cfg, "deploy.port")))
 		cd.SyncStatus, _ = lookup(cfg, "deploy.sync_status").(bool)
 		cd.LockBranches, _ = lookup(cfg, "deploy.lock_branches").(bool)
+		if sel.CI.ID != "github-actions" {
+			// Both rest on GitHub: the deploy App's token, and the commit
+			// statuses Argo CD and Flux report. Elsewhere the deploy branches
+			// are protected by the CI host's own rules (kubernetes-setup.md)
+			// and the smoke test is the health check.
+			if cd.SyncStatus {
+				p.Warnings = append(p.Warnings, "deploy.sync_status: waiting for "+cd.GitOpsTitle+" to report healthy needs GitHub commit statuses; with "+sel.CI.Title+" the deploy jobs go straight to the smoke test, so give it time to sync (see "+brand.Dir+"/kubernetes-setup.md).")
+			}
+			cd.SyncStatus, cd.LockBranches = false, false
+		}
+		cd.CI = sel.CI.ID
 		cd.BranchPrefix = brand.Command + "-deploy/"
-		cd.RepoURL = "https://github.com/" + orDefault(str("ci.repository"), "<owner>/<name>") + ".git"
+		cd.RepoURL = gitopsRepoURL(sel.CI.ID, str("ci.repository"), str("ci.gitlab_url"))
 		cd.ToolRefs = map[string]string{"kustomize": img("kustomize")}
 		if cd.SyncStatus {
 			cd.ToolRefs["jq"] = img("jq")
@@ -205,7 +216,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			if verify {
 				// The manifests of the commit CI built and tested in DEV.
 				checkout.Name = "Check out manifests and deploy scripts (the commit CI built)"
-				checkout.With = map[string]string{"ref_output": "release.commit"}
+				if sel.CI.ID == "github-actions" {
+					// CD is a separate workflow there; elsewhere CD runs in the
+					// pipeline of the commit CI built, so its checkout is that commit.
+					checkout.With = map[string]string{"ref_output": "release.commit"}
+				}
 			}
 		}
 		j.Steps = []Step{checkout}
@@ -286,9 +301,28 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 					With: map[string]string{"client_id_var": appIDVar, "private_key_secret": appKeySecret}})
 				push = EnvVar{Name: ev("PUSH_TOKEN"), Context: CtxAppToken}
 			}
-			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Render manifests and commit them to " + cd.BranchPrefix + env, Kind: StepRun, Tool: "kustomize",
+			deploy := Step{ID: "deploy", Name: "Render manifests and commit them to " + cd.BranchPrefix + env, Kind: StepRun, Tool: "kustomize",
 				Env: []EnvVar{push, source},
-				Run: `sh ` + script("gitops-deploy.sh") + " " + env + ` "$` + ev("IMAGE_REF") + `"`})
+				Run: `sh ` + script("gitops-deploy.sh") + " " + env + ` "$` + ev("IMAGE_REF") + `"`}
+			switch sel.CI.ID {
+			case "gitlab-ci":
+				// The job token pushes (Settings > CI/CD > Job token permissions:
+				// allow Git push requests); it is in every job's environment.
+				// One pipeline: the commit CI built is this pipeline's.
+				deploy.Env = nil
+				j.Env = append(j.Env, EnvVar{Name: ev("SOURCE_COMMIT"), Context: CtxCommit})
+			case "azure-devops":
+				// The build's own access token, handed to this step only (the
+				// build service needs Contribute on the repository).
+				deploy.Env = []EnvVar{{Name: ev("PUSH_TOKEN"), Var: "System.AccessToken"}}
+				j.Env = append(j.Env, EnvVar{Name: ev("SOURCE_COMMIT"), Context: CtxCommit})
+			case "jenkins":
+				// A username and token credential, bound to this step only.
+				deploy.Env = nil
+				deploy.With = map[string]string{"git_credential": brand.Command + "-git-push"}
+				j.Env = append(j.Env, EnvVar{Name: ev("SOURCE_COMMIT"), Context: CtxCommit})
+			}
+			j.Steps = append(j.Steps, deploy)
 			if cd.SyncStatus {
 				j.Steps = append(j.Steps, Step{ID: "sync", Name: "Wait for " + cd.GitOpsTitle + " to report " + title + " healthy", Kind: StepRun, Tool: "jq",
 					Env:  []EnvVar{{Name: "GITHUB_TOKEN", Context: CtxToken}},
@@ -562,4 +596,24 @@ func gitopsStatusContext(cd *CD, project, env string) string {
 		return "kustomization/" + project + "-" + env + "/"
 	}
 	return brand.Command + "/" + env
+}
+
+// gitopsRepoURL is the HTTPS address the GitOps controller reads the deploy
+// branches from, as far as the settings tell; the rest is a placeholder.
+func gitopsRepoURL(ci, repo, gitlabURL string) string {
+	switch ci {
+	case "gitlab-ci":
+		return strings.TrimSuffix(orDefault(gitlabURL, "https://gitlab.com"), "/") + "/" + orDefault(repo, "<group>/<project>") + ".git"
+	case "azure-devops":
+		// ci.repository is organization/project; the Git repository is often
+		// named after the project.
+		org, project, ok := strings.Cut(repo, "/")
+		if !ok {
+			org, project = "<organization>", "<project>"
+		}
+		return "https://dev.azure.com/" + org + "/" + strings.ReplaceAll(project, " ", "%20") + "/_git/<repository>"
+	case "jenkins":
+		return "https://<git host>/<repository>.git"
+	}
+	return "https://github.com/" + orDefault(repo, "<owner>/<name>") + ".git"
 }

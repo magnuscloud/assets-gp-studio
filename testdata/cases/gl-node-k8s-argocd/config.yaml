@@ -1,0 +1,19 @@
+# Node.js service on GitLab CI, deployed to EKS the GitOps way with Argo CD:
+# the job token pushes the deploy branches.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: catalog-web
+ci:
+  system: gitlab-ci
+  repository: example-group/catalog-web
+language:
+  id: node
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: catalog/web
+deploy:
+  target: kubernetes
+  gitops: argocd

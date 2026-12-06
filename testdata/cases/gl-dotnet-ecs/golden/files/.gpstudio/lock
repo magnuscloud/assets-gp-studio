@@ -1,23 +1,23 @@
 {
   "config_sha256": "4d3e841d18709de44fe140194f1c4da37b6d952fcb7162673bf9a93751c9f7b8",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "65845ba361ebad371563ea915a33588241cf1a4f90f42487ceb234376d0faaf1",
-    ".gpstudio/NEXT_STEPS.md": "930381d90bc5929b69d2d18ecb696fc3fbcee7e70dd9e20049062e39b182d845",
-    ".gpstudio/architecture.md": "c1bf3c055f6b193d4c7edb684ce0a14beab080cea6701f70bed8942428534b3e",
-    ".gpstudio/aws-permissions.md": "95264357b3e18415d2f57817b8245317961ffae2ef345e2ed2570a317b1a2fea",
+    ".gitlab/gpstudio-ci.yml": "ae9227739df8f2518310d375dfb633e4d76f868a3dec87b364b0a8edfeb48856",
+    ".gpstudio/NEXT_STEPS.md": "e1939db628ef2a95f19ed496cc7b8b63b687f35d5bb9e2edf171164ecaf3a65c",
+    ".gpstudio/architecture.md": "d10181ce562a39fc6f0e628edd1a5a4022b71bb3ece792ed30384aed533e8982",
+    ".gpstudio/aws-permissions.md": "4c10e72343b882b9774c5ae20d5ba67e657b1410a43e08531d9fa532120f26fe",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "fcc5aed294264564dbec8a57d00c23193bc75299af10920e51392220863270d1",
-    ".gpstudio/deploy/smoke-test.sh": "62ae64afa1b7694c1a26e63bde6806266b501b74f8e4f48f6d29800e4e348168",
-    ".gpstudio/policy.yaml": "f716a1481d579b764803d2bfb7d4fe3d6db450850604584bafac93f6ab2e3e0f",
-    "Dockerfile": "73dcbbb218fc8c3af1466d1090db221a6174c2c17ec0442f66185e8f77e739dd"
+    ".gpstudio/deploy/ecs-deploy.sh": "11aa1c7a0f7e68162499c5535d2a147738955ab3d7343e0aa99fd59d58ca18c5",
+    ".gpstudio/deploy/smoke-test.sh": "cb8ef2291a2993e9483ae6f5d29bf2031044de32c16ddecaebc56dbd2502b1de",
+    ".gpstudio/policy.yaml": "c48487467eaa0b81d393d21a8401be39743e850ef0501d332d2de7bccaaf2486",
+    "Dockerfile": "e8e8e5e50e86dc51a3d761dc342b8bfeed7292ec1469130369acb53270e292ef"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "gitlab-ci@0.3.0",
-    "cloud": "aws@0.9.0",
+    "ci": "gitlab-ci@0.4.0",
+    "cloud": "aws@0.9.1",
     "deploy": "ecs@0.4.1",
     "language": "dotnet@0.2.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.17.0"
+  "template_set": "0.18.0"
 }

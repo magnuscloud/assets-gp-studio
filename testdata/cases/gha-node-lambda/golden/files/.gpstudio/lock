@@ -1,23 +1,23 @@
 {
   "config_sha256": "bfdc99efd0d5450935c8f7e737dbcfb789288e204ca8bef7f01320bdd8c2f2d7",
   "files": {
-    ".github/workflows/gpstudio-cd.yml": "f94dded3792cde1370fd038e6f0f8dbbf5a510e647ddce1c7af73cdbc562aa5f",
-    ".github/workflows/gpstudio-ci.yml": "6d123573c1ad065c36e5379fc925186a13d71ab75ecf1a71019f57020f57ebe7",
-    ".gpstudio/NEXT_STEPS.md": "ca1187e20778c663c9bb94f37d75a82fdd9813eff8b8e173da72bf630efd3a00",
-    ".gpstudio/architecture.md": "95386241683244a4e5e4a4584b5d908cf290ff4d52f5d64a25e65cfa0368318f",
-    ".gpstudio/aws-permissions.md": "f1c7666539f10e008b566333d33e2ac8e1c2cee6bec8ceb1f7108afc75a79386",
+    ".github/workflows/gpstudio-cd.yml": "20fddb17ab642668dfd5c6cbbc6f2375b76afbbd1e915a2ea223c89a172a5172",
+    ".github/workflows/gpstudio-ci.yml": "e76d079d17c3e4216b38c4e2b1b9878590bf9e3a60e85ecb2df6933d0306b47d",
+    ".gpstudio/NEXT_STEPS.md": "5efd51df9c19f343c1df5e81d0e45c372c83b4b10f10581e0d101e088f312c81",
+    ".gpstudio/architecture.md": "b7201b33ecac476f9ad49a6c783785d607a403b97e4a5e8884dc586699f0c76e",
+    ".gpstudio/aws-permissions.md": "328023c1032e373c42ae3c278aa32750c4731e4488503bfe568f2b0b8171a638",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-deploy.sh": "6a423de120ec113c3e0d9fcb7fbb02010b688370a068f13ba61800a91e41b870",
-    ".gpstudio/deploy/smoke-test.sh": "92d075371be4f6117b566c6f30fe1a78fc787a189b07935c35480afa1f7534a9",
-    ".gpstudio/policy.yaml": "22add8f6feb7dd022de979219b127dd4a7bd827d3444a2dfa98cda35a1406451"
+    ".gpstudio/deploy/lambda-deploy.sh": "93c575d66c1b9c6133c5ec802030406d5af4f3d7a4e5d540ff9e36cdf6affe92",
+    ".gpstudio/deploy/smoke-test.sh": "4faea95ce2d20e63dd94308d70a34c7e2dc73db6d43bdbfe804d9193e475abfd",
+    ".gpstudio/policy.yaml": "d1661abcd51d18e9937a34d9cc93ce55b7dfe0fac0b2e6b5031b99745693c067"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "github-actions@0.11.0",
-    "cloud": "aws@0.9.0",
+    "cloud": "aws@0.9.1",
     "deploy": "lambda@0.1.1",
     "language": "node@0.2.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.17.0"
+  "template_set": "0.18.0"
 }

@@ -7,10 +7,30 @@
 # [[ .P.CD.GitOpsTitle ]] applies that branch in the environment's cluster; this script never
 # talks to a cluster. Writes the new commit's ID to deploy-commit.txt.
 #
+[[- $ci := .P.CD.CI ]]
+[[- if eq $ci "gitlab-ci" ]]
+# Pushes with the job's CI_JOB_TOKEN (allow Git push requests with it in
+# Settings > CI/CD > Job token permissions); the push counts as the user who
+# started the job, so the protected-branch rules of [[ .P.CD.BranchPrefix ]]* apply to them.
+# Reads [[ .Brand.VarPrefix ]]_SOURCE_COMMIT (the commit whose manifests are rendered) and
+# GitLab's CI_JOB_TOKEN, CI_SERVER_URL, CI_PROJECT_PATH and CI_PIPELINE_URL.
+[[- else if eq $ci "azure-devops" ]]
+# Pushes with the build's own access token ([[ .Brand.VarPrefix ]]_PUSH_TOKEN, mapped from
+# System.AccessToken for this step only); the build service needs Contribute
+# and Create branch on the repository. Reads [[ .Brand.VarPrefix ]]_SOURCE_COMMIT (the
+# commit whose manifests are rendered) and the predefined BUILD_REPOSITORY_URI,
+# SYSTEM_COLLECTIONURI, SYSTEM_TEAMPROJECT and BUILD_BUILDID.
+[[- else if eq $ci "jenkins" ]]
+# Pushes with [[ .Brand.VarPrefix ]]_PUSH_USER and [[ .Brand.VarPrefix ]]_PUSH_TOKEN (the credential
+# [[ .Brand.Command ]]-git-push, bound to this step only) over HTTPS to the repository
+# Jenkins checked out (GIT_URL). Reads [[ .Brand.VarPrefix ]]_SOURCE_COMMIT (the commit
+# whose manifests are rendered) and BUILD_URL.
+[[- else ]]
 # Reads [[ .Brand.VarPrefix ]]_PUSH_TOKEN (contents: write: the run's own token, or for a
 # locked deploy branch the deploy GitHub App's), [[ .Brand.VarPrefix ]]_SOURCE_COMMIT
 # (the commit whose manifests are rendered) and the standard GitHub Actions
 # variables GITHUB_REPOSITORY, GITHUB_SERVER_URL and GITHUB_RUN_ID.
+[[- end ]]
 set -eu
 
 environment="${1:?usage: gitops-deploy.sh <environment> <image>}"
@@ -23,9 +43,38 @@ case "$image" in
   *@sha256:*) ;;
   *) echo "Refusing to deploy $image: deploy by digest only." >&2; exit 1 ;;
 esac
+[[- if eq $ci "gitlab-ci" ]]
+token="${CI_JOB_TOKEN:?CI_JOB_TOKEN is not set}"
+remote="${CI_SERVER_URL:?CI_SERVER_URL is not set}/${CI_PROJECT_PATH:?CI_PROJECT_PATH is not set}.git"
+header="AUTHORIZATION: basic $(printf 'gitlab-ci-token:%s' "$token" | base64 | tr -d '\n')"
+run_url="${CI_PIPELINE_URL:-unknown}"
+email="[[ .Brand.Command ]]-deploy@noreply.invalid"
+[[- else if eq $ci "azure-devops" ]]
+token="${[[ .Brand.VarPrefix ]]_PUSH_TOKEN:?[[ .Brand.VarPrefix ]]_PUSH_TOKEN is not set}"
+remote="${BUILD_REPOSITORY_URI:?BUILD_REPOSITORY_URI is not set}"
+header="AUTHORIZATION: bearer $token"
+run_url="${SYSTEM_COLLECTIONURI:-}${SYSTEM_TEAMPROJECT:-}/_build/results?buildId=${BUILD_BUILDID:-unknown}"
+email="[[ .Brand.Command ]]-deploy@noreply.invalid"
+[[- else if eq $ci "jenkins" ]]
+user="${[[ .Brand.VarPrefix ]]_PUSH_USER:?[[ .Brand.VarPrefix ]]_PUSH_USER is not set (credential [[ .Brand.Command ]]-git-push)}"
+token="${[[ .Brand.VarPrefix ]]_PUSH_TOKEN:?[[ .Brand.VarPrefix ]]_PUSH_TOKEN is not set (credential [[ .Brand.Command ]]-git-push)}"
+remote="${GIT_URL:?GIT_URL is not set: check out with checkout scm}"
+case "$remote" in
+  https://*) ;;
+  *) echo "The repository URL $remote is not HTTPS: the credential [[ .Brand.Command ]]-git-push pushes over HTTPS." >&2; exit 1 ;;
+esac
+header="AUTHORIZATION: basic $(printf '%s:%s' "$user" "$token" | base64 | tr -d '\n')"
+run_url="${BUILD_URL:-unknown}"
+email="[[ .Brand.Command ]]-deploy@noreply.invalid"
+[[- else ]]
 token="${[[ .Brand.VarPrefix ]]_PUSH_TOKEN:?[[ .Brand.VarPrefix ]]_PUSH_TOKEN is not set}"
 repository="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
 server="${GITHUB_SERVER_URL:-https://github.com}"
+remote="$server/$repository.git"
+header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$token" | base64 | tr -d '\n')"
+run_url="$server/$repository/actions/runs/${GITHUB_RUN_ID:-unknown}"
+email="41898282+github-actions[bot]@users.noreply.github.com"
+[[- end ]]
 source_commit="${[[ .Brand.VarPrefix ]]_SOURCE_COMMIT:?[[ .Brand.VarPrefix ]]_SOURCE_COMMIT is not set}"
 manifests=[[ shq .P.CD.ManifestsDir ]]
 image_name=[[ shq .P.CD.ImageName ]]
@@ -54,12 +103,11 @@ fi
 
 # Commit to the deploy branch with the token sent as a header for this
 # script's git calls only (nothing is stored in a git config file).
-auth=$(printf 'x-access-token:%s' "$token" | base64 | tr -d '\n')
 git_() {
-  git -c "http.$server/.extraheader=AUTHORIZATION: basic $auth" -C "$work/out" "$@"
+  git -c "http.extraheader=$header" -C "$work/out" "$@"
 }
 git init -q "$work/out"
-git_ remote add origin "$server/$repository.git"
+git_ remote add origin "$remote"
 if git_ ls-remote --exit-code --heads origin "$branch" > /dev/null; then
   git_ fetch -q --depth 1 origin "$branch"
   git_ checkout -q -B "$branch" FETCH_HEAD
@@ -72,10 +120,10 @@ git_ add manifests.yaml
 if git_ diff --cached --quiet && git_ rev-parse -q --verify HEAD > /dev/null; then
   echo "$branch already holds these manifests; nothing to commit."
 else
-  git_ -c user.name=[[ shq (printf "%s deploy" .Brand.Name) ]] -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+  git_ -c user.name=[[ shq (printf "%s deploy" .Brand.Name) ]] -c user.email="$email" \
     commit -q -m "Deploy $image to $environment" \
     -m "Rendered from $manifests/overlays/$environment at $source_commit." \
-    -m "Workflow run: $server/$repository/actions/runs/${GITHUB_RUN_ID:-unknown}"
+    -m "Pipeline run: $run_url"
   # No force: if the branch moved meanwhile, fail rather than overwrite it.
   git_ push -q origin "HEAD:refs/heads/$branch"
 fi

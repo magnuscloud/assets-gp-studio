@@ -292,15 +292,6 @@ func TestGitLabPipeline(t *testing.T) {
 
 func asList(v any) []any { l, _ := v.([]any); return l }
 
-// Kubernetes (GitOps) deploys are not available on GitLab yet.
-func TestGitLabRefusesGitOps(t *testing.T) {
-	raw, _ := engine.ParseConfig([]byte("project: {name: kk}\nci: {system: gitlab-ci}\nlanguage: {id: node}\ncloud: {provider: aws}\nregistry: {type: ecr}\ndeploy: {target: kubernetes}\n"))
-	_, err := catalog(t).Generate(raw)
-	if err == nil || !strings.Contains(err.Error(), "deploy.target") {
-		t.Fatalf("want a deploy.target error, got %v", err)
-	}
-}
-
 // Every script block of the GitLab pipeline is valid POSIX shell.
 func TestGitLabScriptsParse(t *testing.T) {
 	sh, err := exec.LookPath("sh")

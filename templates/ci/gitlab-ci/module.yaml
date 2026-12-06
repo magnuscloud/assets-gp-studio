@@ -1,6 +1,6 @@
 id: gitlab-ci
 kind: ci
-version: 0.3.0
+version: 0.4.0
 title: GitLab CI
 files:
   # The whole pipeline, CI and CD, generated.
@@ -25,7 +25,7 @@ runner_images:
 build_image: true
 # Kubernetes (GitOps) deploys push deploy branches and wait for commit
 # statuses through GitHub; their GitLab version is still to come.
-deploy_targets: [none, ecs, lambda, ec2]
+deploy_targets: [none, ecs, kubernetes, lambda, ec2]
 # GitLab ID tokens. The subject names the project and branch only: GitLab
 # cannot put the environment in it, and AWS reads no other claim on
 # self-managed GitLab, so deploy roles trust the default branch too.
