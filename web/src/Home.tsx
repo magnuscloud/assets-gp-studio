@@ -236,6 +236,9 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
   ];
   const mine = rows.filter((r) => r.kind !== "demo");
   const samples = rows.filter((r) => r.kind === "demo");
+  // Samples are folded by default (owner); opening them is remembered for this browser tab.
+  const [showSamples, setShowSamples] = useState(sessionStorage.getItem("gpstudio-show-samples") === "1");
+  const toggleSamples = (open: boolean) => { setShowSamples(open); sessionStorage.setItem("gpstudio-show-samples", open ? "1" : "0"); };
   const [sums, setSums] = useState<Record<string, Summary>>(loadCache);
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
@@ -261,7 +264,8 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
   };
   // Fill in rows never checked in this browser tab. Assess and Modernize only read.
   const ids = rows.map((r) => r.id).join("|");
-  useEffect(() => { rows.filter((r) => !loadCache()[key(module, r)]).forEach(run); }, [module, ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Samples are checked only once they are shown.
+  useEffect(() => { rows.filter((r) => (showSamples || r.kind !== "demo") && !loadCache()[key(module, r)]).forEach(run); }, [module, ids, showSamples]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = (r: Row) => (r.kind !== "project" && r.repo ? onRepoModule(module, r.repo) : onProjectModule(module, r.name));
   const reset = async (r: Row) => {
@@ -335,7 +339,7 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
     <section className="home module-page" aria-label={MODULES.find((m) => m.id === module)!.title}>
       <PageHead module={module} onPage={onPage}>
         {onReposChanged && <button className="primary big" onClick={() => setAdding(true)} disabled={adding}>+ Add repository</button>}
-        {rows.length > 0 && <button onClick={() => rows.forEach(run)} disabled={running.size > 0}>{running.size ? "Checking…" : "Check all again"}</button>}
+        {rows.length > 0 && <button onClick={() => rows.filter((r) => showSamples || r.kind !== "demo").forEach(run)} disabled={running.size > 0}>{running.size ? "Checking…" : "Check all again"}</button>}
       </PageHead>
       {adding && onReposChanged && (
         <div className="mp-add">
@@ -345,15 +349,19 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
       )}
 
       {mine.length === 0 ? (
-        <p className="muted">{COPY[module].empty} {onReposChanged ? "Press + Add repository and type the folder's full path." : <>Run <code>gpstudio ui --add &lt;folder&gt;</code>.</>}{samples.length > 0 && " Or try a sample below."}</p>
+        <p className="muted">{COPY[module].empty} {onReposChanged ? "Press + Add repository and type the folder's full path." : <>Run <code>gpstudio ui --add &lt;folder&gt;</code>.</>}{samples.length > 0 && " Or open the samples below to try it."}</p>
       ) : table(mine)}
       {samples.length > 0 && (
         <>
           <div className="projects-head">
-            <h3>Sample pipelines to try</h3>
+            <h3>
+              <button className="link fold" aria-expanded={showSamples} onClick={() => toggleSamples(!showSamples)}>
+                {showSamples ? "▾" : "▸"} Sample pipelines to try <span className="muted">({samples.length})</span>
+              </button>
+            </h3>
             <span className="muted small">Typical hand-written pipelines on each CI system (fake names), shipped with the tool. {COPY[module].sample} You work on a copy, so nothing of yours changes; Reset puts a sample back.</span>
           </div>
-          {table(samples)}
+          {showSamples && table(samples)}
         </>
       )}
       <p className="muted small">Checking only reads files: nothing is run, sent or changed. Results are kept in this browser tab.</p>
