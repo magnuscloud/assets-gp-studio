@@ -11,6 +11,30 @@ leaves your machine.
 > (section 1). Status: milestone A (engine +
 > GitHub Actions CI for Java/Maven and Node.js on AWS).
 
+## Get the code
+
+You need [Go](https://go.dev/dl/) 1.24 or later and Git. Node.js 18+ is only
+needed for the Windows launcher below or to change the UI. The repository is
+private: ask the owner for access first.
+
+```bash
+git clone https://github.com/magnuscloud/assets-gp-studio.git
+```
+```bash
+cd assets-gp-studio
+```
+
+The same two commands work in PowerShell. Run everything below from this
+folder.
+
+**Already have a clone from before the rename** (the repository used to be
+`magnuscloud/SecureFlow`)? GitHub redirects the old address for now, but point
+your clone at the new one:
+
+```bash
+git remote set-url origin https://github.com/magnuscloud/assets-gp-studio.git
+```
+
 ## Try it
 
 ```bash
@@ -74,7 +98,7 @@ If App Control (or a similar policy) refuses to run `gpstudio.exe` or
 `go run`, use the Node.js launcher instead. It compiles the same Go code to
 WebAssembly and runs it inside `node.exe`, so no new executable is created.
 Needs Node.js 18+ and Go (Go is only used to build). In PowerShell, from the
-repo folder:
+`assets-gp-studio` folder:
 
 ```powershell
 node gpstudio.cjs ui
