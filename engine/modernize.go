@@ -38,6 +38,7 @@ type ChangeSet struct {
 // ModFile is one file's change.
 type ModFile struct {
 	Path      string   `json:"path"`
+	Create    bool     `json:"create,omitempty"` // a new file: it must still not exist on apply
 	BeforeSHA string   `json:"before_sha256"`
 	Diff      string   `json:"diff"`
 	Fixes     []ModFix `json:"fixes"`
@@ -86,7 +87,10 @@ func (c *Catalog) Modernize(dir string, r *assess.Report, only []string) (*Chang
 	for _, f := range r.Findings {
 		m.findings[f.ID] = f
 	}
+	m.credentials()
 	m.permissions()
+	m.idTokens()
+	m.updates()
 	m.pinActions()
 	m.pinImages()
 	m.checkouts()
@@ -126,6 +130,11 @@ type modernizer struct {
 	// branch: the default branch, for Azure and Jenkins conditions
 	branch        string
 	jenkinsLocked map[string]bool
+	// created: new files (modernize_creds.go)
+	created     map[string]*createdFile
+	oidcJobs    map[*assess.Job]bool // jobs moved to an OIDC login
+	idTokenJobs map[*assess.Job]bool // jobs permissions() gave id-token: write
+	jenkinsOIDC map[string]bool
 }
 
 type withSet struct{ key, value, control, why string }
@@ -363,6 +372,10 @@ func (m *modernizer) permissions() {
 			}
 			in := indent(f.line(j.Pos.Line)) + 2
 			f.insertA[j.Pos.Line] = append(f.insertA[j.Pos.Line], spaces(in)+"permissions:", spaces(in+2)+"contents: read", spaces(in+2)+"id-token: write")
+			if m.idTokenJobs == nil {
+				m.idTokenJobs = map[*assess.Job]bool{}
+			}
+			m.idTokenJobs[j] = true
 			f.fix("GP-PI-01", j.Pos.Line, "job %s logs in to the cloud with OIDC: grant it id-token: write", j.ID)
 		}
 		m.note("%s: jobs that write (releases, packages, comments, pushes with GITHUB_TOKEN) need their own permissions: block; add the scopes they use", p.Pos.File)
@@ -842,9 +855,19 @@ func (m *modernizer) result() (*ChangeSet, error) {
 	for p := range m.files {
 		paths = append(paths, p)
 	}
+	for p := range m.created {
+		if _, ok := m.files[p]; !ok {
+			paths = append(paths, p)
+		}
+	}
 	sort.Strings(paths)
 	h := sha256.New()
 	for _, p := range paths {
+		if c, ok := m.created[p]; ok {
+			cs.Files = append(cs.Files, &ModFile{Path: p, Create: true, Diff: unified(p, nil, c.content), Fixes: c.fixes, after: c.content})
+			fmt.Fprintf(h, "%s\x00new\x00%s\x00", p, c.content)
+			continue
+		}
 		f := m.files[p]
 		if len(f.fixes) == 0 {
 			continue
@@ -895,6 +918,13 @@ func ApplyChangeSet(dir string, cs *ChangeSet) ([]string, error) {
 		p, err := SafeJoin(dir, f.Path)
 		if err != nil {
 			return nil, err
+		}
+		if f.Create {
+			if _, err := os.Lstat(p); err == nil {
+				return nil, fmt.Errorf("%s was created since the preview; run Modernize again", f.Path)
+			}
+			files = append(files, File{Path: f.Path, Content: f.after})
+			continue
 		}
 		b, err := os.ReadFile(p)
 		if err != nil {

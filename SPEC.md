@@ -553,3 +553,9 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 ### 2026-12-06: Microsoft Azure approach (milestone E, part 1)
 
 - **Owner decision (2026-12-06), option A of `docs/design/azure.md`:** user-assigned managed identities with federated credentials (one per role, one subject each, no secrets); one Azure Container Registry with ABAC repository permissions for `<name>-candidate` and `<name>`; Cosign signing with an Azure Key Vault key (`azurekms://`), CD verifying with the committed public key; targets in order AKS with GitOps, Azure Container Apps, Azure Functions (zip in Blob Storage, staging slot swap), App Service, VM Scale Sets, each on all four CI systems before the next. GP Studio creates no Azure resources; `azure-permissions.md` lists them.
+
+### 2026-12-06: Modernize replaces stored cloud keys with OIDC and adds update bots
+
+- GP-CR-01: long-lived AWS keys in GitHub Actions, GitLab CI and Jenkins pipelines become an OIDC role login; the role ARN comes from the CI variable `GPSTUDIO_AWS_ROLE_ARN` (never the repository) and the change set's notes give the trust policy the team's IaC creates. Azure Pipelines gets guidance (OIDC service connection is a setting). Accepted trade-off: a job that also runs for pull requests now holds `id-token: write`; the role must trust only the default branch.
+- GP-MT-01: a missing Dependabot (GitHub) or Renovate (other CI systems) configuration is created; Dependabot missing ecosystems gets them added; GP Studio projects are left to their settings. Change sets can create new files.
+- Fixed: a Dependabot file with no `updates:` crashed Assess.

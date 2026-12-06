@@ -122,7 +122,9 @@ Actions, GitLab CI, Azure Pipelines, Jenkinsfiles) and Dockerfiles:
 least-privilege permissions, actions pinned by SHA and images by digest (from
 GP Studio's own pins, offline), checkout settings, weakened gates, untrusted
 values pasted into scripts, publishing and deploying only from the default
-branch, one deploy at a time, and jobs for missing scans. Everything else is listed with the fix to make by hand.
+branch, one deploy at a time, jobs for missing scans, an OIDC role login in
+place of stored AWS keys, and a Dependabot or Renovate configuration when
+there is none. Everything else is listed with the fix to make by hand.
 Files GP Studio generated are left to `gpstudio upgrade`.
 
 ```bash

@@ -102,6 +102,13 @@ func TestModernizeImproves(t *testing.T) {
 			for id := range b {
 				// n/a -> anything: a control that applies now, for example a
 				// threshold once a scanner gates.
+				// PI-02: a job that runs for pull requests and now logs in with
+				// OIDC holds id-token: write; the role's trust policy (default
+				// branch only) is what keeps pull requests out. Accepted trade
+				// for removing stored keys (GP-CR-01), and noted in the change set.
+				if id == "GP-PI-02" && fixed["GP-CR-01"] && rank[a["GP-CR-01"]] > rank[b["GP-CR-01"]] {
+					continue
+				}
 				if b[id] != assess.NA && rank[a[id]] < rank[b[id]] {
 					t.Errorf("%s got worse: %s -> %s", id, b[id], a[id])
 				}
@@ -139,19 +146,26 @@ func TestModernizeTypicalTeam(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cs.Schema != engine.ModernizeSchema || cs.ID == "" || len(cs.Files) != 1 {
+	if cs.Schema != engine.ModernizeSchema || cs.ID == "" || len(cs.Files) != 2 ||
+		cs.Files[0].Path != ".github/dependabot.yml" || !cs.Files[0].Create || cs.Files[0].BeforeSHA != "" {
 		t.Fatalf("change set %+v", cs)
 	}
-	for _, want := range []string{"+permissions:", "persist-credentials: false", "gpstudio-code-scan:", "@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0", "- if: github.event_name != 'pull_request'"} {
-		if !strings.Contains(cs.Files[0].Diff, want) {
+	for _, want := range []string{"+permissions:", "persist-credentials: false", "gpstudio-code-scan:", "@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0",
+		"- if: github.event_name != 'pull_request'", "+          role-to-assume: ${{ vars.GPSTUDIO_AWS_ROLE_ARN }}", "-          aws-secret-access-key:", "+      id-token: write"} {
+		if !strings.Contains(cs.Files[1].Diff, want) {
 			t.Errorf("diff lacks %q", want)
+		}
+	}
+	for _, want := range []string{"+  - package-ecosystem: npm", "+  - package-ecosystem: github-actions", "+  - package-ecosystem: docker"} {
+		if !strings.Contains(cs.Files[0].Diff, want) {
+			t.Errorf("dependabot lacks %q", want)
 		}
 	}
 	skipped := map[string]bool{}
 	for _, s := range cs.Skipped {
 		skipped[s.Control] = true
 	}
-	if !skipped["GP-CR-01"] || skipped["GP-PI-01"] {
+	if skipped["GP-CR-01"] || skipped["GP-PI-01"] || skipped["GP-MT-01"] {
 		t.Errorf("skipped %v", skipped)
 	}
 	// Only the controls asked for.
@@ -163,8 +177,15 @@ func TestModernizeTypicalTeam(t *testing.T) {
 			}
 		}
 	}
+	// A file created after the preview is not overwritten.
+	os.MkdirAll(filepath.Join(dir, ".github"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".github", "dependabot.yml"), []byte("version: 2\n"), 0o644)
+	if _, err := engine.ApplyChangeSet(dir, cs); err == nil || !strings.Contains(err.Error(), "created since the preview") {
+		t.Errorf("new-file apply over an existing file: %v", err)
+	}
+	os.Remove(filepath.Join(dir, ".github", "dependabot.yml"))
 	// A file edited after the preview is not overwritten.
-	p := filepath.Join(dir, filepath.FromSlash(cs.Files[0].Path))
+	p := filepath.Join(dir, filepath.FromSlash(cs.Files[1].Path))
 	os.WriteFile(p, []byte("name: edited\n"), 0o644)
 	if _, err := engine.ApplyChangeSet(dir, cs); err == nil || !strings.Contains(err.Error(), "changed since the preview") {
 		t.Errorf("stale apply: %v", err)
@@ -208,6 +229,11 @@ func TestModernizeOtherCI(t *testing.T) {
 			"+  resource_group: deploy-production",
 			"-  allow_failure: true",
 			"+    - trivy fs --exit-code 1",
+			"-    - aws configure set aws_secret_access_key",
+			`+    - export AWS_ROLE_ARN="$GPSTUDIO_AWS_ROLE_ARN"`,
+			"+  id_tokens: # OIDC login to AWS instead of stored keys",
+			"+      aud: sts.amazonaws.com",
+			"+++ b/renovate.json5",
 		},
 		"azure-team": {
 			"-            persistCredentials: true",
@@ -215,12 +241,16 @@ func TestModernizeOtherCI(t *testing.T) {
 			`+          - script: echo "Building $BUILD_SOURCEBRANCHNAME"`,
 			"+        condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))",
 			"+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))",
+			"+  'azure-pipelines': { enabled: true },",
 		},
 		"jenkins-team": {
 			"+      when { branch 'main' }",
 			"+    disableConcurrentBuilds()",
 			`registry.example.com/orders:\${BRANCH_NAME}`,
 			"--scan . --failOnCVSS 7'",
+			"-    AWS_SECRET_ACCESS_KEY = credentials('aws-secret-key')",
+			"+    AWS_WEB_IDENTITY_TOKEN_FILE = credentials('gpstudio-aws-id-token')",
+			"+++ b/renovate.json5",
 		},
 	}
 	for name, want := range cases {
@@ -331,6 +361,52 @@ func TestModernizeGitHubInjection(t *testing.T) {
 	for _, w := range []string{"+        env:", "+          PULL_REQUEST_TITLE: ${{ github.event.pull_request.title }}", `+        run: echo "Checking $PULL_REQUEST_TITLE"`} {
 		if !strings.Contains(d, w) {
 			t.Errorf("diff lacks %q\n%s", w, d)
+		}
+	}
+}
+
+// TestModernizeDependabotPartial: ecosystems Dependabot misses are added to
+// its updates list; a GitHub env: key pair becomes an OIDC login step.
+func TestModernizeDependabotPartial(t *testing.T) {
+	tl := loadModTools(t)
+	dir := writeRepo(t, map[string]string{
+		"package.json":           `{"name":"x","version":"1.0.0"}`,
+		".github/dependabot.yml": "version: 2\nupdates:\n  - package-ecosystem: npm\n    directory: /\n    schedule:\n      interval: weekly\n",
+		".github/workflows/ci.yml": `on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    env:
+      AWS_REGION: eu-west-1
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+    steps:
+      - run: aws ecs update-service --cluster c --service s --force-new-deployment
+`})
+	r, _ := assess.Assess(dir, tl.ac, tl.ts, assess.Options{})
+	before := results(r)
+	cs, err := tl.cat.Modernize(dir, r, []string{"GP-MT-01", "GP-CR-01"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := diffs(cs)
+	for _, w := range []string{"+  - package-ecosystem: github-actions", "-      AWS_SECRET_ACCESS_KEY:", "+      - name: Log in to AWS (OIDC, no stored keys)",
+		"+          role-to-assume: ${{ vars.GPSTUDIO_AWS_ROLE_ARN }}", "+          aws-region: eu-west-1", "+      id-token: write"} {
+		if !strings.Contains(d, w) {
+			t.Errorf("diff lacks %q\n%s", w, d)
+		}
+	}
+	if _, err := engine.ApplyChangeSet(dir, cs); err != nil {
+		t.Fatal(err)
+	}
+	after := results(func() *assess.Report { r, _ := assess.Assess(dir, tl.ac, tl.ts, assess.Options{}); return r }())
+	for _, id := range []string{"GP-MT-01", "GP-CR-01"} {
+		if rank[after[id]] <= rank[before[id]] {
+			t.Errorf("%s: %s -> %s", id, before[id], after[id])
 		}
 	}
 }
