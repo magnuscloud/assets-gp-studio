@@ -214,3 +214,12 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .tagline { flex: none; font-size: 13px; color: #c9d1de; }
 @media (max-width: 1100px) { .tagline { display: none; } }
 @media (max-width: 760px) { .ver { display: none; } }
+
+/* Start page: starter samples */
+.samples { margin-top: 22px; }
+.sample-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 8px; }
+.sample { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+.sample h4 { margin: 0; color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 14px; }
+.sample p { margin: 0; line-height: 1.4; }
+.sample .sample-setup { font-size: 12px; color: var(--muted); }
+.sample button { align-self: flex-start; margin-top: auto; }

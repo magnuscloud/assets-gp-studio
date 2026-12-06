@@ -1,0 +1,20 @@
+# Starter sample: a Node.js web app on AWS that blocks only critical
+# findings and runs the OWASP Top 10 rules. Fake data only.
+project:
+  name: storefront-web
+ci:
+  system: github-actions
+  repository: example-org/storefront-web
+language:
+  id: node
+  node_version: 22
+  entrypoint: dist/server.js
+security:
+  fail_on: critical
+  sast: semgrep
+  semgrep_config: p/owasp-top-ten
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr

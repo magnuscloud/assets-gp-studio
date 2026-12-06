@@ -1,0 +1,26 @@
+# Starter sample: runners without internet access. Images are published to
+# Harbor and every scanner and base image is pulled through Harbor proxy
+# projects. Fake data only.
+project:
+  name: claims-api
+ci:
+  system: github-actions
+  repository: example-org/claims-api
+language:
+  id: java-maven
+  java_version: 21
+  jar_path: target/claims-api.jar
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: harbor
+  host: harbor.example.com
+  repository: claims/claims-api
+mirror:
+  registries:
+    docker.io: harbor.example.com/dockerhub-proxy
+    ghcr.io: harbor.example.com/ghcr-proxy
+    gcr.io: harbor.example.com/gcr-proxy
+  login: basic
+  required: true

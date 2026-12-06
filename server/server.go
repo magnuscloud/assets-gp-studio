@@ -221,6 +221,7 @@ type infoResponse struct {
 	Tips        []engine.Tip              `json:"tips"`        // usage tips, for the start page
 	Steps       []engine.Tip              `json:"steps"`       // "How it works", for the start page
 	ComingNext  []engine.RoadmapItem      `json:"coming_next"` // roadmap still to come, for the start page
+	Samples     []engine.Sample           `json:"samples"`     // starter samples, for the start page
 	Privacy     string                    `json:"privacy"`
 }
 
@@ -259,8 +260,13 @@ func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	samples, err := s.cat.Samples()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, infoResponse{
-		Name: brand.Name, Tagline: brand.Tagline, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d, PerProject: s.perProject, Available: available, Features: features, Tips: tips, Steps: steps, ComingNext: next,
+		Name: brand.Name, Tagline: brand.Tagline, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d, PerProject: s.perProject, Available: available, Features: features, Tips: tips, Steps: steps, ComingNext: next, Samples: samples,
 		Privacy: "Runs only on this computer. No telemetry; no repository content or credentials leave this machine.",
 	})
 }

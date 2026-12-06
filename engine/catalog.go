@@ -27,6 +27,7 @@ type Catalog struct {
 	Tips        []Tip                        `yaml:"tips"`
 	HowItWorks  []Tip                        `yaml:"how_it_works"` // start-page steps; the UI fills {sections} and {output}
 	Roadmap     []RoadmapItem                `yaml:"roadmap"`      // start-page "Coming next"
+	SampleList  []SampleInfo                 `yaml:"samples"`      // start-page starter samples (samples/<id>.yaml)
 	Tools       Tools                        `yaml:"-"`
 }
 

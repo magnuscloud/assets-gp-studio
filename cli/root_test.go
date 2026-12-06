@@ -115,3 +115,20 @@ func TestConfigRequiredWithoutDir(t *testing.T) {
 		t.Fatalf("want an error asking for --config, got %v", err)
 	}
 }
+
+func TestInitFromSample(t *testing.T) {
+	cwd := t.TempDir()
+	t.Chdir(cwd)
+	if _, err := run(t, "", "init", "--sample", "node-web-aws", "--yes"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(cwd, "output", "storefront-web", "gpstudio.yaml")); err != nil {
+		t.Fatal("sample project not written:", err)
+	}
+	if _, err := run(t, "", "init", "--sample", "no-such-sample", "--dry-run"); err == nil || !strings.Contains(err.Error(), "java-service-aws") {
+		t.Fatalf("want an error listing the samples, got %v", err)
+	}
+	if _, err := run(t, "", "init", "--sample", "node-web-aws", "-c", "x.yaml", "--dry-run"); err == nil {
+		t.Fatal("--sample with --config: want an error")
+	}
+}

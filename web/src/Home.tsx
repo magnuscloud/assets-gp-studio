@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { AvailableSection, Config, FeatureCard, SavedProject, Tip } from "./api";
+import type { AvailableSection, Config, FeatureCard, Sample, SavedProject, Tip } from "./api";
 import About from "./About";
 
 interface Props {
@@ -9,6 +9,8 @@ interface Props {
   tips: Tip[]; // usage tips, from the template catalog
   steps: Tip[]; // "How it works", from the template catalog
   comingNext: string[]; // roadmap still to come, from the template catalog
+  samples: Sample[]; // starter samples, from the template catalog
+  onSample: (s: Sample) => void;
   fill: Record<string, string>; // values for {placeholders} in steps
   projects: SavedProject[];
   defaults: Config | null;
@@ -33,7 +35,7 @@ const when = (iso?: string) => {
 };
 
 /** Start page: new project, saved projects, starting settings. */
-export default function Home({ name, available, features, tips, steps, fill, comingNext, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
+export default function Home({ name, available, features, tips, steps, fill, comingNext, samples, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
   // The guide starts folded; the user opens it when they want it.
   const [aboutOpen, setAboutOpen] = useState(false);
 
@@ -113,6 +115,25 @@ export default function Home({ name, available, features, tips, steps, fill, com
         </table>
       )}
       {projects.length > 0 && <p className="muted small">Folder: <code>{folder}</code></p>}
+
+      {samples.length > 0 && (
+        <div className="samples">
+          <div className="projects-head">
+            <h3>Starter samples</h3>
+            <span className="muted small">Ready-made settings with example values. Open one to see every choice and preview the pipeline; nothing is saved until you press Save.</span>
+          </div>
+          <div className="sample-grid">
+            {samples.map((s) => (
+              <div key={s.id} className="sample">
+                <h4>{s.title}</h4>
+                <p className="sample-setup">{s.summary}</p>
+                <p>{s.text}</p>
+                <button onClick={() => onSample(s)} disabled={busy}>Open sample</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

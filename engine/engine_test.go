@@ -3,6 +3,7 @@ package engine_test
 import (
 	"bytes"
 	"flag"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -552,5 +553,43 @@ func TestComingNextHidesShippedModules(t *testing.T) {
 	}
 	if len(after) != len(next)-1 {
 		t.Errorf("want %d items after GitLab CI ships, got %d", len(next)-1, len(after))
+	}
+}
+
+// Every starter sample must load, validate and generate, use fake data only,
+// and have a unique project name.
+func TestSamplesGenerate(t *testing.T) {
+	c := catalog(t)
+	samples, err := c.Samples()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(samples) == 0 {
+		t.Fatal("catalog lists no samples")
+	}
+	names := map[string]string{}
+	for _, s := range samples {
+		if s.Title == "" || s.Text == "" || s.Summary == "" {
+			t.Errorf("sample %s: title, text and summary are required", s.ID)
+		}
+		if _, err := c.Generate(s.Config); err != nil {
+			t.Errorf("sample %s: %v", s.ID, err)
+		}
+		name, _ := s.Config["project"].(map[string]any)["name"].(string)
+		if other, dup := names[name]; dup {
+			t.Errorf("samples %s and %s share the project name %q", other, s.ID, name)
+		}
+		names[name] = s.ID
+		if repo, _ := s.Config["ci"].(map[string]any)["repository"].(string); repo != "" && !strings.HasPrefix(repo, "example-org/") {
+			t.Errorf("sample %s: repository %q is not example data", s.ID, repo)
+		}
+	}
+	// No orphan files: every samples/*.yaml is listed in the catalog.
+	files, _ := fs.Glob(templates.FS, "samples/*.yaml")
+	if len(files) != len(samples) {
+		t.Errorf("%d files in samples/, %d listed in catalog.yaml", len(files), len(samples))
+	}
+	if _, err := c.SampleConfig("nope"); err == nil {
+		t.Error("unknown sample id: want an error")
 	}
 }

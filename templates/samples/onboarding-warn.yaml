@@ -1,0 +1,22 @@
+# Starter sample: bringing an existing app onto the golden path. Findings are
+# reported but do not fail the build yet; tighten the gates once the backlog
+# is fixed. Fake data only.
+project:
+  name: legacy-portal
+ci:
+  system: github-actions
+  repository: example-org/legacy-portal
+language:
+  id: node
+container:
+  generate_dockerfile: false
+security:
+  mode: warn
+  fail_on: medium
+  sast: none
+  iac_scan: false
+  sbom: false
+  sign: false
+cloud:
+  provider: aws
+  region: us-east-1

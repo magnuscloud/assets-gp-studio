@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Form, { type IChangeEvent } from "@rjsf/core";
 import validator from "./validator";
 import type { IconButtonProps } from "@rjsf/utils";
-import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type Info, type Preview, type Problem, type SavedProject, type Schema } from "./api";
+import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type Info, type Preview, type Problem, type Sample, type SavedProject, type Schema } from "./api";
 import Architecture from "./Architecture";
 import Files from "./Files";
 import CodeView from "./CodeView";
@@ -186,6 +186,18 @@ export default function App() {
     await startProject(r.config, name, true, r.recovered
       ? "This project was generated before settings were saved, so only its CI system, language, cloud and registry could be recovered. Other values are back to their defaults: check each section; your changes are saved as you go."
       : undefined);
+  });
+  // A sample opens as a new, unsaved project. If its project name is already
+  // taken, it gets the first free "-2", "-3"... so saving never replaces a project.
+  const openSample = (sample: Sample) => run(async () => {
+    const cfg = structuredClone(sample.config);
+    const taken = new Set(projects.map((p) => p.name));
+    const base = cfg.project?.name ?? "sample";
+    let name = base;
+    for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
+    cfg.project = { ...(cfg.project ?? {}), name };
+    // Opens on the overview, so every setting and Preview pipeline are one click away.
+    await startProject(cfg, "", true, `Started from the sample "${sample.title}" (example values). Change what differs for your service, then press Save to keep it as a project.`);
   });
   const copyProject = (name: string) => run(async () => startProject(withoutProjectValues((await api.load(name)).config), "", false));
 
@@ -433,6 +445,8 @@ export default function App() {
               tips={info?.tips ?? []}
               steps={info?.steps ?? []}
               comingNext={(info?.coming_next ?? []).map((c) => c.text)}
+              samples={info?.samples ?? []}
+              onSample={openSample}
               fill={{
                 sections: pages.map((p) => p.title.toLowerCase()).join(", "),
                 output: BROWSER_EDITION

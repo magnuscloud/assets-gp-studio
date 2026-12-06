@@ -44,6 +44,7 @@ func newRoot(in io.Reader, out io.Writer) *cobra.Command {
 
 type initOpts struct {
 	config  string
+	sample  string
 	dir     string
 	dryRun  bool
 	yes     bool
@@ -58,11 +59,13 @@ func newInit() *cobra.Command {
 		Long: "Generate a pipeline from a config file. Shows the pipeline architecture,\n" +
 			"then the files and a diff, and writes only after you confirm.",
 		Example: "  " + brand.Command + " init --config " + brand.Command + ".yaml --dry-run\n" +
-			"  " + brand.Command + " init --config " + brand.Command + ".yaml --yes",
+			"  " + brand.Command + " init --config " + brand.Command + ".yaml --yes\n" +
+			"  " + brand.Command + " init --sample java-service-aws --dry-run",
 		RunE: func(cmd *cobra.Command, _ []string) error { return runInit(cmd, o) },
 	}
 	f := cmd.Flags()
 	f.StringVarP(&o.config, "config", "c", "", "config file (required unless --dir holds a "+brand.Command+".yaml)")
+	f.StringVar(&o.sample, "sample", "", "start from a built-in starter sample instead of a config file (e.g. java-service-aws)")
 	f.StringVarP(&o.dir, "dir", "d", "", "output directory to write into, created if missing (default "+brand.OutputDir+"/<project name>)")
 	f.BoolVar(&o.dryRun, "dry-run", false, "show architecture, file tree and diff; write nothing")
 	f.BoolVarP(&o.yes, "yes", "y", false, "do not ask for confirmation (non-interactive)")
@@ -73,30 +76,11 @@ func newInit() *cobra.Command {
 func runInit(cmd *cobra.Command, o *initOpts) error {
 	out := cmd.OutOrStdout()
 	in := bufio.NewReader(cmd.InOrStdin())
-	if o.config == "" {
-		if o.dir == "" {
-			return fmt.Errorf("pass --config <file> (see testdata/cases for examples), or --dir <folder> that contains %s.yaml", brand.Command)
-		}
-		o.config = filepath.Join(o.dir, brand.Command+".yaml")
-		if _, err := os.Stat(o.config); errors.Is(err, os.ErrNotExist) {
-			// Settings saved under the tool's earlier name.
-			if old := filepath.Join(o.dir, brand.LegacyCommand+".yaml"); fileExists(old) {
-				o.config = old
-			}
-		}
-	}
-	raw, err := os.ReadFile(o.config)
-	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("config %s not found (the interactive wizard arrives in a later milestone; see testdata/cases for examples)", o.config)
-	}
-	if err != nil {
-		return err
-	}
-	cfg, err := engine.ParseConfig(raw)
-	if err != nil {
-		return err
-	}
 	cat, err := engine.LoadCatalog(templates.FS)
+	if err != nil {
+		return err
+	}
+	cfg, err := initConfig(o, cat)
 	if err != nil {
 		return err
 	}
@@ -215,4 +199,35 @@ func isTerminal(r io.Reader) bool {
 func fileExists(p string) bool {
 	fi, err := os.Stat(p)
 	return err == nil && fi.Mode().IsRegular()
+}
+
+// initConfig reads the settings for init: a built-in sample, a config file,
+// or the settings file in --dir.
+func initConfig(o *initOpts, cat *engine.Catalog) (map[string]any, error) {
+	if o.sample != "" {
+		if o.config != "" {
+			return nil, fmt.Errorf("pass --sample or --config, not both")
+		}
+		return cat.SampleConfig(o.sample)
+	}
+	if o.config == "" {
+		if o.dir == "" {
+			return nil, fmt.Errorf("pass --config <file>, --sample <id> (%s), or --dir <folder> that contains %s.yaml", strings.Join(cat.SampleIDs(), ", "), brand.Command)
+		}
+		o.config = filepath.Join(o.dir, brand.Command+".yaml")
+		if _, err := os.Stat(o.config); errors.Is(err, os.ErrNotExist) {
+			// Settings saved under the tool's earlier name.
+			if old := filepath.Join(o.dir, brand.LegacyCommand+".yaml"); fileExists(old) {
+				o.config = old
+			}
+		}
+	}
+	raw, err := os.ReadFile(o.config)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("config %s not found (to start from an example: --sample %s)", o.config, strings.Join(cat.SampleIDs(), " | "))
+	}
+	if err != nil {
+		return nil, err
+	}
+	return engine.ParseConfig(raw)
 }

@@ -76,8 +76,12 @@ func info(map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	samples, err := cat.Samples()
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
-		"name": brand.Name, "tagline": brand.Tagline, "version": brand.Version + " (browser)", "template_set": cat.TemplateSet, "available": available, "features": features, "tips": tips, "steps": steps, "coming_next": next,
+		"name": brand.Name, "tagline": brand.Tagline, "version": brand.Version + " (browser)", "template_set": cat.TemplateSet, "available": available, "features": features, "tips": tips, "steps": steps, "coming_next": next, "samples": samples,
 		"privacy": "Runs entirely in this browser tab. Nothing you type is sent anywhere. Use fake or approved data only.",
 		"detection": map[string]any{
 			"dir": "(browser: no repository folder)", "has_dockerfile": false, "existing_pipelines": []string{},

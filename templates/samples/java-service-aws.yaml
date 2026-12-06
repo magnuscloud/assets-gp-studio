@@ -1,0 +1,16 @@
+# Starter sample: the full golden path. A Java service built with Maven,
+# pushed to Amazon ECR and signed with a KMS key. Fake data only.
+project:
+  name: orders-api
+ci:
+  system: github-actions
+  repository: example-org/orders-api
+language:
+  id: java-maven
+  java_version: 21
+  jar_path: target/orders-api.jar
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr

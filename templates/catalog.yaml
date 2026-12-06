@@ -137,3 +137,24 @@ roadmap:
   - text: Jenkins
     section: ci
     id: jenkins
+
+# Starter samples on the UI start page (and `init --sample <id>`). Each is a
+# complete settings file in samples/<id>.yaml with fake data only; a test
+# checks that every one generates. Opening a sample starts a new, unsaved
+# project with its settings.
+samples:
+  - id: java-service-aws
+    title: Java service on AWS
+    text: "The full golden path: Maven build, every scan, image pushed to Amazon ECR and signed with a KMS key."
+  - id: node-web-aws
+    title: Node.js web app on AWS
+    text: "Blocks only critical findings and runs the OWASP Top 10 rules: a common first gate for web apps."
+  - id: java-harbor-offline
+    title: Harbor, no internet on runners
+    text: "Publishes to Harbor and pulls every scanner and base image through Harbor proxy projects."
+  - id: node-artifactory
+    title: Artifactory, no cloud access
+    text: "Pushes to another OCI registry with a robot account. No signing, so CI needs no cloud role."
+  - id: onboarding-warn
+    title: Onboarding an existing app
+    text: "Findings are reported but do not fail the build yet. Tighten the gates once the backlog is fixed."
