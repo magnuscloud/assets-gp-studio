@@ -11,6 +11,7 @@ interface Props {
   repos: Repo[]; // repositories with pipelines GP Studio did not generate
   perProject: boolean;
   onFromRepo: (r: Repo) => void;
+  onAssessRepo: (r: Repo) => void;
   onSample: (s: Sample) => void;
   projects: SavedProject[];
   defaults: Config | null;
@@ -40,7 +41,7 @@ const when = (iso?: string) => {
  * saved pipelines and starter samples. The secondary modules (Assess,
  * Modernize, Migrate) follow in a smaller area. The guide is its own page.
  */
-export default function Home({ name, samples, available, repos, perProject, onFromRepo, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
+export default function Home({ name, samples, available, repos, perProject, onFromRepo, onAssessRepo, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
   // "+ New pipeline" asks: start blank or from a sample (with filters).
   const [choosing, setChoosing] = useState(false);
   return (
@@ -131,7 +132,7 @@ export default function Home({ name, samples, available, repos, perProject, onFr
       )}
 
       <SecondaryCards>
-        <Repos repos={repos} available={available} folder={folder} perProject={perProject} busy={busy} onStart={onFromRepo} />
+        <Repos repos={repos} available={available} folder={folder} perProject={perProject} busy={busy} onStart={onFromRepo} onAssess={onAssessRepo} />
       </SecondaryCards>
     </section>
   );

@@ -10,6 +10,7 @@ import Home from "./Home";
 import About from "./About";
 import Supported from "./Supported";
 import Settings, { type SettingsSection } from "./Settings";
+import AssessView from "./AssessView";
 import { ModulePlaceholder, ModuleTabs, type Module } from "./Modules";
 import Wordmark from "./Wordmark";
 import Review from "./Review";
@@ -19,11 +20,11 @@ import {
 } from "./settings";
 
 /**
- * "home", "supported", "prefs" (the Settings page, #/settings) and "guide" are
- * top-level pages; the rest are the Generate steps of an open project, whose
+ * "home", "supported", "prefs" (the Settings page, #/settings), "guide" and
+ * "assess" (one repository's Assess screen, #/assess/<id>) are top-level pages; the rest are the Generate steps of an open project, whose
  * first step is also called "settings".
  */
-type Page = "home" | "supported" | "prefs" | "guide";
+type Page = "home" | "supported" | "prefs" | "guide" | "assess";
 type View = Page | "settings" | "architecture" | "files" | "apply";
 const STEPS: { view: View; label: string }[] = [
   { view: "settings", label: "Settings" },
@@ -38,9 +39,11 @@ const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
  * #/ start page, #/supported, #/settings, #/guide, #/p/<name> a saved project (opens on Generate),
  * #/new an unsaved one (reload goes to the start page).
  */
-const routeFor = (view: View, current: string) =>
-  view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "prefs" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
-const parseRoute = (hash: string): { to: Page } | { to: "project"; name: string } => {
+const routeFor = (view: View, current: string, assessId = "") =>
+  view === "assess" ? `#/assess/${encodeURIComponent(assessId)}` : view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "prefs" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
+const parseRoute = (hash: string): { to: Exclude<Page, "assess"> } | { to: "project"; name: string } | { to: "assess"; id: string } => {
+  const a = hash.match(/^#\/assess\/([^/]+)$/);
+  if (a) return { to: "assess", id: decodeURIComponent(a[1]) };
   const m = hash.match(/^#\/p\/([^/]+)$/);
   if (m) return { to: "project", name: decodeURIComponent(m[1]) };
   return { to: hash === "#/guide" ? "guide" : hash === "#/supported" ? "supported" : hash === "#/settings" ? "prefs" : "home" };
@@ -64,6 +67,7 @@ export default function App() {
   const [view, setView] = useState<View>("home");
   const [module, setModule] = useState<Module>("generate");
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("starting");
+  const [assessId, setAssessId] = useState(""); // the repository on the Assess page
   const [routeTick, setRouteTick] = useState(0); // re-syncs the address after a refused navigation
   const [routed, setRouted] = useState(false); // the address is read once at start, then kept in step
   const [page, setPage] = useState(0); // wizard page; pages.length is the Review page
@@ -126,6 +130,7 @@ export default function App() {
       const r = parseRoute(window.location.hash);
       // Only a non-start address changes the page: the user may already have moved on.
       if (r.to === "project") await openRoute.current(r.name);
+      else if (r.to === "assess") { setAssessId(r.id); setView("assess"); }
       else if (r.to !== "home") setView(r.to);
       setRouted(true);
     }).catch((e) => setError(errText(e)));
@@ -133,7 +138,7 @@ export default function App() {
 
   const pages = useMemo(() => (schema ? sectionsFor(schema) : []), [schema]);
   const reviewPage = pages.length;
-  const inProject = view !== "home" && view !== "guide" && view !== "supported" && view !== "prefs";
+  const inProject = view !== "home" && view !== "guide" && view !== "supported" && view !== "prefs" && view !== "assess";
   const dirty = inProject && !!schema && baseline !== "" && fingerprint(schema, config) !== baseline;
 
   // Warn before closing the tab with unsaved settings.
@@ -256,6 +261,17 @@ export default function App() {
     cfg.project = { ...(cfg.project ?? {}), name };
     await startProject(cfg, "", false, `Started from what was detected in ${repo.dir}. Your existing pipeline is not changed: GP Studio writes the new one into its own folder for you to review.`);
   });
+  // Assess's suggested settings (a complete gpstudio.yaml proposal): open Generate on them.
+  const openFromSettings = (settings: Config, from: string) => run(async () => {
+    const cfg: Config = structuredClone(settings);
+    const taken = new Set(projects.map((p) => p.name));
+    const base = cfg.project?.name || "app";
+    let name = base;
+    for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
+    cfg.project = { ...(cfg.project ?? {}), name };
+    await startProject(cfg, "", true, `Started from what Assess read in ${from}. Your pipeline is not changed: check each section, then Save to keep this as a project and preview the golden-path pipeline.`);
+  });
+  const assessRepo = (r: Repo) => { setAssessId(r.id); setView("assess"); window.scrollTo(0, 0); };
   const copyProject = (name: string) => run(async () => startProject(withoutProjectValues((await api.load(name)).config), "", false));
 
   /** Leaves the open project for a top-level page. Leaving saves; it never discards without asking. */
@@ -286,7 +302,7 @@ export default function App() {
   // Keep the address in step with the page, and follow Back and Forward.
   useEffect(() => {
     if (!routed) return;
-    const want = routeFor(view, current);
+    const want = routeFor(view, current, assessId);
     const have = window.location.hash;
     if (have === want) return;
     // The first address, and saving a new project (#/new becomes #/p/<name>),
@@ -294,13 +310,17 @@ export default function App() {
     const samePage = have === "" || (have === "#/new" && want.startsWith("#/p/"));
     if (samePage) history.replaceState(null, "", want);
     else history.pushState(null, "", want);
-  }, [view, current, routeTick, routed]);
+  }, [view, current, routeTick, routed, assessId]);
   useEffect(() => {
     const onPop = () => {
       if (!routed) return;
       const r = parseRoute(window.location.hash);
       if (r.to === "project") {
         if (!(inProject && r.name === current)) openRoute.current(r.name);
+      } else if (r.to === "assess") {
+        if (inProject) { leaveTo("home"); return; }
+        setAssessId(r.id);
+        setView("assess");
       } else if (r.to !== view) {
         if (inProject) leaveTo(r.to);
         else setView(r.to);
@@ -520,7 +540,7 @@ export default function App() {
         {info?.tagline && <span className="tagline">{info.tagline}</span>}
         <span className="ver">v{info?.version} · templates {info?.template_set}</span>
         <nav className="gnav" aria-label="Main">
-          <button disabled={!routed} className={view === "home" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || inProject ? "page" : undefined}>Pipelines</button>
+          <button disabled={!routed} className={view === "home" || view === "assess" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || view === "assess" || inProject ? "page" : undefined}>Pipelines</button>
           <button disabled={!routed} className={view === "supported" ? "cur" : ""} onClick={() => (inProject ? leaveTo("supported") : setView("supported"))} aria-current={view === "supported" ? "page" : undefined}>Supported</button>
           <button disabled={!routed} className={view === "prefs" ? "cur" : ""} onClick={() => (inProject ? leaveTo("prefs") : setView("prefs"))} aria-current={view === "prefs" ? "page" : undefined}>Settings</button>
           <button disabled={!routed} className={view === "guide" ? "cur" : ""} onClick={() => (inProject ? goGuide() : setView("guide"))} aria-current={view === "guide" ? "page" : undefined}>Guide</button>
@@ -545,10 +565,22 @@ export default function App() {
       {error && <div className="error" role="alert">{error}</div>}
 
       <main className="content">
-        {inProject && module !== "generate" && <ModulePlaceholder module={module} dir={info?.per_project ? `${d?.dir ?? ""}/${current || name || "<project>"}` : d?.dir ?? ""} onGenerate={() => setModule("generate")} />}
+        {inProject && module === "assess" && (
+          current
+            ? <AssessView key={current} repoId={info?.per_project ? `project:${current}` : "dir"} name={current} />
+            : <section><h2>Assess</h2><p>Save this pipeline first (press <b>Save</b> on Generate): Assess reads the files in the project's folder.</p></section>
+        )}
+        {inProject && module !== "generate" && module !== "assess" && <ModulePlaceholder module={module} dir={info?.per_project ? `${d?.dir ?? ""}/${current || name || "<project>"}` : d?.dir ?? ""} onGenerate={() => setModule("generate")} />}
 
         {view === "supported" && (
           <Supported name={info?.name ?? "GP Studio"} templateSet={info?.template_set ?? ""} available={info?.available ?? []} comingNext={info?.coming_next ?? []} />
+        )}
+
+        {view === "assess" && (
+          <>
+            <button className="link back-link" onClick={() => setView("home")}>← All pipelines</button>
+            <AssessView key={assessId} repoId={assessId} name={repos.find((r) => r.id === assessId)?.name ?? assessId} onStart={openFromSettings} />
+          </>
         )}
 
         {view === "prefs" && (
@@ -602,6 +634,7 @@ export default function App() {
               repos={repos}
               perProject={!!info?.per_project}
               onFromRepo={openFromRepo}
+              onAssessRepo={assessRepo}
               onSample={openSample}
               projects={projects}
               defaults={defaults}

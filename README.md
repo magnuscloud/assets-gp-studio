@@ -124,6 +124,11 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   named with `--assess <folder>` (this run) or `--add <folder>` (kept in
   `<user config>/gpstudio/workspace.yaml` for later runs; `--forget <folder>`
   removes one). Each shows its CI system, language and pipeline files;
+  **Assess** opens the Assess screen (GitHub Actions today): level, score,
+  coverage, what blocks the next level, scores by category, every gap with
+  its file and line, and HTML, Markdown or SARIF export; **Start golden path
+  from this** opens Generate with the settings Assess suggests. A saved
+  project's own Assess tab assesses its generated files.
   **Start golden path** opens Generate with the settings detected in it. The
   browser never sends a folder path, and nothing in those folders is written.
 - **Start page (My pipelines):** every project in the output folder, newest
