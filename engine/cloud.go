@@ -90,8 +90,8 @@ func acrHost(name string) string { return strings.ToLower(name) + ".azurecr.io" 
 // azureOnly reports settings Azure does not support yet.
 func azureOnly(sel Selection) error {
 	var probs []Problem
-	if sel.CI.ID != "github-actions" {
-		probs = append(probs, Problem{"cloud.provider", fmt.Sprintf("Azure works with GitHub Actions only so far; %s comes next (see %s roadmap)", sel.CI.Title, brand.Name)})
+	if sel.CI.ID != "github-actions" && sel.CI.ID != "gitlab-ci" {
+		probs = append(probs, Problem{"cloud.provider", fmt.Sprintf("Azure works with GitHub Actions and GitLab CI so far; %s comes next (see %s roadmap)", sel.CI.Title, brand.Name)})
 	}
 	if sel.Deploy != nil && sel.Deploy.ID != NoModule && sel.Deploy.ID != "kubernetes" && sel.Deploy.ID != "container-apps" {
 		probs = append(probs, Problem{"deploy.target", "on Azure, deploy to AKS with GitOps (kubernetes) or Azure Container Apps; " + sel.Deploy.Title + " is AWS only so far"})

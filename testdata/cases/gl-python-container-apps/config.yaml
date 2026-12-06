@@ -1,0 +1,19 @@
+# Python service on GitLab CI, published to Azure Container Registry, signed
+# with a Key Vault key, deployed to Azure Container Apps.
+# Fake example data only: no real organisation, tenant or project.
+project:
+  name: pricing-api
+ci:
+  system: gitlab-ci
+  repository: example-group/pricing-api
+language:
+  id: python-uv
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+registry:
+  type: acr
+  name: exampleapps
+deploy:
+  target: container-apps

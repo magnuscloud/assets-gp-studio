@@ -563,6 +563,12 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Assess learns Azure federated logins (the token request, `--username "$AZURE_CLIENT_ID"`, identities exported to later steps).
 - Azure is refused with GitLab CI, Azure DevOps and Jenkins, and for other deploy targets, until they are built. Golden cases `gha-go-aks-argocd`, `gha-java-azure-acr`. **To verify on a real tenant:** Cosign reading the federated token for Key Vault, and ACR ABAC conditions.
 
+### 2026-12-06: Azure on GitLab CI (template set 0.26.0)
+
+- Azure (ACR, Key Vault signing, AKS GitOps, Container Apps) now works with GitLab CI. Each job that signs in gets a GitLab ID token with audience `api://AzureADTokenExchange` (`id_tokens`), written to a file under the job's `$HOME` (inside the project folder, so Docker-in-Docker tool containers can mount it; removed after the job). Client IDs are CI/CD variables (`GPSTUDIO_AZURE_CI_CLIENT_ID`, environment-scoped `GPSTUDIO_AZURE_CLIENT_ID`). The ID token lives as long as the job, so no renewal step.
+- As with AWS on GitLab, every federated credential's subject is `project_path:<group>/<project>:ref_type:branch:ref:<default branch>`: GitLab ID tokens cannot name the environment in the subject. Separation rests on protected environments and environment-scoped protected variables (warning in `NEXT_STEPS.md`).
+- Fixed: Azure `NEXT_STEPS.md` asked for `kms:GetPublicKey` when committing the public key. Golden cases `gl-python-container-apps`, `gl-java-aks-flux`. **To verify on a real GitLab:** the federated credential exchange with a GitLab.com ID token.
+
 ### 2026-12-06: Azure Container Apps deploy target on GitHub Actions (template set 0.25.0)
 
 - New deploy module `container-apps` (needs `acr` and signing; GitHub Actions only for now). Per environment, the variable `GPSTUDIO_CONTAINER_APP` holds the app's resource ID, so no subscription is chosen at sign-in. `deploy.container` names the container whose image changes (default: project name).

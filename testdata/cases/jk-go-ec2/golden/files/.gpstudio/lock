@@ -1,16 +1,16 @@
 {
   "config_sha256": "7d38555a5960232ef14cb2cd361c5915be7430fb51bafd405b18a4667d232698",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "4e055e1c7fded11435b2500476c05b63a27a38c27be2343ac71cd6ddfb476ac3",
-    ".gpstudio/architecture.md": "4021275113adf3d1a7d38c31a038eec35e3cbb32310824301aa5682f59b3601c",
-    ".gpstudio/aws-permissions.md": "c0bac151277f6f989d20a5cc2ebd8a3cf0812d9f496ebebeabdc022560485e23",
+    ".gpstudio/NEXT_STEPS.md": "971e9ae5794c02556849d1484bd62e80d62025474dad7c335f8bfb48563bf2ce",
+    ".gpstudio/architecture.md": "fbe378541f08dc409f3a635f1c9aee1f431e2fb749cd035c804d5c945230bcf3",
+    ".gpstudio/aws-permissions.md": "00ba0d45727489bafd1381cb4c8a51ff2650fe91331ab23bb36b3beb3cdefdf7",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ec2-deploy.sh": "d3f0536259860bd3f165c499c9e0f185079ba457ce9ed73593294c92bdf736a1",
-    ".gpstudio/deploy/ec2-install.sh": "8d246bbf577039d675e5a4cbe7eea81ffa3a2d2292f2b03cb07079048136884a",
-    ".gpstudio/deploy/smoke-test.sh": "75e000d7cb4dd44e178ba1ab8d052869156e4617887158f1da7ed520fd099410",
+    ".gpstudio/deploy/ec2-deploy.sh": "f4887336035b1259c3ffc2be97e26b8ab1c979acc811f7047e8e42dd42464968",
+    ".gpstudio/deploy/ec2-install.sh": "a4c537fd34b9197374d0adc166fdcfe28e058939c6b8ce092b67458f3c9f4490",
+    ".gpstudio/deploy/smoke-test.sh": "62e0e4e1337a5cfd8aa4991ef770d2c39feac369da1e5e5368235eade9bc62ed",
     ".gpstudio/ec2-setup.md": "23175a95cceb48cb67170b22b793faf2b03d500bb0b3ebff3316e180aadfe00b",
-    ".gpstudio/policy.yaml": "86b0a0af5ee37c642fcd876f11dd86ee10c62a4245e07c1ac62e16838b769f16",
-    ".jenkins/gpstudio.Jenkinsfile": "247ac8a90219dee8c039f29db5ba8611823d4e958d1c20fa388549bd6e626eef"
+    ".gpstudio/policy.yaml": "23ae6295b309ec6a0d4b4c7fed44deefcac4dce14d655cd7c930d5a5a467625f",
+    ".jenkins/gpstudio.Jenkinsfile": "41d270bc072ffbf50792c7fef92ddfdaa8670fde82014e43fa33b72133762ac4"
   },
   "generator": "GP Studio",
   "modules": {
@@ -20,5 +20,5 @@
     "language": "go@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.25.0"
+  "template_set": "0.26.0"
 }

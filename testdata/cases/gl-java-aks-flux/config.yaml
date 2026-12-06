@@ -1,0 +1,19 @@
+# Java service on GitLab CI, published to Azure Container Registry, signed
+# with a Key Vault key, deployed to AKS with Flux. Tenant left blank.
+# Fake example data only: no real organisation, tenant or project.
+project:
+  name: ledger-service
+ci:
+  system: gitlab-ci
+  repository: example-group/ledger-service
+language:
+  id: java-maven
+cloud:
+  provider: azure
+  key_vault: example-signing-kv
+registry:
+  type: acr
+  name: exampleapps
+deploy:
+  target: kubernetes
+  gitops: flux

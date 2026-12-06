@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.25.0
+template_set: 0.26.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -181,7 +181,7 @@ roadmap:
   - text: Static sites
     section: deploy
     id: static-site
-  - text: "Azure on GitLab CI, Azure DevOps and Jenkins"
+  - text: "Azure on Azure DevOps and Jenkins"
     section: cloud
   - text: "Azure Container Apps"
     section: deploy
