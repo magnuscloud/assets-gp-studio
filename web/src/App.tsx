@@ -182,7 +182,7 @@ export default function App() {
   });
   const openProject = (name: string) => run(async () => {
     const r = await api.load(name);
-    if (r.recovered) await api.save(r.config); // write the settings file now, so the project keeps them
+    if (r.recovered) await api.save(r.config, name); // write the settings file now, so the project keeps them
     await startProject(r.config, name, true, r.recovered
       ? "This project was generated before settings were saved, so only its CI system, language, cloud and registry could be recovered. Other values are back to their defaults: check each section; your changes are saved as you go."
       : undefined);
@@ -203,7 +203,8 @@ export default function App() {
 
   const goHome = () => run(async () => {
     if (dirty && NAME_RE.test(name) && (current === "" || name === current)) {
-      await writeSettings(config); // leaving saves, it never discards
+      const r = await writeSettings(config); // leaving saves, it never discards
+      if (!r.ok) throw new Error(`Not saved: ${r.problems.map((p) => p.message).join("; ")}`);
     } else if (!confirmDiscard()) return;
     setView("home");
     await refreshHome();
@@ -219,7 +220,13 @@ export default function App() {
 
   /** Writes cfg with every default filled in, so the saved file lists each value. */
   const writeSettings = async (cfg: Config) => {
-    const r = await api.save(schema ? withDefaults(schema, cfg) : cfg);
+    const r = await api.save(schema ? withDefaults(schema, cfg) : cfg, current);
+    if (!r.ok) {
+      // Nothing was saved (e.g. the name belongs to another project): show why on the first page.
+      setProblems(r.problems);
+      setChecked((c) => new Set(c).add(pages[0].id));
+      setPage(0);
+    }
     if (r.ok && schema) {
       setBaseline(fingerprint(schema, cfg));
       setSaved({ at: new Date().toLocaleTimeString() });
@@ -234,6 +241,7 @@ export default function App() {
     const name = config.project?.name ?? "";
     if ((dirty || force) && NAME_RE.test(name)) {
       const r = await writeSettings(config);
+      if (!r.ok) throw new Error(`Not saved: ${r.problems.map((p) => p.message).join("; ")}`);
       setProblems(r.problems);
       return r.problems;
     }
@@ -332,7 +340,7 @@ export default function App() {
   });
 
   const runApply = () => run(async () => {
-    const r = await api.apply(config);
+    const r = await api.apply(config, current);
     if (!r.ok) {
       setProblems(r.problems ?? []);
       setPage(firstPageWithProblems(r.problems ?? []));

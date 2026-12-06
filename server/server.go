@@ -273,23 +273,31 @@ func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
 
 type configRequest struct {
 	Config map[string]any `json:"config"`
+	// Original is the name the project was opened or last saved under;
+	// empty for a new project. Used only by save.
+	Original string `json:"original"`
 }
 
 func (s *Server) readConfig(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
+	req, ok := s.readConfigRequest(w, r)
+	return req.Config, ok
+}
+
+func (s *Server) readConfigRequest(w http.ResponseWriter, r *http.Request) (configRequest, bool) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		writeErr(w, http.StatusRequestEntityTooLarge, "request too large")
-		return nil, false
+		return configRequest{}, false
 	}
 	var req configRequest
 	if err := decodeJSON(body, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
-		return nil, false
+		return configRequest{}, false
 	}
 	if req.Config == nil {
 		req.Config = map[string]any{}
 	}
-	return req.Config, true
+	return req, true
 }
 
 func (s *Server) schema(w http.ResponseWriter, r *http.Request) {
@@ -375,6 +383,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 type applyRequest struct {
 	Config               map[string]any `json:"config"`
 	ArchitectureApproved bool           `json:"architecture_approved"`
+	Original             string         `json:"original"` // as in configRequest
 }
 
 type applyResponse struct {
@@ -413,6 +422,10 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 	dir, err := s.target(res)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if p := s.nameTaken(res.Pipeline.Project, req.Original, dir); p != nil {
+		writeJSON(w, http.StatusOK, applyResponse{OK: false, Problems: p})
 		return
 	}
 	written, err := engine.Apply(dir, files)
@@ -517,11 +530,24 @@ type saveResponse struct {
 	File     string           `json:"file,omitempty"`
 }
 
+// nameTaken refuses to write a new or renamed project (name differs from
+// the name it was opened under, original) into dir when dir already holds
+// another project, so that project is never silently overwritten. Saving
+// an open project under its own name is always allowed. A single --dir
+// folder holds one project, which is the user's own, so it is not checked.
+func (s *Server) nameTaken(name, original, dir string) []engine.Problem {
+	if !s.perProject || name == original || !engine.HoldsProject(dir) {
+		return nil
+	}
+	return []engine.Problem{engine.NameTaken(name)}
+}
+
 func (s *Server) save(w http.ResponseWriter, r *http.Request) {
-	cfg, ok := s.readConfig(w, r)
+	req, ok := s.readConfigRequest(w, r)
 	if !ok {
 		return
 	}
+	cfg := req.Config
 	name, err := engine.ProjectName(cfg)
 	if err != nil {
 		var ce *engine.ConfigError
@@ -532,6 +558,10 @@ func (s *Server) save(w http.ResponseWriter, r *http.Request) {
 	dir, err := s.projectFolder(name)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if p := s.nameTaken(name, req.Original, dir); p != nil {
+		writeJSON(w, http.StatusOK, saveResponse{OK: false, Problems: p})
 		return
 	}
 	problems, err := s.cat.SaveSettings(dir, cfg)

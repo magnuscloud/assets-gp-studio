@@ -61,6 +61,18 @@ func ListProjects(root string) ([]SavedProject, error) {
 	return out, nil
 }
 
+// HoldsProject reports whether dir already holds a project: a settings
+// file, or generated files from an older version without one.
+func HoldsProject(dir string) bool {
+	return regularFile(dir, ConfigFileName, legacyConfigFileName) != nil || regularFile(dir, LockPath, legacyLockPath) != nil
+}
+
+// NameTaken is the problem reported when a new (or renamed) project would
+// be saved over an existing project of the same name.
+func NameTaken(name string) Problem {
+	return Problem{Path: "project.name", Message: fmt.Sprintf("a project named %s already exists: open it, or choose another name", name)}
+}
+
 // regularFile returns the first of names (relative to dir) that is a
 // regular file, not following symlinks, or nil.
 func regularFile(dir string, names ...string) os.FileInfo {

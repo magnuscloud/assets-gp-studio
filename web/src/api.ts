@@ -86,11 +86,13 @@ const serverApi = {
   info: () => call<Info>("GET", "/api/info"),
   schema: (config: Config) => call<Schema>("POST", "/api/schema", { config }),
   preview: (config: Config) => call<Preview>("POST", "/api/preview", { config }),
-  apply: (config: Config) => call<ApplyResult>("POST", "/api/apply", { config, architecture_approved: true }),
+  /** original: the name the project was opened or last saved under; "" for a new project. */
+  apply: (config: Config, original: string) => call<ApplyResult>("POST", "/api/apply", { config, original, architecture_approved: true }),
   projects: () => call<{ projects: SavedProject[] }>("GET", "/api/projects").then((r) => r.projects),
   /** recovered: the project had no settings file; modules were read from its lock file. */
   load: (name: string) => call<{ config: Config; recovered?: boolean }>("POST", "/api/load", { name }),
-  save: (config: Config) => call<SaveResult>("POST", "/api/save", { config }),
+  /** original: as for apply. A new or renamed project is refused if its name is taken. */
+  save: (config: Config, original: string) => call<SaveResult>("POST", "/api/save", { config, original }),
   /** Moves a project out of the list; returns an id for restore. */
   remove: (name: string) => call<{ id: string; moved_to: string }>("POST", "/api/delete", { name }),
   restore: (id: string) => call<{ name: string }>("POST", "/api/restore", { id }).then((r) => r.name),
@@ -125,6 +127,9 @@ migrateLegacyStorage();
 const SELECTORS: [string, string][] = [["ci", "system"], ["language", "id"], ["cloud", "provider"], ["registry", "type"]];
 const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
+/** The problem for a new or renamed project whose name an existing project has (same text as the server's). */
+export const nameTaken = (name: string): Problem => ({ path: "project.name", message: `a project named ${name} already exists: open it, or choose another name` });
+
 /** Browser edition: same calls, answered by the in-tab engine; "apply" offers a ZIP download. */
 const browserApi: typeof serverApi = {
   info: () => wasmApi.info(),
@@ -156,10 +161,13 @@ const browserApi: typeof serverApi = {
     if (!raw) throw new Error(`no saved settings for ${name}`);
     return { config: JSON.parse(raw), recovered: false };
   },
-  save: async (config) => {
+  save: async (config, original) => {
     const name = config?.project?.name ?? "";
     if (!NAME_RE.test(name)) {
       return { ok: false, problems: [{ path: "project.name", message: "needed to save: lowercase letters, digits and hyphens, 2-63 characters" }] };
+    }
+    if (name !== original && localStorage.getItem(STORE_PREFIX + name) !== null) {
+      return { ok: false, problems: [nameTaken(name)] };
     }
     localStorage.setItem(STORE_PREFIX + name, JSON.stringify(config));
     localStorage.setItem(STAMP_PREFIX + name, new Date().toISOString());
