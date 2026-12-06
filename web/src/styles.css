@@ -436,3 +436,7 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
   .mg-cards.mg-new > * { grid-column: 1; }
 }
 @media (max-width: 760px) { .module-cards.grouped { grid-template-columns: minmax(0, 1fr); } }
+.sample-tag { background: #ede9fe; color: #5b21b6; }
+.demo-about { max-width: 420px; line-height: 1.35; }
+.module-page .projects-head { margin-top: 22px; }
+.module-page .projects-head h3 { white-space: nowrap; }

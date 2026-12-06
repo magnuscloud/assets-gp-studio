@@ -50,6 +50,9 @@ type Server struct {
 	assessRepos []AssessRepo
 	nextRepo    int    // ids are repo:<n> and never reused, so a removed id stays unknown
 	workspace   string // the workspace file that keeps added folders ("" = this run only)
+	// demoBase holds working copies of the sample existing pipelines ("" = no samples).
+	demoBase string
+	demoMu   sync.Mutex
 }
 
 // WritePerProject makes the server write each project into its own
@@ -129,6 +132,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/defaults", s.setDefaults)
 	api.HandleFunc("POST /api/repos/add", s.addRepo)
 	api.HandleFunc("POST /api/repos/remove", s.removeRepo)
+	api.HandleFunc("POST /api/demos/reset", s.resetDemo)
 	api.HandleFunc("GET /api/assess/repos", s.assessList)
 	api.HandleFunc("POST /api/assess", s.assess)
 	api.HandleFunc("GET /api/catalogue", s.catalogue)

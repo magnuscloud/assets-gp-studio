@@ -157,7 +157,10 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   with **+ New pipeline**. **Assess**, **Modernize** and **Migrate** list your
   repositories and pipelines with level, score and coverage; fixes Modernize
   can make; or the current CI system and where it can move; each with
-  **+ Add repository**. Checking only reads files. The top bar has **Home**
+  **+ Add repository**, and four **sample pipelines** (GitHub Actions,
+  GitLab CI, Azure DevOps, Jenkins) to try them on: the tool works on a copy
+  in your user cache folder, and **Reset** puts a sample back. Checking only
+  reads files. The top bar has **Home**
   (the start page), **Supported** (what this version supports and what comes
   next, by CI system, language, cloud, registry and deploy target, read from
   the template catalog), **Settings** (starting settings, the Assess control

@@ -1,0 +1,82 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/magnuscloud/assets-gp-studio/engine"
+)
+
+// The sample existing pipelines are listed as demo:<id>, one per CI system,
+// can be assessed, migrated and modernized on a working copy, and Reset puts
+// the copy back as shipped.
+func TestDemos(t *testing.T) {
+	s, h := newTestServer(t, t.TempDir())
+	s.WritePerProject()
+	base := t.TempDir()
+	s.UseDemos(base)
+	tok := withToken(s.Token())
+
+	w := do(h, s, "GET", "/api/repos", "", tok)
+	var repos []engine.Repo
+	if err := json.Unmarshal(w.Body.Bytes(), &repos); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	ci := map[string]string{}
+	for _, r := range repos {
+		if r.Demo {
+			ci[r.ID] = r.CI
+			if r.Title == "" || r.About == "" || len(r.Pipelines) == 0 {
+				t.Errorf("%s: %+v", r.ID, r)
+			}
+		}
+	}
+	want := map[string]string{"demo:github-actions-node": "github-actions", "demo:gitlab-ci-java": "gitlab-ci", "demo:azure-devops-java": "azure-devops", "demo:jenkins-java": "jenkins"}
+	for id, c := range want {
+		if ci[id] != c {
+			t.Errorf("%s: CI %q, want %q (all: %v)", id, ci[id], c, ci)
+		}
+		if w := do(h, s, "POST", "/api/assess", `{"repo":"`+id+`"}`, tok); w.Code != http.StatusOK {
+			t.Errorf("assess %s: %d %s", id, w.Code, w.Body)
+		}
+	}
+
+	// Migrate writes into the working copy only.
+	w = do(h, s, "POST", "/api/migrate", `{"repo":"demo:jenkins-java","to":"gitlab-ci"}`, tok)
+	var prev struct {
+		ID       string `json:"id"`
+		Writable bool   `json:"writable"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &prev)
+	if w.Code != http.StatusOK || !prev.Writable {
+		t.Fatalf("preview: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, s, "POST", "/api/migrate/apply", `{"repo":"demo:jenkins-java","to":"gitlab-ci","id":"`+prev.ID+`","approved":true}`, tok); w.Code != http.StatusOK {
+		t.Fatalf("apply: %d %s", w.Code, w.Body)
+	}
+	copyDir := filepath.Join(base, "jenkins-java")
+	if _, err := os.Stat(filepath.Join(copyDir, ".gitlab-ci.yml")); err != nil {
+		t.Fatal("migrate did not write the working copy")
+	}
+	// Reset puts it back as shipped.
+	if w := do(h, s, "POST", "/api/demos/reset", `{"id":"demo:jenkins-java"}`, tok); w.Code != http.StatusOK {
+		t.Fatalf("reset: %d %s", w.Code, w.Body)
+	}
+	if _, err := os.Stat(filepath.Join(copyDir, ".gitlab-ci.yml")); !os.IsNotExist(err) {
+		t.Error("reset kept the migrated files")
+	}
+	if _, err := os.Stat(filepath.Join(copyDir, "Jenkinsfile")); err != nil {
+		t.Error("reset lost the Jenkinsfile")
+	}
+	for _, bad := range []string{"demo:..", "demo:nope", "demo:"} {
+		if w := do(h, s, "POST", "/api/assess", `{"repo":"`+bad+`"}`, tok); w.Code != http.StatusBadRequest {
+			t.Errorf("assess %s: %d", bad, w.Code)
+		}
+		if w := do(h, s, "POST", "/api/demos/reset", `{"id":"`+bad+`"}`, tok); w.Code != http.StatusNotFound {
+			t.Errorf("reset %s: %d", bad, w.Code)
+		}
+	}
+}

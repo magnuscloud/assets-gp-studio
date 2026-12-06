@@ -85,7 +85,7 @@ export interface Info { name: string; tagline?: string; version: string; templat
 /** A starter sample from the template catalog (fake data). */
 /** A repository with a pipeline GP Studio did not generate (GET /api/repos). */
 /** id is what POST /api/assess takes ("ws:<name>", "dir" or "repo:N"); the browser never sends a path. */
-export interface Repo { id: string; name: string; dir: string; added: boolean; kept?: boolean; project?: boolean; ci?: string; language?: string; repository?: string; pipelines: string[]; has_dockerfile: boolean; suggested: Config }
+export interface Repo { id: string; name: string; dir: string; added: boolean; kept?: boolean; demo?: boolean; title?: string; about?: string; project?: boolean; ci?: string; language?: string; repository?: string; pipelines: string[]; has_dockerfile: boolean; suggested: Config }
 
 export interface Sample { id: string; title: string; text: string; summary: string; config: Config }
 
@@ -146,6 +146,8 @@ const serverApi = {
   /** Add repository: the one request that sends a path, typed by the person. Listed read-only and kept for later runs. */
   addRepo: (path: string) => call<Repo>("POST", "/api/repos/add", { path }),
   removeRepo: (id: string) => call<{ removed: string }>("POST", "/api/repos/remove", { id }),
+  /** Puts a sample existing pipeline's working copy back as shipped. */
+  resetDemo: (id: string) => call<Repo>("POST", "/api/demos/reset", { id }),
   /** Assess one repository by id (read only). */
   assess: (repo: string, opt: AssessOptions = {}) => call<AssessReport>("POST", "/api/assess", { repo, ...opt }),
   assessExport: (repo: string, format: "md" | "html" | "sarif", opt: AssessOptions = {}) => call<{ format: string; filename: string; content: string }>("POST", "/api/assess", { repo, format, ...opt }),
@@ -218,6 +220,7 @@ const browserApi: typeof serverApi = {
   repos: async () => [] as Repo[], // the browser edition sees no folders
   addRepo: async (): Promise<Repo> => { throw new Error("Adding a repository needs the installed tool"); },
   removeRepo: async (): Promise<{ removed: string }> => { throw new Error("Adding a repository needs the installed tool"); },
+  resetDemo: async (): Promise<Repo> => { throw new Error("Samples need the installed tool"); },
   assess: async (): Promise<AssessReport> => { throw new Error("Assess runs in the installed tool"); },
   assessExport: async (): Promise<{ format: string; filename: string; content: string }> => { throw new Error("Assess runs in the installed tool"); },
   modernize: async (): Promise<ChangeSet> => { throw new Error("Modernize runs in the installed tool"); },

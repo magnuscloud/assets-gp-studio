@@ -22,6 +22,9 @@ type Repo struct {
 	Dir           string         `json:"dir"`
 	Added         bool           `json:"added"`             // named on the command line or added on the start page, not found in the workspace
 	Kept          bool           `json:"kept,omitempty"`    // kept for later runs (ui --add or Add repository); removable
+	Demo          bool           `json:"demo,omitempty"`    // a sample existing pipeline shipped with the tool (a working copy)
+	Title         string         `json:"title,omitempty"`   // the sample's title
+	About         string         `json:"about,omitempty"`   // what the sample shows
 	Project       bool           `json:"project,omitempty"` // holds GP Studio settings (only for named folders)
 	CI            string         `json:"ci,omitempty"`
 	Language      string         `json:"language,omitempty"`

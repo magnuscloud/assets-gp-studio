@@ -149,6 +149,10 @@ func NewUIServer(dir string) (*server.Server, string, error) {
 	if perProject {
 		srv.WritePerProject()
 	}
+	// Sample existing pipelines: working copies in the user's cache folder.
+	if cache, err := os.UserCacheDir(); err == nil {
+		srv.UseDemos(filepath.Join(cache, brand.Command, "samples"))
+	}
 	return srv, abs, nil
 }
 

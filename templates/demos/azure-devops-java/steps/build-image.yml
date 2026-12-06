@@ -1,0 +1,7 @@
+steps:
+  - task: Docker@2
+    inputs:
+      command: buildAndPush
+      containerRegistry: acr
+      repository: orders
+      tags: latest

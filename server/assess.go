@@ -121,6 +121,8 @@ func (s *Server) assessFolder(id string) (string, error) {
 		return engine.ProjectDirFor(s.dir, strings.TrimPrefix(id, "project:"))
 	case strings.HasPrefix(id, "ws:") && s.perProject:
 		return engine.WorkspaceRepoDir(s.dir, strings.TrimPrefix(id, "ws:"))
+	case strings.HasPrefix(id, "demo:") && s.demoBase != "":
+		return s.demoCopy(strings.TrimPrefix(id, "demo:"), false)
 	}
 	for _, r := range s.listed() {
 		if r.ID == id {
@@ -264,7 +266,8 @@ type modernizeResponse struct {
 // writableFolder: folders inside the output folder (the single --dir
 // folder, saved projects, workspace repositories). Others are read-only.
 func (s *Server) writableFolder(id string) bool {
-	return id == "dir" || strings.HasPrefix(id, "project:") || strings.HasPrefix(id, "ws:")
+	return id == "dir" || strings.HasPrefix(id, "project:") || strings.HasPrefix(id, "ws:") ||
+		(strings.HasPrefix(id, "demo:") && s.demoBase != "") // a working copy: applying never touches the shipped sample
 }
 
 func (s *Server) changeSet(w http.ResponseWriter, r *http.Request) (*modernizeRequest, string, *engine.ChangeSet, *assess.Report, bool) {

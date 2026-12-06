@@ -1,0 +1,22 @@
+# Sample existing pipelines for trying Assess, Modernize and Migrate. Each is a
+# small fake repository with a pipeline GP Studio did not generate, written
+# the way many teams do it: long-lived cloud keys, unpinned tools, scans that
+# do not gate. Names, accounts and SHAs are fake. The UI works on a copy in the
+# user's cache folder, so applying never changes these files.
+demos:
+  - id: github-actions-node
+    title: Node.js service on GitHub Actions
+    ci: github-actions
+    about: Static AWS keys in secrets, actions pinned by tag, a Trivy scan that does not fail the build, images pushed from pull requests.
+  - id: gitlab-ci-java
+    title: Java service on GitLab CI
+    ci: gitlab-ci
+    about: Included templates, images pulled by tag, a Trivy scan with exit code 0, a kubeconfig and an AWS secret key in CI/CD variables.
+  - id: azure-devops-java
+    title: Java service on Azure DevOps Pipelines
+    ci: azure-devops
+    about: A step template from another repository, Snyk with failOnIssues false, a build for every branch, no SBOM or signing.
+  - id: jenkins-java
+    title: Java service on Jenkins
+    ci: jenkins
+    about: A shared library by tag, AWS keys and kubeconfigs as stored credentials, images pushed as latest, no image scan.

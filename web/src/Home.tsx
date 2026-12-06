@@ -44,7 +44,7 @@ const when = (iso?: string | number) => {
 };
 
 /** A row on the Assess, Modernize and Migrate pages: a repository or a saved pipeline. */
-interface Row { id: string; name: string; dir: string; ci?: string; kind: "repo" | "project"; repo?: Repo }
+interface Row { id: string; name: string; dir: string; ci?: string; kind: "repo" | "project" | "demo"; repo?: Repo }
 
 /** What a module page shows for one row; kept in this browser tab so "last run" survives moving between pages. */
 interface Summary { at: number; error?: string; level?: number; level_title?: string; score?: number; coverage?: number; fixes?: number; files?: number; skipped?: number }
@@ -69,12 +69,15 @@ export default function Home(props: Props) {
   return <RepoModulePage {...props} module={page} />;
 }
 
-function Start({ name, repos, projects, samples, onPage, onGuide, where }: Props) {
+function Start({ name, repos: all, projects, samples, onPage, onGuide, where }: Props) {
+  const repos = all.filter((r) => !r.demo);
+  const demos = all.length - repos.length;
+  const existing = `${repos.length} repositor${repos.length === 1 ? "y" : "ies"} · ${projects.length} pipeline${projects.length === 1 ? "" : "s"}${demos ? ` · ${demos} samples` : ""}`;
   const count: Record<Module, string> = {
     generate: `${projects.length} pipeline${projects.length === 1 ? "" : "s"} · ${samples.length} starter samples`,
-    assess: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"} · ${projects.length} pipeline${projects.length === 1 ? "" : "s"}`,
-    modernize: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"} · ${projects.length} pipeline${projects.length === 1 ? "" : "s"}`,
-    migrate: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"} · ${projects.length} pipeline${projects.length === 1 ? "" : "s"}`,
+    assess: existing,
+    modernize: existing,
+    migrate: existing,
   };
   const card = (m: (typeof MODULES)[number]) => (
     <button key={m.id} className={`module-card mc-${m.id}`} role="listitem" onClick={() => onPage(m.id)} aria-label={`Open ${m.title}`}>
@@ -191,7 +194,7 @@ function GeneratePage({ samples, available, templateSet, repos, projects, defaul
         </table>
       )}
 
-      {repos.length > 0 && (
+      {repos.some((r) => !r.demo) && (
         <>
           <div className="projects-head">
             <h3>Start from a repository</h3>
@@ -200,7 +203,7 @@ function GeneratePage({ samples, available, templateSet, repos, projects, defaul
           <table className="projects mp-table">
             <thead><tr><th>Repository</th><th>CI system</th><th>Language</th><th /></tr></thead>
             <tbody>
-              {repos.map((r) => (
+              {repos.filter((r) => !r.demo).map((r) => (
                 <tr key={r.id}>
                   <td><b>{r.name}</b><div className="muted small repo-dir">{r.dir}</div></td>
                   <td>{title(available, "ci", r.ci) || <span className="muted">none found</span>}</td>
@@ -219,18 +222,20 @@ function GeneratePage({ samples, available, templateSet, repos, projects, defaul
 const title = (available: AvailableSection[], section: string, id?: string) =>
   id ? available.find((a) => a.section === section)?.modules.find((m) => m.id === id)?.title ?? id : "";
 
-const COPY: Record<RepoModule, { action: string; empty: string }> = {
-  assess: { action: "Assess", empty: "Add a repository to see its level, score and gaps." },
-  modernize: { action: "Fix", empty: "Add a repository to see what Modernize can fix in place." },
-  migrate: { action: "Move", empty: "Add a repository to move its pipeline to another CI system." },
+const COPY: Record<RepoModule, { action: string; empty: string; sample: string }> = {
+  assess: { action: "Assess", empty: "Add a repository to see its level, score and gaps.", sample: "Assess one to see its level, score and every gap with its file and line." },
+  modernize: { action: "Fix", empty: "Add a repository to see what Modernize can fix in place.", sample: "Fix one to preview the patch and apply it." },
+  migrate: { action: "Move", empty: "Add a repository to move its pipeline to another CI system.", sample: "Move one to see the job mapping and the new pipeline's files." },
 };
 
 function RepoModulePage({ module, available, repos, projects, busy, onRepoModule, onProjectModule, onReposChanged, onPage }: Props & { module: RepoModule }) {
   const ci = available.find((a) => a.section === "ci")?.modules ?? [];
   const rows: Row[] = [
-    ...repos.map((r): Row => ({ id: r.id, name: r.name, dir: r.dir, ci: r.ci, kind: "repo", repo: r })),
+    ...repos.map((r): Row => ({ id: r.id, name: r.name, dir: r.dir, ci: r.ci, kind: r.demo ? "demo" : "repo", repo: r })),
     ...projects.filter((p) => p.name).map((p): Row => ({ id: `project:${p.name}`, name: p.name, dir: p.dir, ci: ci.find((m) => m.title === p.modules?.ci)?.id, kind: "project" })),
   ];
+  const mine = rows.filter((r) => r.kind !== "demo");
+  const samples = rows.filter((r) => r.kind === "demo");
   const [sums, setSums] = useState<Record<string, Summary>>(loadCache);
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
@@ -258,27 +263,21 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
   const ids = rows.map((r) => r.id).join("|");
   useEffect(() => { rows.filter((r) => !loadCache()[key(module, r)]).forEach(run); }, [module, ids]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const open = (r: Row) => (r.kind === "repo" && r.repo ? onRepoModule(module, r.repo) : onProjectModule(module, r.name));
+  const open = (r: Row) => (r.kind !== "project" && r.repo ? onRepoModule(module, r.repo) : onProjectModule(module, r.name));
+  const reset = async (r: Row) => {
+    await api.resetDemo(r.id).catch(() => {});
+    const c = loadCache();
+    delete c[key("assess", r)];
+    delete c[key("modernize", r)];
+    saveCache(c);
+    await run(r);
+    onReposChanged?.();
+  };
   const cell = (r: Row) => sums[key(module, r)];
   const pending = (r: Row) => running.has(r.id) && !cell(r);
   const err = (s?: Summary) => s?.error && <span className="muted small" title={s.error}>{/no pipeline|nothing to/i.test(s.error) ? "no pipeline found" : "could not read"}</span>;
 
-  return (
-    <section className="home module-page" aria-label={MODULES.find((m) => m.id === module)!.title}>
-      <PageHead module={module} onPage={onPage}>
-        {onReposChanged && <button className="primary big" onClick={() => setAdding(true)} disabled={adding}>+ Add repository</button>}
-        {rows.length > 0 && <button onClick={() => rows.forEach(run)} disabled={running.size > 0}>{running.size ? "Checking…" : "Check all again"}</button>}
-      </PageHead>
-      {adding && onReposChanged && (
-        <div className="mp-add">
-          <AddRepo onAdded={onReposChanged} open />
-          <button className="link" onClick={() => setAdding(false)}>Close</button>
-        </div>
-      )}
-
-      {rows.length === 0 ? (
-        <p className="muted">{COPY[module].empty} {onReposChanged ? "Press + Add repository and type the folder's full path." : <>Run <code>gpstudio ui --add &lt;folder&gt;</code>.</>}</p>
-      ) : (
+  const table = (list: Row[]) => (
         <table className="projects mp-table">
           <thead>
             <tr>
@@ -292,16 +291,16 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => {
+            {list.map((r) => {
               const s = cell(r);
               const dash = pending(r) ? <span className="muted small">checking…</span> : err(s) || <span className="muted">–</span>;
               const ok = s && !s.error;
               return (
                 <tr key={r.id}>
                   <td>
-                    <b>{r.name}</b>
-                    {r.kind === "project" ? <span className="tag" title="Generated by GP Studio">GP Studio pipeline</span> : r.repo?.added ? <span className="tag info-tag">added</span> : null}
-                    <div className="muted small repo-dir" title={r.dir}>{r.dir}</div>
+                    <b>{r.kind === "demo" ? r.repo?.title : r.name}</b>
+                    {r.kind === "project" ? <span className="tag" title="Generated by GP Studio">GP Studio pipeline</span> : r.kind === "demo" ? <span className="tag sample-tag" title={`A sample shipped with the tool. You work on a copy in ${r.dir}; Reset puts it back.`}>sample</span> : r.repo?.added ? <span className="tag info-tag">added</span> : null}
+                    {r.kind === "demo" ? <div className="muted small demo-about">{r.repo?.about}</div> : <div className="muted small repo-dir" title={r.dir}>{r.dir}</div>}
                   </td>
                   <td>{title(available, "ci", r.ci) || <span className="muted">none found</span>}</td>
                   {module === "assess" && (ok ? <>
@@ -321,6 +320,7 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
                   <td className="muted small">{s ? when(s.at) : ""}</td>
                   <td className="row-actions">
                     <button className="primary" onClick={() => open(r)} disabled={busy}>{COPY[module].action}</button>
+                    {r.kind === "demo" && <button className="link" onClick={() => reset(r)} disabled={running.has(r.id)} title="Put the sample back as shipped, undoing what Modernize or Migrate wrote to it">Reset</button>}
                     {r.kind === "repo" && r.repo?.added && onReposChanged && (
                       <button className="link" onClick={() => api.removeRepo(r.id).then(onReposChanged, () => onReposChanged())} title="Stop listing this folder (the folder itself is not touched)">Remove</button>
                     )}
@@ -330,6 +330,31 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
             })}
           </tbody>
         </table>
+  );
+  return (
+    <section className="home module-page" aria-label={MODULES.find((m) => m.id === module)!.title}>
+      <PageHead module={module} onPage={onPage}>
+        {onReposChanged && <button className="primary big" onClick={() => setAdding(true)} disabled={adding}>+ Add repository</button>}
+        {rows.length > 0 && <button onClick={() => rows.forEach(run)} disabled={running.size > 0}>{running.size ? "Checking…" : "Check all again"}</button>}
+      </PageHead>
+      {adding && onReposChanged && (
+        <div className="mp-add">
+          <AddRepo onAdded={onReposChanged} open />
+          <button className="link" onClick={() => setAdding(false)}>Close</button>
+        </div>
+      )}
+
+      {mine.length === 0 ? (
+        <p className="muted">{COPY[module].empty} {onReposChanged ? "Press + Add repository and type the folder's full path." : <>Run <code>gpstudio ui --add &lt;folder&gt;</code>.</>}{samples.length > 0 && " Or try a sample below."}</p>
+      ) : table(mine)}
+      {samples.length > 0 && (
+        <>
+          <div className="projects-head">
+            <h3>Sample pipelines to try</h3>
+            <span className="muted small">Typical hand-written pipelines on each CI system (fake names), shipped with the tool. {COPY[module].sample} You work on a copy, so nothing of yours changes; Reset puts a sample back.</span>
+          </div>
+          {table(samples)}
+        </>
       )}
       <p className="muted small">Checking only reads files: nothing is run, sent or changed. Results are kept in this browser tab.</p>
     </section>

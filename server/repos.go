@@ -41,7 +41,86 @@ func (s *Server) repos(w http.ResponseWriter, _ *http.Request) {
 		r.ID, r.Added, r.Kept = a.ID, true, a.Kept != ""
 		out = append(out, r)
 	}
-	writeJSON(w, http.StatusOK, out)
+	demos, err := s.demoRepos()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, append(out, demos...))
+}
+
+// UseDemos turns on the sample existing pipelines. Their working copies
+// live under base (in the user's cache folder), never in a repository.
+func (s *Server) UseDemos(base string) { s.demoBase = base }
+
+// demoCopy returns the working copy of a sample, writing it first if needed.
+func (s *Server) demoCopy(id string, reset bool) (string, error) {
+	s.demoMu.Lock()
+	defer s.demoMu.Unlock()
+	return s.cat.DemoCopy(s.demoBase, id, reset)
+}
+
+// demoRepos lists the samples as repositories ("demo:<id>").
+func (s *Server) demoRepos() ([]engine.Repo, error) {
+	if s.demoBase == "" {
+		return nil, nil
+	}
+	demos, err := s.cat.Demos()
+	if err != nil {
+		return nil, err
+	}
+	var out []engine.Repo
+	for _, d := range demos {
+		r, err := s.demoRepo(d, false)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+func (s *Server) demoRepo(d engine.Demo, reset bool) (engine.Repo, error) {
+	dir, err := s.demoCopy(d.ID, reset)
+	if err != nil {
+		return engine.Repo{}, err
+	}
+	r, err := engine.DescribeRepo(dir)
+	if err != nil {
+		return engine.Repo{}, err
+	}
+	r.ID, r.Name, r.Demo, r.Title, r.About = "demo:"+d.ID, d.ID, true, d.Title, d.About
+	return r, nil
+}
+
+type resetDemoRequest struct {
+	ID string `json:"id"`
+}
+
+// resetDemo puts a sample's working copy back as it shipped, undoing what
+// Modernize or Migrate wrote to it.
+func (s *Server) resetDemo(w http.ResponseWriter, r *http.Request) {
+	var req resetDemoRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	demos, err := s.cat.Demos()
+	if s.demoBase == "" || err != nil {
+		writeErr(w, http.StatusNotFound, "samples are not available")
+		return
+	}
+	for _, d := range demos {
+		if "demo:"+d.ID == req.ID {
+			repo, err := s.demoRepo(d, true)
+			if err != nil {
+				writeErr(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, repo)
+			return
+		}
+	}
+	writeErr(w, http.StatusNotFound, "unknown sample "+req.ID)
 }
 
 type addRepoRequest struct {
