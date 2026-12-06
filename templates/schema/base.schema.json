@@ -242,6 +242,22 @@
           "default": false
         }
       }
+    },
+    "deploy": {
+      "title": "Deploy",
+      "type": "object",
+      "default": {},
+      "required": [
+        "target"
+      ],
+      "properties": {
+        "target": {
+          "title": "Deploy target",
+          "description": "none: CI only, the image is pushed straight to the release repository. A target adds the candidate stage (push candidate, deploy to DEV, smoke test, then promote and sign) and a CD pipeline for INT and PROD with approvals. The target infrastructure must already exist.",
+          "type": "string",
+          "default": "none"
+        }
+      }
     }
   },
   "$comment": "Options shared by every pipeline. Module options are merged into the ci, language, cloud and registry sections from each module's schema.json."

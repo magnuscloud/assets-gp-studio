@@ -1,5 +1,7 @@
 package engine
 
+import "sort"
+
 // The pipeline model is CI-neutral. The engine builds it from the config and
 // modules; each CI template renders it into that CI's native file, and the
 // architecture view is drawn from the same model, so the two cannot drift.
@@ -30,6 +32,7 @@ type Pipeline struct {
 	Variables         []Variable // values the user sets in the CI system (not secrets)
 	Secrets           []Variable // secrets the user creates in the CI system (never seen by the tool)
 	Jobs              []Job
+	CD                *CD // deploy pipeline; nil when deploy.target is none
 	Identities        []Identity
 	Artifacts         []Artifact
 	Gates             []Gate
@@ -49,10 +52,12 @@ type Runtime struct {
 	Cache   string // maven, npm
 }
 
-// EnvVar is a literal environment variable.
 // EnvVar is an environment variable of the pipeline or a job. With Var set,
-// the value comes from that CI variable instead of Value.
-type EnvVar struct{ Name, Value, Var string }
+// the value comes from that CI variable instead of Value; with Output, from
+// an earlier job's output ("job.name"); with Input, from a value the person
+// who started the pipeline by hand typed in. CI templates pass these through
+// the environment, never into script text, so they cannot inject commands.
+type EnvVar struct{ Name, Value, Var, Output, Input string }
 
 // Variable is a non-secret value configured in the CI system's settings.
 type Variable struct{ Name, Description string }
@@ -66,9 +71,18 @@ type Job struct {
 	PublishOnly bool     // runs only on pushes to the default branch
 	Permissions []string // neutral scopes, e.g. "contents:read", "id-token:write"
 	Identity    string   // cloud identity this job assumes, if any
+	// Environment is the deploy environment (dev, int, prod) the job deploys
+	// to. GitHub Actions maps it to a GitHub environment: its variables,
+	// approvals and branch rules apply, and its OIDC token names it.
+	Environment string
+	StartsCD    bool // first CD job: runs only after a successful CI run on the default branch, or by hand
+	Outputs     []JobOutput
 	Env         []EnvVar
 	Steps       []Step
 }
+
+// JobOutput is a value later jobs read: the content of a step's output file.
+type JobOutput struct{ Name, Step string }
 
 // Step kinds. CI templates map the non-"run" kinds to native features.
 const (
@@ -95,7 +109,34 @@ type Step struct {
 	Paths       []string
 	PublishOnly bool // only on pushes to the default branch
 	Always      bool // run even if earlier steps failed (reports)
-	With        map[string]string
+	// Output names a file the step writes; its content becomes the step
+	// output OutputName (one line, such as an image reference).
+	Output     string
+	OutputName string
+	With       map[string]string
+}
+
+// CD is the deploy pipeline: a separate workflow that takes a released,
+// signed image from CI and deploys it to the later environments.
+type CD struct {
+	Target       ModuleRef
+	Workflow     string        // CI workflow whose success starts CD
+	Environments []Environment // in deploy order, CI's first
+	Jobs         []Job
+	ToolRefs     map[string]string // tools.yaml key -> image reference (after mirroring) used by deploy scripts
+	SmokePath    string
+	SmokeCommand string
+	Container    string // ECS container whose image is replaced
+}
+
+// Environment is one deploy environment.
+type Environment struct {
+	Name      string // dev, int, prod
+	Title     string
+	Pipeline  string // "CI" or "CD": which pipeline deploys here
+	Approval  bool   // a person approves each deploy
+	Identity  string
+	Variables []Variable // set on the environment in the CI system
 }
 
 // Gate is a quality gate enforced by a step.
@@ -113,10 +154,46 @@ type Identity struct {
 	Trust       string
 	Permissions []string
 	UsedBy      string
+	Environment string // deploy roles: the only environment the role trusts
+	Subject     string // exact OIDC subject the role's trust policy allows
 }
 
 // Artifact is something the pipeline produces.
 type Artifact struct{ Name, Description string }
+
+// ToolKeys lists the tools.yaml keys of every pinned tool the CI and CD
+// pipelines run, sorted.
+func (p *Pipeline) ToolKeys() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, j := range p.AllJobs() {
+		for _, s := range j.Steps {
+			if s.Tool != "" && !seen[s.Tool] {
+				seen[s.Tool] = true
+				out = append(out, s.Tool)
+			}
+		}
+	}
+	if p.CD != nil {
+		for k := range p.CD.ToolRefs {
+			if !seen[k] {
+				seen[k] = true
+				out = append(out, k)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// AllJobs lists the CI jobs, then the CD jobs.
+func (p *Pipeline) AllJobs() []Job {
+	out := append([]Job(nil), p.Jobs...)
+	if p.CD != nil {
+		out = append(out, p.CD.Jobs...)
+	}
+	return out
+}
 
 // Tools lists the distinct pinned tools a job runs, in order, as "name version".
 func (j Job) Tools() []string {

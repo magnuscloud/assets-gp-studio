@@ -1,0 +1,278 @@
+package engine
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/magnuscloud/assets-gp-studio/internal/brand"
+)
+
+// Deploy layout (SPEC decisions log, 2026-12-05 and 2026-12-06):
+//
+//	CI, default branch: push candidate -> deploy DEV + smoke test -> promote
+//	                    (copy the same digest to release, sign, attest SBOM)
+//	CD, separate:       release ref -> INT (approval) -> PROD (approval),
+//	                    each verifying the signature before it deploys.
+//
+// Every environment has its own deploy role, trusted only for that GitHub
+// environment, so CI never holds INT or PROD access. The target
+// infrastructure already exists; deploys only change the image.
+
+// deployEnvs are the environments, in order. B1 fixes the names.
+var deployEnvs = []struct {
+	name, title, pipeline string
+	approval              bool
+}{
+	{"dev", "DEV", "CI", false},
+	{"int", "INT", "CD", true},
+	{"prod", "PROD", "CD", true},
+}
+
+// planDeploy turns the publish job into push-candidate, deploy-dev and
+// promote, and builds the CD pipeline. It returns the deploy identities,
+// which follow the CI identity.
+func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, publish Job, img func(string) string) []Identity {
+	str := func(k string) string { s, _ := lookup(cfg, k).(string); return s }
+	sbom, _ := lookup(cfg, "security.sbom").(bool)
+	region := str("cloud.region")
+	v := func(name string) string { return brand.VarPrefix + "_" + name }
+	roleVar, clusterVar, serviceVar, urlVar := v("AWS_DEPLOY_ROLE_ARN"), v("ECS_CLUSTER"), v("ECS_SERVICE"), v("BASE_URL")
+	script := func(name string) string { return brand.Dir + "/deploy/" + name }
+
+	container := str("deploy.container")
+	if container == "" {
+		container = p.Project
+	}
+	cd := &CD{
+		Target:       ref(sel.Deploy),
+		Workflow:     brand.Name + " CI",
+		ToolRefs:     map[string]string{"awscli": img("awscli"), "jq": img("jq")},
+		SmokePath:    str("deploy.smoke_path"),
+		SmokeCommand: str("deploy.smoke_command"),
+		Container:    container,
+	}
+	p.CD = cd
+
+	// Publish job steps, by id, to reuse in the new jobs.
+	step := map[string]Step{}
+	for _, s := range publish.Steps {
+		step[s.ID] = s
+	}
+	ciLogin := []Step{step["cloud-login"], step["registry-login"]}
+
+	// 1. Push the scanned image to the candidate repository. Not signed:
+	// only images that pass DEV are signed, when they are promoted.
+	pushCandidate := Job{
+		ID: "push-candidate", Name: "Push candidate", Purpose: "Push the scanned image to the candidate repository",
+		Needs: []string{"image"}, PublishOnly: true,
+		Permissions: []string{"id-token:write"}, Identity: publish.Identity,
+		Env:         []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: "SF_REPOSITORY", Value: p.Repository + "-candidate"}},
+		Outputs:     []JobOutput{{Name: "ref", Step: "push"}},
+		Steps: append(append([]Step{step["download"]}, ciLogin...), Step{
+			ID: "push", Name: "Push candidate image", Kind: StepRun, Output: "candidate-ref.txt", OutputName: "ref",
+			Run: strings.Join([]string{
+				`docker load --input image.tar`,
+				`ref="$SF_REGISTRY/$SF_REPOSITORY:$SF_COMMIT"`,
+				`docker tag "$SF_IMAGE:$SF_COMMIT" "$ref"`,
+				`docker push "$ref"`,
+				`# Read the digest back from the registry: local image IDs can differ from what was pushed.`,
+				`digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')`,
+				`echo "$SF_REGISTRY/$SF_REPOSITORY@$digest" > candidate-ref.txt`,
+				`echo "Candidate $(cat candidate-ref.txt)"`,
+			}, "\n"),
+		}),
+	}
+
+	// Deploy job for one environment: verify (CD only), deploy, smoke test.
+	deployJob := func(env, title string, verify bool, needs []string, refFrom string) Job {
+		j := Job{
+			ID: "deploy-" + env, Name: "Deploy to " + title, Purpose: "Deploy the image by digest to " + title + " and smoke test it",
+			Needs: needs, PublishOnly: !verify, Environment: env,
+			Permissions: []string{"contents:read", "id-token:write"}, Identity: "deploy-" + env,
+			Env: []EnvVar{
+				{Name: "AWS_REGION", Value: region},
+				{Name: "SF_IMAGE_REF", Output: refFrom},
+				{Name: clusterVar, Var: clusterVar},
+				{Name: serviceVar, Var: serviceVar},
+			},
+			Steps: []Step{
+				{ID: "checkout", Name: "Check out deploy scripts", Kind: StepCheckout},
+				{ID: "cloud-login", Name: "Log in to AWS as the " + title + " deploy role (OIDC, no stored keys)", Kind: StepCloudLogin,
+					With: map[string]string{"role_var": roleVar, "region": region, "environment": env}},
+			},
+		}
+		if cd.SmokePath != "" {
+			j.Env = append(j.Env, EnvVar{Name: urlVar, Var: urlVar})
+		}
+		if verify {
+			keyPath := "/work/" + brand.Dir + "/cosign.pub"
+			verifyRun := func(cmd string, extra ...string) string {
+				return strings.Join(append([]string{
+					`docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \`,
+					`  -v "$PWD:/work:ro" -v "$HOME/.docker:/dockercfg:ro" -e DOCKER_CONFIG=/dockercfg \`,
+					"  " + img("cosign") + ` \`,
+					"  " + cmd + " --key " + keyPath + ` --insecure-ignore-tlog=true \`,
+				}, extra...), "\n")
+			}
+			j.Steps = append(j.Steps,
+				Step{ID: "check-ref", Name: "Check the image comes from the release repository", Kind: StepRun, Run: strings.Join([]string{
+					`# Only released images (promoted by CI after DEV passed) may go further.`,
+					`case "$SF_IMAGE_REF" in`,
+					`  *.dkr.ecr.*.amazonaws.com/` + p.Repository + `@sha256:*) ;;`,
+					`  *) echo "Refusing $SF_IMAGE_REF: not a release image of ` + p.Repository + ` pinned by digest." >&2; exit 1 ;;`,
+					`esac`,
+					`test -s ` + brand.Dir + `/cosign.pub || { echo "` + brand.Dir + `/cosign.pub is missing: see ` + brand.Dir + `/NEXT_STEPS.md." >&2; exit 1; }`,
+				}, "\n")},
+				Step{ID: "registry-login", Name: "Log in to the release registry (pull only)", Kind: StepRun, Tool: "awscli", Run: strings.Join([]string{
+					`# The token covers any registry this role may read, including the`,
+					`# CI account's release repository (cross-account pull).`,
+					`docker run --rm -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \`,
+					"  " + img("awscli") + ` ecr get-login-password \`,
+					`  | docker login --username AWS --password-stdin "${SF_IMAGE_REF%%/*}"`,
+				}, "\n")},
+				Step{ID: "verify", Name: "Verify signature (Cosign, public key in " + brand.Dir + "/cosign.pub)", Kind: StepRun, Tool: "cosign",
+					Gate: &Gate{Stage: "Signature (" + title + ")", Tool: "cosign", Rule: "image not signed with the release key", Enforce: true},
+					Run: "# --insecure-ignore-tlog: images are signed without a public transparency log.\n" + verifyRun("verify", `  "$SF_IMAGE_REF" > /dev/null`)},
+			)
+			if sbom {
+				j.Steps = append(j.Steps, Step{ID: "verify-sbom", Name: "Verify SBOM attestation (Cosign)", Kind: StepRun, Tool: "cosign",
+					Gate: &Gate{Stage: "SBOM attestation (" + title + ")", Tool: "cosign", Rule: "no signed SPDX SBOM", Enforce: true},
+					Run:  verifyRun("verify-attestation --type spdxjson", `  "$SF_IMAGE_REF" > /dev/null`)})
+			}
+		}
+		j.Steps = append(j.Steps,
+			Step{ID: "deploy", Name: "Deploy to Amazon ECS", Kind: StepRun, Tool: "awscli",
+				Run: `sh ` + script("ecs-deploy.sh") + ` "$SF_IMAGE_REF"`},
+			Step{ID: "smoke", Name: "Smoke test " + title, Kind: StepRun,
+				Run: `sh ` + script("smoke-test.sh") + " " + env},
+		)
+		if rule := smokeRule(cd); rule != "" {
+			j.Steps[len(j.Steps)-1].Gate = &Gate{Stage: "Smoke test (" + title + ")", Tool: "smoke test", Rule: rule, Enforce: true}
+		}
+		return j
+	}
+
+	// 2. DEV, from CI, with the candidate.
+	deployDev := deployJob("dev", "DEV", false, []string{"push-candidate"}, "push-candidate.ref")
+
+	// 3. Promote: copy the tested digest to the release repository unchanged,
+	// then sign it and attest the SBOM (the publish job's signing steps).
+	promote := Job{
+		ID: "promote", Name: "Promote, sign and release", Purpose: "Copy the tested digest to the release repository, sign it, attest the SBOM",
+		Needs: []string{"push-candidate", "deploy-dev"}, PublishOnly: true,
+		Permissions: []string{"contents:read", "id-token:write"}, Identity: publish.Identity,
+		Env: []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: "SF_REPOSITORY", Value: p.Repository},
+			{Name: "SF_CANDIDATE", Output: "push-candidate.ref"}},
+		Steps: []Step{{ID: "checkout", Name: "Check out signing config", Kind: StepCheckout}},
+	}
+	if sbom {
+		promote.Steps = append(promote.Steps, Step{ID: "download", Name: "Get SBOM", Kind: StepDownload, Artifact: "sbom"})
+	}
+	promote.Steps = append(promote.Steps, ciLogin...)
+	promote.Steps = append(promote.Steps, Step{ID: "copy", Name: "Copy candidate to release (same digest)", Kind: StepRun, Tool: "crane",
+		Run: strings.Join([]string{
+			`release="$SF_REGISTRY/$SF_REPOSITORY:$SF_COMMIT"`,
+			`# crane copies the manifest and layers as they are, so the digest cannot change.`,
+			`docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \`,
+			`  -v "$HOME/.docker:/dockercfg:ro" -e DOCKER_CONFIG=/dockercfg \`,
+			"  " + img("crane") + ` copy "$SF_CANDIDATE" "$release"`,
+			`digest="${SF_CANDIDATE#*@}"`,
+			`echo "$SF_REGISTRY/$SF_REPOSITORY@$digest" > image-ref.txt`,
+			`echo "Released $(cat image-ref.txt)"`,
+		}, "\n")})
+	for _, s := range publish.Steps {
+		if s.ID == "sign" || s.ID == "attest-sbom" {
+			promote.Steps = append(promote.Steps, s)
+		}
+	}
+	promote.Steps = append(promote.Steps, Step{ID: "upload-release", Name: "Hand the release to CD", Kind: StepUpload,
+		Artifact: "release-ref", Paths: []string{"image-ref.txt"}, PublishOnly: true})
+
+	for i, j := range p.Jobs {
+		if j.ID == publish.ID {
+			p.Jobs = append(p.Jobs[:i:i], pushCandidate, deployDev, promote)
+		}
+	}
+
+	// CD: the release reference, then INT and PROD.
+	release := Job{
+		ID: "release", Name: "Release to deploy", Purpose: "Take the release reference from CI, or from the person who started CD",
+		StartsCD: true, Permissions: []string{"actions:read"},
+		Env:     []EnvVar{{Name: "SF_INPUT_REF", Input: "image"}},
+		Outputs: []JobOutput{{Name: "ref", Step: "ref"}},
+		Steps: []Step{
+			{ID: "download", Name: "Get the release from the CI run", Kind: StepDownload, Artifact: "release-ref", With: map[string]string{"from": "trigger"}},
+			{ID: "ref", Name: "Release reference", Kind: StepRun, Output: "release-ref.txt", OutputName: "ref", Run: strings.Join([]string{
+				`# Started by hand (for example to roll back): the image typed in. Each deploy job`,
+				`# checks it is a release image and verifies its signature before it deploys.`,
+				`if [ -n "$SF_INPUT_REF" ]; then ref="$SF_INPUT_REF"; else ref=$(cat image-ref.txt); fi`,
+				`case "$ref" in`,
+				`  *@sha256:*) ;;`,
+				`  *) echo "Not pinned by digest: $ref" >&2; exit 1 ;;`,
+				`esac`,
+				`printf '%s\n' "$ref" > release-ref.txt`,
+				`echo "Release $ref"`,
+			}, "\n")},
+		},
+	}
+	deployInt := deployJob("int", "INT", true, []string{"release"}, "release.ref")
+	deployProd := deployJob("prod", "PROD", true, []string{"release", "deploy-int"}, "release.ref")
+	cd.Jobs = []Job{release, deployInt, deployProd}
+	// Deploy gates join the pipeline's gate list, in deploy order.
+	for _, j := range []Job{deployDev, deployInt, deployProd} {
+		for _, s := range j.Steps {
+			if s.Gate != nil {
+				p.Gates = append(p.Gates, *s.Gate)
+			}
+		}
+	}
+	if smokeRule(cd) == "" {
+		p.Warnings = append(p.Warnings, "No smoke test: a deploy that starts but does not serve still promotes to the next environment. Set deploy.smoke_path.")
+	}
+
+	// Environments and their identities.
+	var ids []Identity
+	trustRepo := ciRepoText(str("ci.repository"))
+	for _, e := range deployEnvs {
+		vars := []Variable{
+			{roleVar, "ARN of the " + e.title + " deploy role (see " + brand.Dir + "/aws-permissions.md)."},
+			{clusterVar, "Name of the " + e.title + " ECS cluster."},
+			{serviceVar, "Name of the " + e.title + " ECS service (it must already exist)."},
+		}
+		if cd.SmokePath != "" {
+			host := p.Project + "." + e.name + ".example.com"
+			if e.name == "prod" {
+				host = p.Project + ".example.com"
+			}
+			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " service, e.g. https://" + host + "; the runner must be able to reach it."})
+		}
+		cd.Environments = append(cd.Environments, Environment{
+			Name: e.name, Title: e.title, Pipeline: e.pipeline, Approval: e.approval, Identity: "deploy-" + e.name, Variables: vars,
+		})
+		perms := []string{
+			"ECS: register task definitions; update the " + e.title + " service only",
+			"iam:PassRole on that service's task and execution roles only",
+		}
+		if e.pipeline == "CD" {
+			perms = append(perms, "ECR pull from "+p.Repository+" (release; cross-account if needed)")
+		}
+		ids = append(ids, Identity{
+			Name: "deploy-" + e.name, Cloud: "AWS IAM role (" + e.title + " account)",
+			Trust:       fmt.Sprintf("OIDC: %s, GitHub environment %s only", trustRepo, e.name),
+			Environment: e.name, Permissions: perms, UsedBy: "deploy-" + e.name,
+		})
+	}
+	return ids
+}
+
+func smokeRule(cd *CD) string {
+	switch {
+	case cd.SmokePath != "" && cd.SmokeCommand != "":
+		return "GET " + cd.SmokePath + " not 200, or test command fails"
+	case cd.SmokePath != "":
+		return "GET " + cd.SmokePath + " not 200"
+	case cd.SmokeCommand != "":
+		return "test command fails"
+	}
+	return ""
+}

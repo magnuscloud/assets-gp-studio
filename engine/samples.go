@@ -35,7 +35,7 @@ func (c *Catalog) Samples() ([]Sample, error) {
 		}
 		var parts []string
 		for _, m := range sel.all() {
-			if m != nil {
+			if m != nil && m.ID != NoModule {
 				parts = append(parts, m.Title)
 			}
 		}

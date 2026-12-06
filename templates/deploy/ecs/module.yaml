@@ -1,0 +1,31 @@
+id: ecs
+kind: deploy
+version: 0.1.0
+title: Amazon ECS (rolling update)
+# B1 deploys images from ECR only; other registries need pull credentials on
+# the task definition (later).
+requires_registry: ecr
+# CD verifies the signature before every INT and PROD deploy.
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/ecs-deploy.sh"
+    template: ecs-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: smoke-test.sh.tmpl
+    comment: "#"
+
+# Start-page feature card items (see catalog.yaml features).
+features:
+  - {card: Deployment, text: "Amazon ECS: new task definition revision with the image digest, rolling update, wait for steady state"}
+  - {card: Deployment, text: "Promotion copies the tested digest unchanged (crane)", tool: crane}
+  - {card: Deployment, text: "ECS calls through the pinned AWS CLI", tool: awscli}
+  - {card: Deployment, text: "Task definition edited with jq: only the image changes", tool: jq}
+
+# Start-page "Using it well" tips (see catalog.yaml tips).
+tips:
+  - title: Let your IaC own the ECS service, not its image.
+    text: >-
+      Deploys register new task definition revisions. Tell the infrastructure
+      code to ignore the service's task definition, or its next run rolls the
+      image back.

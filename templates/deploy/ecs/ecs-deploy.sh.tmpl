@@ -1,0 +1,76 @@
+#
+# Deploys one image, by digest, to an existing Amazon ECS service:
+#   sh [[ .Brand.Dir ]]/deploy/ecs-deploy.sh <registry>/<repository>@sha256:<digest>
+#
+# Reads [[ .Brand.VarPrefix ]]_ECS_CLUSTER and [[ .Brand.VarPrefix ]]_ECS_SERVICE (variables of the
+# deploy environment) and the short-lived AWS session from the cloud login step.
+# Only the image of container [[ .P.CD.Container ]] changes: every other setting of the
+# task definition stays as the infrastructure code that owns the service set it.
+# The AWS CLI and jq run as pinned containers, like every other tool.
+set -eu
+
+image="${1:?usage: ecs-deploy.sh <registry>/<repository>@sha256:<digest>}"
+case "$image" in
+  *@sha256:*) ;;
+  *) echo "Refusing to deploy $image: deploy by digest only." >&2; exit 1 ;;
+esac
+cluster="${[[ .Brand.VarPrefix ]]_ECS_CLUSTER:?set [[ .Brand.VarPrefix ]]_ECS_CLUSTER on the deploy environment}"
+service="${[[ .Brand.VarPrefix ]]_ECS_SERVICE:?set [[ .Brand.VarPrefix ]]_ECS_SERVICE on the deploy environment}"
+container=[[ shq .P.CD.Container ]]
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+aws() {
+  docker run --rm -i -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \
+    -v "$work:/aws:ro" \
+    [[ toolRef "awscli" ]] "$@"
+}
+jq() {
+  docker run --rm -i [[ toolRef "jq" ]] "$@"
+}
+
+current=$(aws ecs describe-services --cluster "$cluster" --services "$service" \
+  --query 'services[0].taskDefinition' --output text)
+if [ -z "$current" ] || [ "$current" = "None" ]; then
+  echo "Service $service not found in cluster $cluster." >&2
+  exit 1
+fi
+echo "Running: $current"
+
+aws ecs describe-task-definition --task-definition "$current" --query taskDefinition --output json > "$work/current.json"
+found=$(jq --arg c "$container" '[.containerDefinitions[] | select(.name == $c)] | length' < "$work/current.json")
+if [ "$found" != 1 ]; then
+  echo "Container \"$container\" is not in $current (set deploy.container)." >&2
+  exit 1
+fi
+
+# Same task definition, new image. The read-only fields ECS adds are dropped,
+# because register-task-definition does not accept them.
+jq --arg c "$container" --arg image "$image" '
+  .containerDefinitions |= map(if .name == $c then .image = $image else . end)
+  | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities,
+        .registeredAt, .registeredBy, .deregisteredAt)
+' < "$work/current.json" > "$work/next.json"
+
+next=$(aws ecs register-task-definition --cli-input-json file:///aws/next.json \
+  --query taskDefinition.taskDefinitionArn --output text)
+echo "Registered: $next"
+
+aws ecs update-service --cluster "$cluster" --service "$service" --task-definition "$next" \
+  --query service.serviceName --output text > /dev/null
+echo "Waiting for $service to reach a steady state (up to 10 minutes)..."
+if ! aws ecs wait services-stable --cluster "$cluster" --services "$service"; then
+  echo "$service did not become stable. Check its events in the ECS console." >&2
+  exit 1
+fi
+
+# Stable is not enough: with the deployment circuit breaker on, ECS rolls a
+# failed deployment back and then reports stable on the old revision.
+set -- $(aws ecs describe-services --cluster "$cluster" --services "$service" \
+  --query "services[0].deployments[?status=='PRIMARY'] | [0].[taskDefinition, rolloutState]" --output text)
+if [ "${1:-}" != "$next" ] || [ "${2:-}" != "COMPLETED" ]; then
+  echo "Deployment failed: $service runs ${1:-unknown} (rollout ${2:-unknown}), not $next." >&2
+  exit 1
+fi
+echo "Deployed $image to $service."

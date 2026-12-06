@@ -12,10 +12,14 @@ import (
 
 // Sections that select a module. Order matters: it is the order the wizard
 // and UI ask in, and the order modules are listed in headers.
-var moduleSections = []string{"ci", "language", "cloud", "registry"}
+var moduleSections = []string{"ci", "language", "cloud", "registry", "deploy"}
 
 // selectorKey is the property inside each section that picks the module.
-var selectorKey = map[string]string{"ci": "system", "language": "id", "cloud": "provider", "registry": "type"}
+var selectorKey = map[string]string{"ci": "system", "language": "id", "cloud": "provider", "registry": "type", "deploy": "target"}
+
+// NoModule is the id of a section's "nothing" choice (deploy: none). It is
+// left out of file headers and of what the catalog lists as available.
+const NoModule = "none"
 
 // Catalog is the loaded template set.
 type Catalog struct {
@@ -75,6 +79,10 @@ type Module struct {
 	BaseImages    map[string]string `yaml:"base_images"`    // language: Dockerfile stage -> tools.yaml key
 	Login         string            `yaml:"login"`          // registry: "ecr" (cloud OIDC session) or "basic" (robot account)
 	RequiresCloud string            `yaml:"requires_cloud"` // registry: only valid with this cloud
+	// Deploy targets: the registry they can deploy from, and whether CD needs
+	// signed images to verify.
+	RequiresRegistry string `yaml:"requires_registry"`
+	RequiresSign     bool   `yaml:"requires_sign"`
 	OIDC          *OIDCSpec         `yaml:"oidc"`
 	OIDCAudience  string            `yaml:"oidc_audience"`
 	Features      []FeatureItem     `yaml:"features"` // start-page card items (Card names the card)
@@ -87,6 +95,9 @@ type Module struct {
 type OIDCSpec struct {
 	Issuer  string `yaml:"issuer"`
 	Subject string `yaml:"subject"`
+	// EnvironmentSubject is the subject of a job in a deploy environment;
+	// {{environment}} is the environment's name.
+	EnvironmentSubject string `yaml:"environment_subject"`
 	// RepositoryKey is the ci option the subject names (e.g. repository).
 	// When it is blank the subject shows a placeholder to fill in.
 	RepositoryKey  string `yaml:"repository_key"`
@@ -186,10 +197,10 @@ type AvailableSection struct {
 
 // sectionOrder and sectionTitles give the order and plural labels used when
 // listing what the catalog offers; sections not named here follow, sorted.
-var sectionOrder = []string{"ci", "language", "cloud", "registry"}
+var sectionOrder = []string{"ci", "language", "cloud", "registry", "deploy"}
 
 var sectionTitles = map[string]string{
-	"ci": "CI systems", "language": "Languages", "cloud": "Clouds", "registry": "Registries",
+	"ci": "CI systems", "language": "Languages", "cloud": "Clouds", "registry": "Registries", "deploy": "Deploy targets",
 }
 
 // Available lists every module in the catalog with its title, section by
@@ -204,6 +215,9 @@ func (c *Catalog) Available() ([]AvailableSection, error) {
 			as.Title = s
 		}
 		for _, id := range c.ModuleIDs(s) {
+			if id == NoModule {
+				continue // "no deployment" is not something the catalog offers
+			}
 			m, err := c.Module(s, id)
 			if err != nil {
 				return nil, err

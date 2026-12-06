@@ -1,0 +1,19 @@
+# ECS deploy with the CI repository left blank (placeholders in the trust
+# policies), the default smoke test and a registry mirror (proxy) for
+# Docker Hub, ghcr.io and gcr.io. Fake example data only.
+project:
+  name: catalog-web
+ci:
+  system: github-actions
+language:
+  id: node
+cloud:
+  provider: aws
+  region: us-west-2
+deploy:
+  target: ecs
+mirror:
+  registries:
+    docker.io: mirror.example.com/docker-hub
+    ghcr.io: mirror.example.com/ghcr
+    gcr.io: mirror.example.com/gcr

@@ -40,6 +40,11 @@ export function normalize(p: Pipeline): Pipeline {
     ...p,
     Jobs: (p.Jobs ?? []).map((j) => ({ ...j, Needs: j.Needs ?? [], Permissions: j.Permissions ?? [], Steps: j.Steps ?? [] })),
     Identities: (p.Identities ?? []).map((id) => ({ ...id, Permissions: id.Permissions ?? [] })),
+    CD: p.CD ? {
+      ...p.CD,
+      Environments: (p.CD.Environments ?? []).map((e) => ({ ...e, Variables: e.Variables ?? [] })),
+      Jobs: (p.CD.Jobs ?? []).map((j) => ({ ...j, Needs: j.Needs ?? [], Permissions: j.Permissions ?? [], Steps: j.Steps ?? [] })),
+    } : null,
     Artifacts: p.Artifacts ?? [], Gates: p.Gates ?? [], Mirrors: p.Mirrors ?? [],
     Variables: p.Variables ?? [], Secrets: p.Secrets ?? [], Warnings: p.Warnings ?? [],
   };
@@ -48,6 +53,16 @@ export function normalize(p: Pipeline): Pipeline {
 /** Short cloud name for labels, e.g. "AWS". */
 export function cloudName(p: Pipeline): string {
   return ({ aws: "AWS", azure: "Azure", gcp: "Google Cloud", oci: "OCI" } as Record<string, string>)[p.Cloud.ID] ?? p.Cloud.Title;
+}
+
+/** Identities CI jobs assume; CD's are summarised in the CD box. */
+export function ciIdentities(p: Pipeline) {
+  return (p.Identities ?? []).filter((id) => p.Jobs.some((j) => j.Identity === id.Name));
+}
+
+/** What an identity's trust policy allows, for edge labels. */
+export function oidcLabel(p: Pipeline, env: string) {
+  return env ? `OIDC, environment ${env} only` : `OIDC, ${p.DefaultBranch} only`;
 }
 
 /** The KMS key the signing identity may use, if any ("kms:Sign, ... on alias/x"). */
@@ -71,7 +86,7 @@ export function layout(p: Pipeline) {
   const top = ZL + ZP;
   const mid = top + innerH / 2;
   const ecr = p.RegistryLogin === "ecr";
-  const identities = p.Identities ?? [];
+  const identities = ciIdentities(p);
   const key = signingKey(p);
   // Jobs that pull through the mirror: those that log in to it, else those that run pinned tool images.
   const loginJobs = p.Jobs.filter((j) => j.Steps.some((s) => s.ID === "mirror-login"));
@@ -116,15 +131,20 @@ export function layout(p: Pipeline) {
   if (identities.length > 0 || ecr) {
     let left = ecr ? regCol : Infinity;
     let right = ecr ? regCol : -Infinity;
-    identities.forEach((id, i) => {
-      const user = p.Jobs.find((j) => j.Identity === id.Name);
-      const col = Math.max(1, (user ? depth[user.ID] + 1 : pubCol) + i);
+    const taken = new Set<number>(ecr ? [regCol] : []);
+    identities.forEach((id) => {
+      // Under the first job that assumes it, or the next free column (same rule as the .drawio export).
+      const users = p.Jobs.filter((j) => j.Identity === id.Name);
+      let col = Math.max(1, users.length ? depth[users[0].ID] + 1 : pubCol);
+      while (taken.has(col)) col++;
+      taken.add(col);
       add({ id: "role:" + id.Name, kind: "role", x: X(col), y: lowY });
       left = Math.min(left, col); right = Math.max(right, col);
-      if (user) edges.push({ from: "job:" + user.ID, to: "role:" + id.Name, fromSide: "b", toSide: "t", label: `OIDC, ${p.DefaultBranch} only`, dashed: true });
+      users.forEach((u) => edges.push({ from: "job:" + u.ID, to: "role:" + id.Name, fromSide: "b", toSide: "t", label: oidcLabel(p, id.Environment), dashed: true }));
     });
     if (key && identities.length > 0) {
-      const col = Math.max(1, left - 1);
+      let col = Math.max(1, left - 1);
+      while (taken.has(col)) col--;
       add({ id: "key", kind: "key", x: X(col), y: lowY });
       left = Math.min(left, col);
       edges.push({ from: "role:" + identities[0].Name, to: "key", fromSide: "l", toSide: "r", label: "kms:Sign", dashed: true });
@@ -143,7 +163,12 @@ export function layout(p: Pipeline) {
   cols[0]?.forEach((j) => edges.push({ from: "source", to: "job:" + j.ID, fromSide: "r", toSide: "l" }));
   for (const j of p.Jobs) for (const n of j.Needs ?? []) if (pos["job:" + n]) edges.push({ from: "job:" + n, to: "job:" + j.ID, fromSide: "r", toSide: "l" });
   if (publish) edges.push({ from: "job:" + publish.ID, to: "registry", fromSide: "r", toSide: "l", label: "push by digest" });
-  edges.push({ from: "registry", to: "cd", fromSide: ecr ? "t" : "b", toSide: ecr ? "b" : "t", label: "milestone B", dashed: true, future: true });
+  if (p.CD) {
+    if (pos["job:promote"]) edges.push({ from: "job:promote", to: "registry", fromSide: "r", toSide: "l", label: "copy digest, sign" });
+    edges.push({ from: "registry", to: "cd", fromSide: ecr ? "t" : "b", toSide: ecr ? "b" : "t", label: "release by digest" });
+  } else {
+    edges.push({ from: "registry", to: "cd", fromSide: ecr ? "t" : "b", toSide: ecr ? "b" : "t", label: "with a deploy target", dashed: true, future: true });
+  }
 
   const width = Math.max(...nodes.map((n) => n.x + NW), ...zones.map((z) => z.x + z.w)) + 2;
   const height = Math.max(...nodes.map((n) => n.y + NH), ...zones.map((z) => z.y + z.h)) + 2;
@@ -229,12 +254,19 @@ function NodeBody({ n, p }: { n: DNode; p: Pipeline }) {
         <span className="dn-sub">{(p.Mirrors ?? []).length} public registr{(p.Mirrors ?? []).length === 1 ? "y" : "ies"} pulled through, digests unchanged</span>
       </>);
     }
-    case "cd":
-      return (<>
+    case "cd": {
+      if (!p.CD) return (<>
         <b>CD</b>
-        <span className="dn-sub">Not generated yet.</span>
-        <span className="dn-sub">Will verify the signature by digest, then deploy.</span>
+        <span className="dn-sub">None: no deploy target chosen.</span>
+        <span className="dn-sub">With one, CD verifies the signature by digest, then deploys.</span>
       </>);
+      const envs = p.CD.Environments.filter((e) => e.Pipeline === "CD");
+      return (<>
+        <b>CD: {envs.map((e) => e.Title).join(" → ")}</b>
+        <span className="dn-sub">Verifies the signature, then deploys by digest</span>
+        <span className="dn-sub">Approval and own role per environment</span>
+      </>);
+    }
   }
 }
 
@@ -246,7 +278,7 @@ export function nodeLabel(n: DNode, p: Pipeline): string {
     case "role": return `Cloud identity: ${n.id.slice(5)}`;
     case "key": return "Signing key";
     case "mirror": return "Image mirror";
-    case "cd": return "CD (not generated yet)";
+    case "cd": return p.CD ? "CD pipeline" : "CD (no deploy target chosen)";
   }
 }
 
@@ -279,7 +311,7 @@ export default function ArchDiagram({ pipeline: p, selected, onSelect }: { pipel
           );
         })}
         {nodes.map((n) => {
-          const cls = `dn dn-${n.kind}${n.kind === "job" && n.job!.Identity ? " dn-cloud" : ""}${selected === n.id ? " sel" : ""}`;
+          const cls = `dn dn-${n.kind}${(n.kind === "job" && n.job!.Identity) || (n.kind === "cd" && p.CD) ? " dn-cloud" : ""}${selected === n.id ? " sel" : ""}`;
           return (
             <g key={n.id} className="dn-g" tabIndex={0} role="button" aria-pressed={selected === n.id} aria-label={nodeLabel(n, p)}
               onClick={() => onSelect(n.id)} onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); onSelect(n.id); } }}>
@@ -314,7 +346,7 @@ export default function ArchDiagram({ pipeline: p, selected, onSelect }: { pipel
         <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" className="lg-solid" /></svg> runs after / hands over</span>
         <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" className="lg-dashed" /></svg> credentials and trust</span>
         <span><i className="sw sw-main" /> {p.DefaultBranch} pushes only</span>
-        {(p.Identities ?? []).length > 0 && <span><i className="sw sw-cloud" /> uses {cloudName(p)} at run time (OIDC, {p.DefaultBranch} only)</span>}
+        {(p.Identities ?? []).length > 0 && <span><i className="sw sw-cloud" /> uses {cloudName(p)} at run time (OIDC, no stored keys)</span>}
         <span className="muted">Click a box for details.</span>
       </div>
     </div>

@@ -104,6 +104,7 @@ section .error { margin: 0 0 12px; }
 .dn-role, .dn-key { background: #fff; border-color: #9db8f2; }
 .dn-mirror { background: #f7f3fd; border-color: #c9b6ef; }
 .dn-cd { border-style: dashed; color: var(--muted); background: #fbfbfc; }
+.dn-cd.dn-cloud { border-style: solid; color: inherit; background: var(--cloud); }
 .dn-g:hover .dn { border-color: var(--accent); }
 .dn-g:focus-visible .dn { box-shadow: 0 0 0 3px #9fd3bd; }
 .dn.sel { border: 2px solid var(--accent); padding: 8px 10px; box-shadow: 0 2px 8px rgba(11, 110, 79, .18); }

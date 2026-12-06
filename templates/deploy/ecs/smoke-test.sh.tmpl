@@ -1,0 +1,45 @@
+#
+# Smoke test after a deploy, before the release goes any further:
+#   sh [[ .Brand.Dir ]]/deploy/smoke-test.sh <environment>
+[[- if .P.CD.SmokePath ]]
+#
+# GET [[ .Brand.VarPrefix ]]_BASE_URL[[ .P.CD.SmokePath ]] must answer HTTP 200 within about
+# two minutes. [[ .Brand.VarPrefix ]]_BASE_URL is a variable of the deploy environment, and
+# the runner must be able to reach it.
+[[- end ]]
+[[- if .P.CD.SmokeCommand ]]
+# Then the test command from the settings runs from the repository root.
+[[- end ]]
+set -eu
+
+environment="${1:?usage: smoke-test.sh <environment>}"
+[[- if .P.CD.SmokePath ]]
+base="${[[ .Brand.VarPrefix ]]_BASE_URL:?set [[ .Brand.VarPrefix ]]_BASE_URL on the $environment environment}"
+url="${base%/}"[[ shq .P.CD.SmokePath ]]
+
+attempt=1
+while :; do
+  code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$url") || code=000
+  if [ "$code" = 200 ]; then
+    echo "$url answered 200."
+    break
+  fi
+  if [ "$attempt" -ge 12 ]; then
+    echo "Smoke test failed: $url answered $code after $attempt attempts." >&2
+    exit 1
+  fi
+  echo "$url answered $code; retrying in 10 seconds ($attempt/12)."
+  attempt=$((attempt + 1))
+  sleep 10
+done
+[[- end ]]
+[[- if .P.CD.SmokeCommand ]]
+
+export [[ .Brand.VarPrefix ]]_ENVIRONMENT="$environment"
+echo "Running the smoke test command."
+sh -c [[ shq .P.CD.SmokeCommand ]]
+[[- end ]]
+[[- if not (or .P.CD.SmokePath .P.CD.SmokeCommand) ]]
+
+echo "No smoke test is configured for $environment (deploy.smoke_path and deploy.smoke_command are blank)."
+[[- end ]]

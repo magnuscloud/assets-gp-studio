@@ -1,4 +1,4 @@
-GP Studio architecture: legacy-portal                                      template set 0.4.3
+GP Studio architecture: legacy-portal                                      template set 0.5.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -35,7 +35,7 @@ Identities
 CI variables to set (not secrets)
    GPSTUDIO_AWS_CI_ROLE_ARN
 
-CD   not generated yet (milestone B): deploys will verify the signature by digest.
+CD   none: no deploy target chosen. With one, CD verifies the signature by digest, then deploys.
 
 ! Gate mode is warn: findings are reported but do not fail the build.
 ! SAST is disabled.

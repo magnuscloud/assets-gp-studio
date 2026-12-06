@@ -15,7 +15,8 @@ func (p *Pipeline) ArchitectureMermaid() string {
 	w := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
 	ecr := p.RegistryLogin == "ecr"
 	key := p.SigningKey()
-	cloudRow := len(p.Identities) > 0 || ecr
+	ids := p.ciIdentities()
+	cloudRow := len(ids) > 0 || ecr
 
 	w("flowchart LR")
 	w(`  source["Source repository<br/>pull requests, and pushes to %s"]`, mmd(p.DefaultBranch))
@@ -42,10 +43,10 @@ func (p *Pipeline) ArchitectureMermaid() string {
 	registry := fmt.Sprintf(`registry[("%s<br/>%s")]`, mmd(p.Registry), p.registryWhere())
 	if cloudRow {
 		w(`  subgraph cloud["%s account"]`, mmd(p.Cloud.Title))
-		for _, id := range p.Identities {
+		for _, id := range ids {
 			w(`    %s["%s: %s<br/>trust: %s<br/>no stored keys"]`, mmdID("role_"+id.Name), mmd(id.Cloud), mmd(id.Name), mmd(id.Trust))
 		}
-		if key != "" && len(p.Identities) > 0 {
+		if key != "" && len(ids) > 0 {
 			w(`    signing_key["Signing key<br/>%s<br/>never leaves KMS"]`, mmd(key))
 		}
 		if ecr {
@@ -59,7 +60,15 @@ func (p *Pipeline) ArchitectureMermaid() string {
 	if len(p.Mirrors) > 0 {
 		w(`  mirror[("Image mirror<br/>%s")]`, mmd(strings.Join(p.mirrorHosts(), ", ")))
 	}
-	w(`  cd["CD: verify the signature by digest, then deploy<br/>not generated yet"]`)
+	if p.CD != nil {
+		lines := p.cdSummary()
+		for i := range lines {
+			lines[i] = mmd(lines[i])
+		}
+		w(`  cd["%s"]`, strings.Join(lines, "<br/>"))
+	} else {
+		w(`  cd["CD: none<br/>no deploy target chosen"]`)
+	}
 	w("")
 
 	// Flows: solid for job order and hand-over, dashed for credentials and trust.
@@ -76,15 +85,18 @@ func (p *Pipeline) ArchitectureMermaid() string {
 	if pub := p.publishJob(); pub != nil {
 		w(`  %s -- "push by digest" --> registry`, mmdID("job_"+pub.ID))
 	}
-	for _, id := range p.Identities {
+	if p.CD != nil {
+		w(`  job_promote -- "copy digest, sign" --> registry`)
+	}
+	for _, id := range ids {
 		for _, j := range p.Jobs {
 			if j.Identity == id.Name {
-				w(`  %s -. "OIDC, %s only" .-> %s`, mmdID("job_"+j.ID), mmd(p.DefaultBranch), mmdID("role_"+id.Name))
+				w(`  %s -. "%s" .-> %s`, mmdID("job_"+j.ID), mmd(p.oidcLabel(id)), mmdID("role_"+id.Name))
 			}
 		}
 	}
-	if key != "" && len(p.Identities) > 0 {
-		w(`  %s -. "kms:Sign" .-> signing_key`, mmdID("role_"+p.Identities[0].Name))
+	if key != "" && len(ids) > 0 {
+		w(`  %s -. "kms:Sign" .-> signing_key`, mmdID("role_"+ids[0].Name))
 	}
 	if len(p.Mirrors) > 0 {
 		for i, j := range p.mirrorJobs() {
@@ -95,7 +107,11 @@ func (p *Pipeline) ArchitectureMermaid() string {
 			}
 		}
 	}
-	w(`  registry -. "milestone B" .-> cd`)
+	if p.CD != nil {
+		w(`  registry -- "release by digest" --> cd`)
+	} else {
+		w(`  registry -. "with a deploy target" .-> cd`)
+	}
 	w("")
 
 	// Colours match the UI: amber for default-branch-only, blue for cloud use.
@@ -117,10 +133,10 @@ func (p *Pipeline) ArchitectureMermaid() string {
 			cloudNodes = append(cloudNodes, mmdID("job_"+j.ID))
 		}
 	}
-	for _, id := range p.Identities {
+	for _, id := range ids {
 		cloudNodes = append(cloudNodes, mmdID("role_"+id.Name))
 	}
-	if key != "" && len(p.Identities) > 0 {
+	if key != "" && len(ids) > 0 {
 		cloudNodes = append(cloudNodes, "signing_key")
 	}
 	if len(cloudNodes) > 0 {
@@ -131,8 +147,51 @@ func (p *Pipeline) ArchitectureMermaid() string {
 		stores += ",mirror"
 	}
 	w("  class %s store", stores)
-	w("  class cd future")
+	if p.CD != nil {
+		w("  class cd cloudUse")
+	} else {
+		w("  class cd future")
+	}
 	return b.String()
+}
+
+// ciIdentities are the identities CI jobs assume. CD's identities are listed
+// in the CD box of the diagrams instead.
+func (p *Pipeline) ciIdentities() []Identity {
+	var out []Identity
+	for _, id := range p.Identities {
+		for _, j := range p.Jobs {
+			if j.Identity == id.Name {
+				out = append(out, id)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// oidcLabel describes what an identity's trust policy allows.
+func (p *Pipeline) oidcLabel(id Identity) string {
+	if id.Environment != "" {
+		return "OIDC, environment " + id.Environment + " only"
+	}
+	return "OIDC, " + p.DefaultBranch + " only"
+}
+
+// cdSummary describes the CD pipeline in a few lines, for the diagrams' CD box.
+func (p *Pipeline) cdSummary() []string {
+	var envs, roles []string
+	for _, e := range p.CD.Environments {
+		if e.Pipeline == "CD" {
+			envs = append(envs, e.Title)
+			roles = append(roles, e.Identity)
+		}
+	}
+	return []string{
+		"CD: " + strings.Join(envs, " → "),
+		"verifies the signature, then deploys by digest",
+		"approval and own role per environment (" + strings.Join(roles, ", ") + ")",
+	}
 }
 
 // Signs reports whether the pipeline signs the image.

@@ -20,9 +20,12 @@ type Selection struct {
 	Language *Module
 	Cloud    *Module
 	Registry *Module
+	Deploy   *Module
 }
 
-func (s Selection) all() []*Module { return []*Module{s.CI, s.Language, s.Cloud, s.Registry} }
+func (s Selection) all() []*Module {
+	return []*Module{s.CI, s.Language, s.Cloud, s.Registry, s.Deploy}
+}
 
 func (s *Selection) set(section string, m *Module) {
 	switch section {
@@ -34,6 +37,8 @@ func (s *Selection) set(section string, m *Module) {
 		s.Cloud = m
 	case "registry":
 		s.Registry = m
+	case "deploy":
+		s.Deploy = m
 	}
 }
 
@@ -164,6 +169,12 @@ func (c *Catalog) Resolve(raw map[string]any) (map[string]any, Selection, error)
 	applyDefaults(schema, cfg)
 	if err := validate(schema, cfg); err != nil {
 		return nil, sel, err
+	}
+	if d := sel.Deploy; d.RequiresRegistry != "" && d.RequiresRegistry != sel.Registry.ID {
+		return nil, sel, &ConfigError{[]Problem{{"deploy.target", fmt.Sprintf("%s deploys images from %s only; choose registry type %s", d.Title, d.RequiresRegistry, d.RequiresRegistry)}}}
+	}
+	if sign, _ := lookup(cfg, "security.sign").(bool); sel.Deploy.RequiresSign && !sign {
+		return nil, sel, &ConfigError{[]Problem{{"security.sign", "must be on to deploy: CD verifies the image signature before every INT and PROD deploy"}}}
 	}
 	if err := c.checkMirrors(cfg); err != nil {
 		return nil, sel, err

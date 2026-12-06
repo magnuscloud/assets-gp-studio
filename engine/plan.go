@@ -324,6 +324,11 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		}
 	}
 	p.Jobs = []Job{build, scan, image, publish}
+	deploying := sel.Deploy != nil && sel.Deploy.ID != NoModule
+	var deployIdentities []Identity
+	if deploying {
+		deployIdentities = c.planDeploy(p, cfg, sel, publish, img)
+	}
 	if pullErr != nil {
 		return nil, pullErr
 	}
@@ -337,8 +342,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		p.Secrets = append(p.Secrets, Variable{passSecret, "Token of the mirror robot account. Set an expiry and rotate it."})
 		login := Step{ID: "mirror-login", Name: "Log in to image mirror (pull only)", Kind: StepRegistryLogin,
 			With: map[string]string{"login": "basic", "host": host, "username_var": userVar, "password_secret": passSecret}}
-		for ji := range p.Jobs {
-			j := &p.Jobs[ji]
+		for _, j := range p.jobRefs() {
 			if !pullsImages(*j) {
 				continue
 			}
@@ -364,16 +368,18 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if flag("mirror.required") && str("security.sast") == "semgrep" && strings.HasPrefix(str("security.semgrep_config"), "p/") {
 		p.Warnings = append(p.Warnings, "Semgrep downloads the rule set "+str("security.semgrep_config")+" from semgrep.dev at run time; without internet access, set security.semgrep_config to rules kept in the repository.")
 	}
-	for ji := range p.Jobs {
-		for si := range p.Jobs[ji].Steps {
-			if s := &p.Jobs[ji].Steps[si]; s.Tool != "" {
+	for _, j := range p.jobRefs() {
+		for si := range j.Steps {
+			if s := &j.Steps[si]; s.Tool != "" {
 				s.ToolVersion = c.Tools.Images[s.Tool].Tag
 			}
 		}
 	}
 
 	var perms []string
-	if ecr {
+	if ecr && deploying {
+		perms = append(perms, "ecr:GetAuthorizationToken", "ECR push to repositories "+repo+"-candidate and "+repo)
+	} else if ecr {
 		perms = append(perms, "ecr:GetAuthorizationToken", "ECR push to repository "+repo)
 	}
 	if sign {
@@ -385,6 +391,20 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			Trust:       fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository")), p.DefaultBranch),
 			Permissions: perms, UsedBy: "publish",
 		}}
+		if deploying {
+			p.Identities[0].UsedBy = "push-candidate, promote"
+		}
+	}
+	p.Identities = append(p.Identities, deployIdentities...)
+	if o := sel.CI.OIDC; o != nil {
+		for i := range p.Identities {
+			id := &p.Identities[i]
+			if id.Environment != "" {
+				id.Subject = oidcSubject(cfg, o, o.EnvironmentSubject, id.Environment)
+			} else {
+				id.Subject = oidcSubject(cfg, o, o.Subject, "")
+			}
+		}
 	}
 	where := p.Registry
 	if p.RegistryHost != "" {
@@ -398,7 +418,14 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if p.RegistryHostVar != "" && str("mirror.login") == "basic" && len(p.Mirrors) > 0 {
 		p.Warnings = append(p.Warnings, "The registry host is set in "+p.RegistryHostVar+": if it is the same host as the mirror, the publish job's registry account also needs pull on the mirror projects.")
 	}
-	p.Artifacts = append([]Artifact{{"Container image", fmt.Sprintf("%s in %s, referenced by digest", repo, where)}}, p.Artifacts...)
+	if deploying {
+		p.Artifacts = append([]Artifact{
+			{"Candidate image", fmt.Sprintf("%s-candidate in %s, deployed to DEV by digest; not signed", repo, where)},
+			{"Release image", fmt.Sprintf("%s in %s: the same digest, copied after DEV passed; deployed to INT and PROD by CD", repo, where)},
+		}, p.Artifacts...)
+	} else {
+		p.Artifacts = append([]Artifact{{"Container image", fmt.Sprintf("%s in %s, referenced by digest", repo, where)}}, p.Artifacts...)
+	}
 	if sign {
 		p.Artifacts = append(p.Artifacts, Artifact{"Signature", "Cosign, key in AWS KMS (" + str("cloud.kms_key_alias") + "), no public transparency log"})
 	}
@@ -416,6 +443,20 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		p.Warnings = append(p.Warnings, fmt.Sprintf("%d GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).", n))
 	}
 	return p, nil
+}
+
+// jobRefs points at every CI and CD job, for changes that apply to both.
+func (p *Pipeline) jobRefs() []*Job {
+	var out []*Job
+	for i := range p.Jobs {
+		out = append(out, &p.Jobs[i])
+	}
+	if p.CD != nil {
+		for i := range p.CD.Jobs {
+			out = append(out, &p.CD.Jobs[i])
+		}
+	}
+	return out
 }
 
 // pullsImages reports whether a job runs a pinned tool or builds an image.
@@ -509,6 +550,22 @@ func (t Tools) unpinnedActions() int {
 		}
 	}
 	return n
+}
+
+// oidcSubject expands a CI module's OIDC subject template. A blank CI
+// repository shows as <owner>/<name> for whoever creates the role to fill in.
+func oidcSubject(cfg map[string]any, o *OIDCSpec, tmpl, env string) string {
+	sub := deepCopy(cfg).(map[string]any)
+	ci, _ := sub["ci"].(map[string]any)
+	if ci == nil {
+		ci = map[string]any{}
+		sub["ci"] = ci
+	}
+	if s, _ := ci[o.RepositoryKey].(string); s == "" && o.RepositoryKey != "" {
+		ci[o.RepositoryKey] = "<owner>/<name>"
+	}
+	sub["environment"] = env
+	return expandConfigRefs(tmpl, sub)
 }
 
 // ciRepoText names the trusted CI repository, or says it is still to be filled in.

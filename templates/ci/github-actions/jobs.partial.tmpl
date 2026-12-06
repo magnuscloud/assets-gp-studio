@@ -1,0 +1,163 @@
+[[- /* Shared by workflow.yml.tmpl (CI) and cd.yml.tmpl (CD): renders jobs
+     from the CI-neutral pipeline model. Called with (jobs $root $jobs). */ -]]
+[[- define "envValue" -]]
+[[- if .Var ]]${{ vars.[[ .Var ]] }}
+[[- else if .Output ]][[ $o := outputRef .Output ]]${{ needs.[[ index $o 0 ]].outputs.[[ index $o 1 ]] }}
+[[- else if .Input ]]${{ inputs.[[ .Input ]] }}
+[[- else ]][[ quote .Value ]][[ end -]]
+[[- end -]]
+
+[[- define "jobs" -]]
+[[- $root := .Root ]]
+[[- range .Jobs ]]
+[[- $job := . ]]
+  # [[ .Purpose ]]
+  [[ .ID ]]:
+    name: [[ quote .Name ]]
+    runs-on: [[ $root.CI.runner ]]
+    timeout-minutes: 30
+[[- if .Needs ]]
+    needs: [ [[ join .Needs ", " ]] ]
+[[- end ]]
+[[- if .PublishOnly ]]
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', [[ printf "'%s'" $root.P.DefaultBranch ]])
+[[- end ]]
+[[- if .StartsCD ]]
+    # By hand, or after a successful CI run on a push to [[ $root.P.DefaultBranch ]] only.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == [[ printf "'%s'" $root.P.DefaultBranch ]])
+[[- end ]]
+[[- if .Environment ]]
+    # GitHub environment: its variables, required reviewers and branch rules
+    # apply, and the OIDC token names it, so only this environment's role trusts it.
+    environment: [[ .Environment ]]
+    concurrency:
+      group: deploy-[[ .Environment ]]
+      cancel-in-progress: false # never stop a deploy half way
+[[- end ]]
+[[- if .Permissions ]]
+    permissions:
+[[- range .Permissions ]]
+      [[ perm . ]]
+[[- end ]]
+[[- else ]]
+    permissions: {}
+[[- end ]]
+[[- if .Outputs ]]
+    outputs:
+[[- range .Outputs ]]
+      [[ .Name ]]: ${{ steps.[[ .Step ]].outputs.[[ .Name ]] }}
+[[- end ]]
+[[- end ]]
+[[- if .Env ]]
+    env:
+[[- range .Env ]]
+      [[ .Name ]]: [[ template "envValue" . ]]
+[[- end ]]
+[[- end ]]
+    steps:
+[[- range .Steps ]]
+[[- if eq .Kind "checkout" ]]
+      - name: [[ quote .Name ]]
+        uses: [[ action "checkout" ]]
+        with:
+          persist-credentials: false # do not leave the token in .git/config
+[[- if .FullHistory ]]
+          fetch-depth: 0
+[[- end ]]
+[[- else if eq .Kind "setup-runtime" ]]
+[[- if eq $root.P.Runtime.Name "java" ]]
+      - name: [[ quote .Name ]]
+        uses: [[ action "setup-java" ]]
+        with:
+          distribution: [[ $root.P.Runtime.Dist ]]
+          java-version: [[ quote $root.P.Runtime.Version ]]
+          cache: [[ $root.P.Runtime.Cache ]]
+[[- else if eq $root.P.Runtime.Name "node" ]]
+      - name: [[ quote .Name ]]
+        uses: [[ action "setup-node" ]]
+        with:
+          node-version: [[ quote $root.P.Runtime.Version ]]
+          cache: [[ $root.P.Runtime.Cache ]]
+[[- end ]]
+[[- else if eq .Kind "cloud-login" ]]
+      - name: [[ quote .Name ]]
+        uses: [[ action "aws-credentials" ]]
+        with:
+[[- if index .With "environment" ]]
+          # Short-lived credentials from GitHub's OIDC token. The role only trusts
+          # jobs in this repository's [[ index .With "environment" ]] environment (see [[ $root.Brand.Dir ]]/aws-permissions.md).
+          # The role ARN is a variable of that environment.
+[[- else ]]
+          # Short-lived credentials from GitHub's OIDC token. The role only trusts
+          # this repository's [[ $root.P.DefaultBranch ]] branch (see [[ $root.Brand.Dir ]]/aws-permissions.md).
+[[- end ]]
+          role-to-assume: ${{ vars.[[ index .With "role_var" ]] }}
+          role-session-name: [[ $root.Brand.Command ]]-${{ github.run_id }}
+          aws-region: [[ index .With "region" ]]
+[[- else if eq .Kind "registry-login" ]]
+[[- if eq (index .With "login") "ecr" ]]
+      - name: [[ quote .Name ]]
+        id: registry-login
+        uses: [[ action "ecr-login" ]]
+      - name: Record registry address
+        run: echo "SF_REGISTRY=${{ steps.registry-login.outputs.registry }}" >> "$GITHUB_ENV"
+[[- else ]]
+      - name: [[ quote .Name ]]
+        # Robot account: name in a repository variable, token in a repository
+        # secret. The action logs out again when the job ends.
+        uses: [[ action "docker-login" ]]
+        with:
+          registry: [[ if index .With "host_var" ]]${{ vars.[[ index .With "host_var" ]] }}[[ else ]][[ index .With "host" ]][[ end ]]
+          username: ${{ vars.[[ index .With "username_var" ]] }}
+          password: ${{ secrets.[[ index .With "password_secret" ]] }}
+[[- end ]]
+[[- else if eq .Kind "upload" ]]
+      - name: [[ quote .Name ]]
+[[- if .PublishOnly ]]
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', [[ printf "'%s'" $root.P.DefaultBranch ]])
+[[- end ]]
+        uses: [[ action "upload-artifact" ]]
+        with:
+          name: [[ .Artifact ]]
+          path: |
+[[- range .Paths ]]
+            [[ . ]]
+[[- end ]]
+          if-no-files-found: error
+          retention-days: [[ if .PublishOnly ]]1[[ else ]]30[[ end ]]
+[[- else if eq .Kind "download" ]]
+      - name: [[ quote .Name ]]
+[[- if eq (index .With "from") "trigger" ]]
+        # From the CI run that started this workflow (not when started by hand).
+        if: github.event_name == 'workflow_run'
+        uses: [[ action "download-artifact" ]]
+        with:
+          name: [[ .Artifact ]]
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }} # needs actions: read
+[[- else ]]
+        uses: [[ action "download-artifact" ]]
+        with:
+          name: [[ .Artifact ]]
+[[- end ]]
+[[- else ]]
+      - name: [[ quote .Name ]]
+[[- if .Output ]]
+        id: [[ .ID ]]
+[[- end ]]
+[[- if .Gate ]]
+        # Gate: [[ .Gate.Rule ]] -> [[ if .Gate.Enforce ]]fail the [[ if $job.Environment ]]deploy[[ else ]]build[[ end ]][[ else ]]warn only[[ end ]]
+[[- end ]]
+        run: |
+[[ indent 10 .Run ]]
+[[- if .Output ]]
+          echo "[[ .OutputName ]]=$(cat [[ .Output ]])" >> "$GITHUB_OUTPUT"
+[[- end ]]
+[[- end ]]
+[[- end ]]
+[[ end ]]
+[[- end -]]

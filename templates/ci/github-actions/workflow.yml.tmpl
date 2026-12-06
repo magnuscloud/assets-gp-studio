@@ -1,7 +1,15 @@
 #
+[[- if .P.CD ]]
+# [[ .Brand.Name ]] CI for [[ .P.Project ]]: build -> scan -> build image -> scan image
+#   -> push candidate -> deploy to DEV and smoke test -> promote, sign, release.
+# Every pull request runs the build and all security gates. Only pushes to
+# [[ .P.DefaultBranch ]] push, deploy and release. A successful run starts [[ .Brand.Name ]] CD
+# (.github/workflows/[[ .Brand.Command ]]-cd.yml), which deploys the release to INT and PROD.
+[[- else ]]
 # [[ .Brand.Name ]] CI for [[ .P.Project ]]: build -> scan -> build image -> scan image -> publish, sign.
 # Every pull request runs the build and all security gates. Only pushes to
 # [[ .P.DefaultBranch ]] publish and sign the image, and only that job can reach the cloud.
+[[- end ]]
 
 name: [[ .Brand.Name ]] CI
 
@@ -28,110 +36,4 @@ env:
 [[- end ]]
 
 jobs:
-[[- $root := . ]]
-[[- range .P.Jobs ]]
-  # [[ .Purpose ]]
-  [[ .ID ]]:
-    name: [[ quote .Name ]]
-    runs-on: [[ $root.CI.runner ]]
-    timeout-minutes: 30
-[[- if .Needs ]]
-    needs: [ [[ join .Needs ", " ]] ]
-[[- end ]]
-[[- if .PublishOnly ]]
-    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', [[ printf "'%s'" $root.P.DefaultBranch ]])
-[[- end ]]
-[[- if .Permissions ]]
-    permissions:
-[[- range .Permissions ]]
-      [[ perm . ]]
-[[- end ]]
-[[- else ]]
-    permissions: {}
-[[- end ]]
-[[- if .Env ]]
-    env:
-[[- range .Env ]]
-      [[ .Name ]]: [[ if .Var ]]${{ vars.[[ .Var ]] }}[[ else ]][[ quote .Value ]][[ end ]]
-[[- end ]]
-[[- end ]]
-    steps:
-[[- range .Steps ]]
-[[- if eq .Kind "checkout" ]]
-      - name: [[ quote .Name ]]
-        uses: [[ action "checkout" ]]
-        with:
-          persist-credentials: false # do not leave the token in .git/config
-[[- if .FullHistory ]]
-          fetch-depth: 0
-[[- end ]]
-[[- else if eq .Kind "setup-runtime" ]]
-[[- if eq $root.P.Runtime.Name "java" ]]
-      - name: [[ quote .Name ]]
-        uses: [[ action "setup-java" ]]
-        with:
-          distribution: [[ $root.P.Runtime.Dist ]]
-          java-version: [[ quote $root.P.Runtime.Version ]]
-          cache: [[ $root.P.Runtime.Cache ]]
-[[- else if eq $root.P.Runtime.Name "node" ]]
-      - name: [[ quote .Name ]]
-        uses: [[ action "setup-node" ]]
-        with:
-          node-version: [[ quote $root.P.Runtime.Version ]]
-          cache: [[ $root.P.Runtime.Cache ]]
-[[- end ]]
-[[- else if eq .Kind "cloud-login" ]]
-      - name: [[ quote .Name ]]
-        uses: [[ action "aws-credentials" ]]
-        with:
-          # Short-lived credentials from GitHub's OIDC token. The role only trusts
-          # this repository's [[ $root.P.DefaultBranch ]] branch (see [[ $root.Brand.Dir ]]/aws-permissions.md).
-          role-to-assume: ${{ vars.[[ index .With "role_var" ]] }}
-          role-session-name: [[ $root.Brand.Command ]]-${{ github.run_id }}
-          aws-region: [[ index .With "region" ]]
-[[- else if eq .Kind "registry-login" ]]
-[[- if eq (index .With "login") "ecr" ]]
-      - name: [[ quote .Name ]]
-        id: registry-login
-        uses: [[ action "ecr-login" ]]
-      - name: Record registry address
-        run: echo "SF_REGISTRY=${{ steps.registry-login.outputs.registry }}" >> "$GITHUB_ENV"
-[[- else ]]
-      - name: [[ quote .Name ]]
-        # Robot account: name in a repository variable, token in a repository
-        # secret. The action logs out again when the job ends.
-        uses: [[ action "docker-login" ]]
-        with:
-          registry: [[ if index .With "host_var" ]]${{ vars.[[ index .With "host_var" ]] }}[[ else ]][[ index .With "host" ]][[ end ]]
-          username: ${{ vars.[[ index .With "username_var" ]] }}
-          password: ${{ secrets.[[ index .With "password_secret" ]] }}
-[[- end ]]
-[[- else if eq .Kind "upload" ]]
-      - name: [[ quote .Name ]]
-[[- if .PublishOnly ]]
-        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', [[ printf "'%s'" $root.P.DefaultBranch ]])
-[[- end ]]
-        uses: [[ action "upload-artifact" ]]
-        with:
-          name: [[ .Artifact ]]
-          path: |
-[[- range .Paths ]]
-            [[ . ]]
-[[- end ]]
-          if-no-files-found: error
-          retention-days: [[ if .PublishOnly ]]1[[ else ]]30[[ end ]]
-[[- else if eq .Kind "download" ]]
-      - name: [[ quote .Name ]]
-        uses: [[ action "download-artifact" ]]
-        with:
-          name: [[ .Artifact ]]
-[[- else ]]
-      - name: [[ quote .Name ]]
-[[- if .Gate ]]
-        # Gate: [[ .Gate.Rule ]] -> [[ if .Gate.Enforce ]]fail the build[[ else ]]warn only[[ end ]]
-[[- end ]]
-        run: |
-[[ indent 10 .Run ]]
-[[- end ]]
-[[- end ]]
-[[ end ]]
+[[- template "jobs" (jobs . .P.Jobs) ]]

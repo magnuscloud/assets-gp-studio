@@ -1,11 +1,16 @@
 id: github-actions
 kind: ci
-version: 0.3.2
+version: 0.4.0
 title: GitHub Actions
 files:
   - path: ".github/workflows/{{command}}-ci.yml"
     template: workflow.yml.tmpl
     comment: "#"
+  # CD workflow, when a deploy target is chosen.
+  - path: ".github/workflows/{{command}}-cd.yml"
+    template: cd.yml.tmpl
+    comment: "#"
+    when: pipeline.cd
 # How this CI system proves its identity to clouds (OIDC). The cloud module
 # turns this into a trust policy limited to one repo and the default branch.
 oidc:
@@ -13,5 +18,8 @@ oidc:
   subject: "repo:{{ci.repository}}:ref:refs/heads/{{ci.default_branch}}"
   # ci.repository may be left blank: the subject then shows <owner>/<name>
   # for whoever creates the role to fill in.
+  # Jobs in a GitHub environment get this subject instead: deploy roles
+  # trust one environment of the repository.
+  environment_subject: "repo:{{ci.repository}}:environment:{{environment}}"
   repository_key: repository
   repository_hint: "GitHub repository (owner/name)"

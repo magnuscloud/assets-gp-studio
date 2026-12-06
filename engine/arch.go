@@ -20,40 +20,59 @@ func (r *Result) ArchitectureText() string {
 	w("CI   %s · %s · %s", p.CI.Title, p.Language.Title, p.Runtime.Name+" "+p.Runtime.Version)
 	w("     runs on: pull requests and pushes to %s; publishes only from %s", p.DefaultBranch, p.DefaultBranch)
 	w("")
-	for i, j := range p.Jobs {
-		cond := ""
-		if j.PublishOnly {
-			cond = "  [" + p.DefaultBranch + " only]"
-		}
-		after := ""
-		if len(j.Needs) > 0 {
-			after = "  (after " + strings.Join(j.Needs, ", ") + ")"
-		}
-		w(" %d %s%s%s", i+1, j.Name, after, cond)
-		perms := strings.Join(j.Permissions, ", ")
-		if perms == "" {
-			perms = "none"
-		}
-		w("   permissions: %s%s", perms, identityNote(j))
-		for _, s := range j.Steps {
-			if s.Kind == StepCheckout || s.Kind == StepUpload || s.Kind == StepDownload {
-				continue
+	jobs := func(list []Job) {
+		for i, j := range list {
+			cond := ""
+			if j.PublishOnly {
+				cond = "  [" + p.DefaultBranch + " only]"
 			}
-			tool := ""
-			if s.Tool != "" {
-				tool = s.Tool + " " + s.ToolVersion
+			if j.Environment != "" {
+				cond += "  [environment " + j.Environment
+				for _, e := range p.CD.Environments {
+					if e.Name == j.Environment && e.Approval {
+						cond += ", approval"
+					}
+				}
+				cond += "]"
 			}
-			gate := ""
-			if s.Gate != nil {
-				gate = "gate: " + s.Gate.Rule + " = " + map[bool]string{true: "FAIL", false: "WARN"}[s.Gate.Enforce]
+			after := ""
+			if len(j.Needs) > 0 {
+				after = "  (after " + strings.Join(j.Needs, ", ") + ")"
 			}
-			w("%s", strings.TrimRight(fmt.Sprintf("   • %-37s %-17s %s", trim(s.Name, 37), tool, gate), " "))
-		}
-		if i < len(p.Jobs)-1 {
-			w("   │")
+			w(" %d %s%s%s", i+1, j.Name, after, cond)
+			perms := strings.Join(j.Permissions, ", ")
+			if perms == "" {
+				perms = "none"
+			}
+			w("   permissions: %s%s", perms, identityNote(j))
+			for _, s := range j.Steps {
+				if s.Kind == StepCheckout || s.Kind == StepUpload || s.Kind == StepDownload {
+					continue
+				}
+				tool := ""
+				if s.Tool != "" {
+					tool = s.Tool + " " + s.ToolVersion
+				}
+				gate := ""
+				if s.Gate != nil {
+					gate = "gate: " + s.Gate.Rule + " = " + map[bool]string{true: "FAIL", false: "WARN"}[s.Gate.Enforce]
+				}
+				w("%s", strings.TrimRight(fmt.Sprintf("   • %-37s %-17s %s", trim(s.Name, 37), tool, gate), " "))
+			}
+			if i < len(list)-1 {
+				w("   │")
+			}
 		}
 	}
+	jobs(p.Jobs)
 	w("")
+	if p.CD != nil {
+		w("CD   %s CD, a separate workflow: after a successful CI run on a push to %s, or by hand", brand.Name, p.DefaultBranch)
+		w("     deploys the released digest to %s; never builds", strings.Join(cdEnvTitles(p.CD), ", then "))
+		w("")
+		jobs(p.CD.Jobs)
+		w("")
+	}
 	w("Output")
 	for _, a := range p.Artifacts {
 		w("   %-16s %s", a.Name, a.Description)
@@ -89,8 +108,25 @@ func (r *Result) ArchitectureText() string {
 			w("   %s", v.Name)
 		}
 	}
-	w("")
-	w("CD   not generated yet (milestone B): deploys will verify the signature by digest.")
+	if p.CD != nil {
+		w("")
+		w("Deploy environments (variables are set on each, not in the repository)")
+		for _, e := range p.CD.Environments {
+			how := "no approval"
+			if e.Approval {
+				how = "required reviewers"
+			}
+			names := make([]string, len(e.Variables))
+			for i, v := range e.Variables {
+				names[i] = v.Name
+			}
+			w("   %-5s %s, %s, role %s", e.Name, e.Pipeline, how, e.Identity)
+			w("         %s", strings.Join(names, ", "))
+		}
+	} else {
+		w("")
+		w("CD   none: no deploy target chosen. With one, CD verifies the signature by digest, then deploys.")
+	}
 	if len(p.Warnings) > 0 {
 		w("")
 		for _, x := range p.Warnings {
@@ -106,6 +142,16 @@ func (r *Result) ArchitectureText() string {
 	}
 	w("Files: %d generated, %d user-owned (created once, never overwritten)", len(r.Files)-seeds, seeds)
 	return b.String()
+}
+
+func cdEnvTitles(cd *CD) []string {
+	var out []string
+	for _, e := range cd.Environments {
+		if e.Pipeline == "CD" {
+			out = append(out, e.Title)
+		}
+	}
+	return out
 }
 
 func identityNote(j Job) string {

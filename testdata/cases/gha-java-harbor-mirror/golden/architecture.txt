@@ -1,4 +1,4 @@
-GP Studio architecture: claims-api                                         template set 0.4.3
+GP Studio architecture: claims-api                                         template set 0.5.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Java (Maven) · java 21
      runs on: pull requests and pushes to main; publishes only from main
@@ -55,7 +55,7 @@ CI secrets to create (values never pass through GP Studio)
    GPSTUDIO_REGISTRY_PASSWORD
    GPSTUDIO_MIRROR_PASSWORD
 
-CD   not generated yet (milestone B): deploys will verify the signature by digest.
+CD   none: no deploy target chosen. With one, CD verifies the signature by digest, then deploys.
 
 ! Harbor login uses a long-lived robot account token (CI secret GPSTUDIO_REGISTRY_PASSWORD), not OIDC: limit it to push on claims/claims-api, set an expiry and rotate it.
 ! Mirror login needs CI secrets, which pull requests from forks do not get: fork PRs cannot pull through the mirror.

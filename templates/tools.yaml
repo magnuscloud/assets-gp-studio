@@ -21,6 +21,10 @@ images:
   checkov:  {image: docker.io/bridgecrew/checkov, tag: "3.4.14", digest: "sha256:3f1d4443b31f76a125764803a786f1370a0fe84627d531e8890b7b5d35f73511", license: Apache-2.0}
   syft:     {image: docker.io/anchore/syft, tag: v1.57.2, digest: "sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a", license: Apache-2.0}
   cosign:   {image: ghcr.io/sigstore/cosign/cosign, tag: v3.1.1, digest: "sha256:6bbe0d281d955c79f85b325f0f7e651c1bcab5a4fa4ad4903d74955178a3b2eb", license: Apache-2.0}
+  # Deploy tools (deploy targets only), resolved 2026-12-06.
+  crane:    {image: gcr.io/go-containerregistry/crane, tag: v0.22.1, digest: "sha256:1f968817b95790bed063f71175aa6b8ff879fa17064020415f3e18bb6e6a36e1", license: Apache-2.0}
+  awscli:   {image: docker.io/amazon/aws-cli, tag: "2.43.3", digest: "sha256:60216609894490414bd7b7e59738bd5fccbc885d131dd2d862c704766307c25d", license: Apache-2.0}
+  jq:       {image: ghcr.io/jqlang/jq, tag: "1.8.2", digest: "sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486", license: MIT}
 
 # Base images used in generated Dockerfiles. Pinned by digest, so enable
 # Dependabot or Renovate in the client repo to receive base-image patches.

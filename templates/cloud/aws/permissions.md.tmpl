@@ -5,16 +5,29 @@
 to exist already, created by the infrastructure-as-code that owns your AWS
 accounts. This page lists exactly what that code must provide. Replace the
 values in angle brackets; no account IDs are written here.
+[[- if .P.CD ]]
+`<ACCOUNT_ID>` is the CI account (ECR repositories, signing key, CI role);
+`<DEV_ACCOUNT_ID>`, `<INT_ACCOUNT_ID>` and `<PROD_ACCOUNT_ID>` hold each
+environment's ECS service and deploy role. They may be the same account.
+[[- end ]]
 
 | Resource | Needed for | Value the pipeline uses |
 |---|---|---|
 | GitHub OIDC identity provider (`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`) | keyless sign-in from GitHub Actions | - |
 | IAM role for CI | [[ if $ecr ]]push to ECR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with KMS[[ end ]] | repository variable `[[ index .P.Variables 0 | varName ]]` (role ARN) |
-[[- if $ecr ]]
+[[- if .P.CD ]]
+| ECR repository `[[ .Repository ]]-candidate` in [[ .Cloud.region ]] | candidates, deployed to DEV | found from the role's account at run time |
+| ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | released images, deployed to INT and PROD | idem |
+[[- else if $ecr ]]
 | ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | image storage | found from the role's account at run time |
 [[- end ]]
 [[- if .Security.sign ]]
 | KMS key, alias `[[ .Cloud.kms_key_alias ]]` in [[ .Cloud.region ]] | Cosign signatures | the alias, written into the workflow |
+[[- end ]]
+[[- if .P.CD ]]
+[[- range .P.CD.Environments ]]
+| [[ .Title ]]: GitHub OIDC provider and deploy role, existing ECS service | deploys to [[ .Title ]] ([[ .Pipeline ]]) | variables of the GitHub environment `[[ .Name ]]` |
+[[- end ]]
 [[- end ]]
 
 ## IAM role for CI
@@ -67,7 +80,14 @@ Permissions policy[[ if $ecr ]] (push to one repository[[ if .Security.sign ]], 
         "ecr:CompleteLayerUpload",
         "ecr:PutImage"
       ],
+[[- if .P.CD ]]
+      "Resource": [
+        "arn:aws:ecr:[[ .Cloud.region ]]:<ACCOUNT_ID>:repository/[[ .Repository ]]-candidate",
+        "arn:aws:ecr:[[ .Cloud.region ]]:<ACCOUNT_ID>:repository/[[ .Repository ]]"
+      ]
+[[- else ]]
       "Resource": "arn:aws:ecr:[[ .Cloud.region ]]:<ACCOUNT_ID>:repository/[[ .Repository ]]"
+[[- end ]]
     }[[ if .Security.sign ]],[[ end ]]
 [[- end ]]
 [[- if .Security.sign ]]
@@ -84,7 +104,46 @@ Permissions policy[[ if $ecr ]] (push to one repository[[ if .Security.sign ]], 
 [[- if $ecr ]]
 `ecr:GetAuthorizationToken` does not support resource-level permissions, so it needs `"*"`.
 [[- end ]]
-[[- if $ecr ]]
+[[- if .P.CD ]]
+The same role pushes candidates and promotes them: promotion copies the
+candidate's digest to `[[ .Repository ]]` after DEV passed, then signs it.
+
+## ECR repositories
+
+Two repositories in [[ .Cloud.region ]], both with:
+
+- Tag immutability on, with an exclusion for `sha256-*` (Cosign stores signatures under those tags and must update them). Deployments pin images by digest.
+- Scan on push on; encryption with KMS.
+
+`[[ .Repository ]]-candidate` holds images that have passed the scans but not DEV.
+Give it a lifecycle rule that expires untagged and old images (for example
+after 30 days). Repository policy: the DEV task execution role may pull.
+
+`[[ .Repository ]]` holds released, signed images only. Repository policy, so the
+INT and PROD deploy roles (to verify signatures) and task execution roles (to
+run the image) may pull, even from other accounts:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReleasePull",
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": [
+          "arn:aws:iam::<INT_ACCOUNT_ID>:role/<INT_DEPLOY_ROLE>",
+          "arn:aws:iam::<INT_ACCOUNT_ID>:role/<INT_TASK_EXECUTION_ROLE>",
+          "arn:aws:iam::<PROD_ACCOUNT_ID>:role/<PROD_DEPLOY_ROLE>",
+          "arn:aws:iam::<PROD_ACCOUNT_ID>:role/<PROD_TASK_EXECUTION_ROLE>"
+        ]
+      },
+      "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
+    }
+  ]
+}
+```
+[[- else if $ecr ]]
 
 ## ECR repository
 
@@ -99,5 +158,106 @@ Permissions policy[[ if $ecr ]] (push to one repository[[ if .Security.sign ]], 
 - Key spec `ECC_NIST_P256`, key usage `SIGN_VERIFY`, alias `[[ .Cloud.kms_key_alias ]]`.
 - Key policy: the account administers the key; IAM policies (like the one above) grant its use.
 - Asymmetric keys cannot rotate automatically: rotate by creating a new key and moving the alias.
+[[- if .P.CD ]]
+- CD verifies with the public key committed as `[[ .Brand.Dir ]]/cosign.pub`, so the
+  deploy roles need no access to the key (see NEXT_STEPS). After rotating the
+  key, commit the new public key.
+[[- else ]]
 - Anyone verifying images needs `kms:GetPublicKey` on this key.
+[[- end ]]
+[[- end ]]
+[[- if .P.CD ]]
+[[- $root := . ]]
+
+## Deploy roles
+
+One role per environment, in that environment's account. Each trusts only
+jobs in its own GitHub environment, so a DEV job cannot use the PROD role, and
+INT and PROD deploys can only start after the environment's required reviewers
+approve. CI's role has no ECS access at all.
+
+Every deploy account needs the GitHub OIDC identity provider
+(`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`).
+[[- range .P.Identities ]]
+[[- if .Environment ]]
+[[- $acct := printf "<%s_ACCOUNT_ID>" (upper .Environment) ]]
+
+### [[ upper .Environment ]] deploy role ([[ .Name ]])
+
+Trust policy[[ if $root.RepoBlank ]] (fill in `<owner>/<name>`)[[ end ]]:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "Federated": "arn:aws:iam::[[ $acct ]]:oidc-provider/[[ trimScheme $root.OIDC.Issuer ]]" },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "[[ trimScheme $root.OIDC.Issuer ]]:aud": "[[ $root.OIDC.Audience ]]",
+          "[[ trimScheme $root.OIDC.Issuer ]]:sub": "[[ .Subject ]]"
+        }
+      }
+    }
+  ]
+}
+```
+
+Permissions policy (one service; replace the cluster, service and role names):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UpdateOneService",
+      "Effect": "Allow",
+      "Action": ["ecs:DescribeServices", "ecs:UpdateService"],
+      "Resource": "arn:aws:ecs:[[ $root.Cloud.region ]]:[[ $acct ]]:service/<CLUSTER>/<SERVICE>"
+    },
+    {
+      "Sid": "TaskDefinitions",
+      "Effect": "Allow",
+      "Action": ["ecs:DescribeTaskDefinition", "ecs:RegisterTaskDefinition"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "PassOnlyTheServiceRoles",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::[[ $acct ]]:role/<TASK_ROLE>",
+        "arn:aws:iam::[[ $acct ]]:role/<TASK_EXECUTION_ROLE>"
+      ],
+      "Condition": { "StringEquals": { "iam:PassedToService": "ecs-tasks.amazonaws.com" } }
+    }[[ if ne .Environment "dev" ]],
+    {
+      "Sid": "EcrLogin",
+      "Effect": "Allow",
+      "Action": "ecr:GetAuthorizationToken",
+      "Resource": "*"
+    },
+    {
+      "Sid": "PullReleasesToVerify",
+      "Effect": "Allow",
+      "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"],
+      "Resource": "arn:aws:ecr:[[ $root.Cloud.region ]]:<ACCOUNT_ID>:repository/[[ $root.Repository ]]"
+    }[[ end ]]
+  ]
+}
+```
+[[- end ]]
+[[- end ]]
+
+`ecs:DescribeTaskDefinition` and `ecs:RegisterTaskDefinition` do not support
+resource-level permissions, so they need `"*"`. Registering a revision changes
+nothing until `UpdateService`, which is limited to the one service.
+
+The infrastructure code that owns each service must ignore changes to the
+service's task definition (for Terraform: `lifecycle { ignore_changes = [task_definition] }`
+on `aws_ecs_service`), or its next run rolls the image back. Turn on the
+deployment circuit breaker with rollback; the deploy script then fails the job
+when ECS rolls back.
 [[- end ]]

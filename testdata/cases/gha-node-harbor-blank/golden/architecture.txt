@@ -1,4 +1,4 @@
-GP Studio architecture: intake-web                                         template set 0.4.3
+GP Studio architecture: intake-web                                         template set 0.5.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -48,7 +48,7 @@ CI variables to set (not secrets)
 CI secrets to create (values never pass through GP Studio)
    GPSTUDIO_REGISTRY_PASSWORD
 
-CD   not generated yet (milestone B): deploys will verify the signature by digest.
+CD   none: no deploy target chosen. With one, CD verifies the signature by digest, then deploys.
 
 ! Harbor login uses a long-lived robot account token (CI secret GPSTUDIO_REGISTRY_PASSWORD), not OIDC: limit it to push on the repository in GPSTUDIO_REGISTRY_REPOSITORY, set an expiry and rotate it.
 ! GitHub repository (owner/name) not set: the role's trust policy in .gpstudio/aws-permissions.md shows <owner>/<name> to fill in. Set it in the settings to fill it in for you.

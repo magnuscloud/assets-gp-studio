@@ -4,7 +4,7 @@ import ArchDiagram, { cloudName, normalize, signingKey } from "./ArchDiagram";
 
 const HIDDEN_KINDS = new Set(["checkout", "upload", "download"]);
 
-function JobCard({ job, branch, cloudLabel }: { job: Job; branch: string; cloudLabel: string }) {
+function JobCard({ job, branch, cloudLabel, cd }: { job: Job; branch: string; cloudLabel: string; cd?: boolean }) {
   const cloud = Boolean(job.Identity);
   return (
     <article className={`job ${cloud ? "job-cloud" : ""}`} aria-label={`Job: ${job.Name}`}>
@@ -12,7 +12,8 @@ function JobCard({ job, branch, cloudLabel }: { job: Job; branch: string; cloudL
         <h3>{job.Name}</h3>
         <p className="purpose">{job.Purpose}</p>
         <div className="chips">
-          {job.PublishOnly ? <span className="chip chip-branch">{branch} pushes only</span> : <span className="chip">every PR and push</span>}
+          {job.PublishOnly ? <span className="chip chip-branch">{branch} pushes only</span> : cd ? <span className="chip">CD pipeline</span> : <span className="chip">every PR and push</span>}
+          {job.Environment && <span className="chip chip-branch">environment {job.Environment}</span>}
           {job.Permissions.map((p) => (
             <span key={p} className={`chip ${p.endsWith(":write") ? "chip-write" : ""}`}>{p}</span>
           ))}
@@ -64,7 +65,16 @@ function Details({ pipeline: p, selected }: { pipeline: Pipeline; selected: stri
         <ul>{(p.Mirrors ?? []).map((m) => <li key={m.From}><code>{m.From}</code> → <code>{m.To}</code></li>)}</ul>
       </>);
     case "cd":
-      return panel("CD", <p className="muted">Not generated yet (milestone B). Deploys will verify the signature by digest before they run.</p>);
+      if (!p.CD) return panel("CD", <p className="muted">No deploy target chosen. Choose one on the Deploy settings page: CI then deploys each tested image to DEV, and a CD pipeline verifies the signature by digest before it deploys to INT and PROD.</p>);
+      return (<>
+        {panel(`CD: ${p.CD.Target.Title}`, <>
+          <p>A separate workflow. It starts after a successful CI run on a push to <code>{p.DefaultBranch}</code>, or by hand with a release image (for example to roll back), and never builds anything.</p>
+          <ul>{p.CD.Environments.map((e) => (
+            <li key={e.Name}><b>{e.Title}</b> (GitHub environment <code>{e.Name}</code>): deployed by {e.Pipeline}, {e.Approval ? "after required reviewers approve" : "no approval"}, role <i>{e.Identity}</i>. Variables: {(e.Variables ?? []).map((v) => <code key={v.Name}>{v.Name} </code>)}</li>
+          ))}</ul>
+        </>)}
+        {p.CD.Jobs.map((j) => <JobCard key={j.ID} job={j} branch={p.DefaultBranch} cloudLabel={cloudName(p)} cd />)}
+      </>);
   }
   const id = (p.Identities ?? []).find((x) => "role:" + x.Name === selected);
   if (!id) return null;
@@ -100,7 +110,7 @@ export default function Architecture({ pipeline, text, drawio }: { pipeline: Pip
           </p>
           <p className="arch-note">
             GP Studio needs no cloud access: it only writes files into your repository. {(p.Identities ?? []).length > 0
-              ? <>This diagram shows what the pipeline will use when it runs in {p.CI.Title}: only {p.Jobs.filter((j) => j.Identity).map((j) => `"${j.Name}"`).join(" and ")} uses {cloudName(p)}, through OIDC with no stored keys, and only on pushes to <code>{p.DefaultBranch}</code>.</>
+              ? <>This diagram shows what the pipeline will use when it runs in {p.CI.Title}: only {[...p.Jobs, ...(p.CD?.Jobs ?? [])].filter((j) => j.Identity).map((j) => `"${j.Name}"`).join(", ")} use{[...p.Jobs, ...(p.CD?.Jobs ?? [])].filter((j) => j.Identity).length === 1 ? "s" : ""} {cloudName(p)}, through OIDC with no stored keys, and only on pushes to <code>{p.DefaultBranch}</code>{p.CD ? " (INT and PROD only after approval)" : ""}.</>
               : <>The pipeline it generates does not use {cloudName(p)} either.</>}
           </p>
         </div>

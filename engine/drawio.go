@@ -101,7 +101,8 @@ func (p *Pipeline) ArchitectureDrawio() string {
 		registry += "<br>Login: robot account (CI secret)"
 	}
 
-	if len(p.Identities) > 0 || ecr {
+	ids := p.ciIdentities()
+	if len(ids) > 0 || ecr {
 		lo, hi := 1<<30, -1
 		if ecr {
 			lo, hi = regCol, regCol
@@ -112,19 +113,32 @@ func (p *Pipeline) ArchitectureDrawio() string {
 			html, fill, stroke string
 		}
 		var items []placed
-		for i, id := range p.Identities {
-			col := pubCol + i
+		taken := map[int]bool{}
+		if ecr {
+			taken[regCol] = true
+		}
+		for _, id := range ids {
+			// Under the first job that assumes it, or the next free column.
+			col := pubCol
 			for _, j := range p.Jobs {
 				if j.Identity == id.Name {
-					col = depth[j.ID] + 1 + i
+					col = depth[j.ID] + 1
+					break
 				}
 			}
 			col = max(1, col)
+			for taken[col] {
+				col++
+			}
+			taken[col] = true
 			items = append(items, placed{"role_" + id.Name, col, "<b>" + esc(id.Cloud+": "+id.Name) + "</b><br>" + esc(id.Trust) + "<br>" + fmt.Sprintf("%d permission%s, no stored keys", len(id.Permissions), plural(len(id.Permissions))), "#ffffff", "#9db8f2"})
 			lo, hi = min(lo, col), max(hi, col)
 		}
-		if key != "" && len(p.Identities) > 0 {
+		if key != "" && len(ids) > 0 {
 			col := max(1, lo-1)
+			for taken[col] {
+				col--
+			}
 			items = append(items, placed{"signing_key", col, "<b>Signing key</b><br>" + esc(key) + "<br>The private key never leaves KMS", "#ffffff", "#9db8f2"})
 			lo = min(lo, col)
 		}
@@ -136,11 +150,20 @@ func (p *Pipeline) ArchitectureDrawio() string {
 			d.node("registry", registry, X(regCol), lowY, nw, nh, "#f0f7f3", "#a6d5bc", cloud.id, cloud.x, cloud.y)
 		}
 	}
+	cdBox, cdFill, cdStroke := cdHTML, "#fbfbfc", "#b6bdc8;dashed=1"
+	if p.CD != nil {
+		lines := p.cdSummary()
+		for i := range lines {
+			lines[i] = esc(lines[i])
+		}
+		lines[0] = "<b>" + lines[0] + "</b>"
+		cdBox, cdFill, cdStroke = strings.Join(lines, "<br>"), "#e9f0ff", "#9db8f2"
+	}
 	if ecr {
-		d.node("cd", cdHTML, X(regCol), mid-nh/2, nw, nh, "#fbfbfc", "#b6bdc8;dashed=1", "")
+		d.node("cd", cdBox, X(regCol), mid-nh/2, nw, nh, cdFill, cdStroke, "")
 	} else {
 		d.node("registry", registry, X(regCol), mid-nh/2, nw, nh, "#f0f7f3", "#a6d5bc", "")
-		d.node("cd", cdHTML, X(regCol), lowY, nw, nh, "#fbfbfc", "#b6bdc8;dashed=1", "")
+		d.node("cd", cdBox, X(regCol), lowY, nw, nh, cdFill, cdStroke, "")
 	}
 	if len(p.Mirrors) > 0 {
 		n := len(p.Mirrors)
@@ -161,15 +184,18 @@ func (p *Pipeline) ArchitectureDrawio() string {
 	if pub != nil {
 		d.edge("job_"+pub.ID, "registry", "r", "l", "push by digest", false)
 	}
-	for _, id := range p.Identities {
+	if p.CD != nil {
+		d.edge("job_promote", "registry", "r", "l", "copy digest, sign", false)
+	}
+	for _, id := range ids {
 		for _, j := range p.Jobs {
 			if j.Identity == id.Name {
-				d.edge("job_"+j.ID, "role_"+id.Name, "b", "t", "OIDC, "+p.DefaultBranch+" only", true)
+				d.edge("job_"+j.ID, "role_"+id.Name, "b", "t", p.oidcLabel(id), true)
 			}
 		}
 	}
-	if key != "" && len(p.Identities) > 0 {
-		d.edge("role_"+p.Identities[0].Name, "signing_key", "l", "r", "kms:Sign", true)
+	if key != "" && len(ids) > 0 {
+		d.edge("role_"+ids[0].Name, "signing_key", "l", "r", "kms:Sign", true)
 	}
 	if len(p.Mirrors) > 0 {
 		for i, j := range p.mirrorJobs() {
@@ -180,10 +206,14 @@ func (p *Pipeline) ArchitectureDrawio() string {
 			d.edge("mirror", "job_"+j.ID, "t", "b", label, true)
 		}
 	}
+	cdLabel, cdDashed := "with a deploy target", true
+	if p.CD != nil {
+		cdLabel, cdDashed = "release by digest", false
+	}
 	if ecr {
-		d.edge("registry", "cd", "t", "b", "milestone B", true)
+		d.edge("registry", "cd", "t", "b", cdLabel, cdDashed)
 	} else {
-		d.edge("registry", "cd", "b", "t", "milestone B", true)
+		d.edge("registry", "cd", "b", "t", cdLabel, cdDashed)
 	}
 
 	note := esc(brand.Name) + " needs no cloud access. This diagram shows what the pipeline uses when it runs."
@@ -196,7 +226,7 @@ func (p *Pipeline) ArchitectureDrawio() string {
 	return d.file(p.Project)
 }
 
-const cdHTML = "<b>CD</b><br>Not generated yet.<br>Will verify the signature by digest, then deploy."
+const cdHTML = "<b>CD</b><br>None: no deploy target chosen.<br>With one, CD verifies the signature by digest, then deploys."
 
 // jobDepths gives each job its dependency depth, so diagrams read left to right.
 func (p *Pipeline) jobDepths() map[string]int {

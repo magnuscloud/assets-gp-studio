@@ -163,7 +163,7 @@ func (c *Catalog) Summary(raw map[string]any) string {
 	var parts []string
 	for _, sec := range moduleSections {
 		id, _ := lookup(raw, sec+"."+selectorKey[sec]).(string)
-		if m, err := c.Module(sec, id); err == nil && id != "" {
+		if m, err := c.Module(sec, id); err == nil && id != "" && id != NoModule {
 			parts = append(parts, m.Title)
 		}
 	}

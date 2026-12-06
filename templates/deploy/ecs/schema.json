@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "container": {
+      "title": "Container name",
+      "description": "The container in the service's task definition whose image each deploy replaces. Defaults to the project name. Cluster and service names are set per GitHub environment, not here.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([A-Za-z0-9_-]{1,255})?$"
+    },
+    "smoke_path": {
+      "title": "Smoke test path",
+      "description": "Checked after each deploy at the environment's base URL (CI variable GPSTUDIO_BASE_URL); must return HTTP 200. Leave blank to skip the HTTP check (not recommended).",
+      "type": "string",
+      "default": "/health",
+      "pattern": "^(/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?$"
+    },
+    "smoke_command": {
+      "title": "Extra smoke test command",
+      "description": "Optional shell command run after the HTTP check, from the repository root, with GPSTUDIO_BASE_URL and GPSTUDIO_ENVIRONMENT set. A non-zero exit fails the deploy.",
+      "type": "string",
+      "default": ""
+    }
+  }
+}

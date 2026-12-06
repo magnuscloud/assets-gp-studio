@@ -1,4 +1,4 @@
-GP Studio architecture: search-ui                                          template set 0.4.3
+GP Studio architecture: search-ui                                          template set 0.5.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -42,7 +42,7 @@ CI variables to set (not secrets)
 CI secrets to create (values never pass through GP Studio)
    GPSTUDIO_REGISTRY_PASSWORD
 
-CD   not generated yet (milestone B): deploys will verify the signature by digest.
+CD   none: no deploy target chosen. With one, CD verifies the signature by digest, then deploys.
 
 ! Other OCI registry (Artifactory, Nexus, Quay, ...) login uses a long-lived robot account token (CI secret GPSTUDIO_REGISTRY_PASSWORD), not OIDC: limit it to push on docker-local/search/search-ui, set an expiry and rotate it.
 ! Pulled from the public internet, not a mirror: gcr.io (distroless-node24); ghcr.io (gitleaks).

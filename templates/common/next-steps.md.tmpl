@@ -1,13 +1,13 @@
 [[- $ecr := eq .P.RegistryLogin "ecr" -]]
 # Next steps for [[ .P.Project ]]
 
-[[ .Brand.Name ]] generated a CI pipeline. Nothing has been created in your cloud account yet.
+[[ .Brand.Name ]] generated a [[ if .P.CD ]]CI pipeline that deploys to DEV and a CD pipeline for INT and PROD[[ else ]]CI pipeline[[ end ]]. Nothing has been created in your cloud account yet.
 
-1. **Review the generated files**, especially the workflow[[ if .P.Identities ]] and `[[ .Brand.Dir ]]/aws-permissions.md`[[ end ]].
+1. **Review the generated files**, especially the workflow[[ if .P.CD ]]s, the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ if .P.Identities ]] and `[[ .Brand.Dir ]]/aws-permissions.md`[[ end ]].
 [[- if .P.Identities ]]
-2. **Make sure the AWS resources exist.** [[ .Brand.Name ]] creates nothing in AWS: the IaC that owns your accounts provides [[ if $ecr ]]the ECR repository `[[ .P.Repository ]]`, [[ end ]][[ if .Security.sign ]]the KMS signing key `[[ .Cloud.kms_key_alias ]]`, [[ end ]]and an IAM role that GitHub Actions can assume with OIDC. `[[ .Brand.Dir ]]/aws-permissions.md` lists the exact trust and permission policies to give it.
+2. **Make sure the AWS resources exist.** [[ .Brand.Name ]] creates nothing in AWS: the IaC that owns your accounts provides [[ if .P.CD ]]the ECR repositories `[[ .P.Repository ]]-candidate` and `[[ .P.Repository ]]`, the ECS services and a deploy role per environment, [[ else if $ecr ]]the ECR repository `[[ .P.Repository ]]`, [[ end ]][[ if .Security.sign ]]the KMS signing key `[[ .Cloud.kms_key_alias ]]`, [[ end ]]and an IAM role that GitHub Actions can assume with OIDC. `[[ .Brand.Dir ]]/aws-permissions.md` lists the exact trust and permission policies to give it.
 [[- if .RepoBlank ]]
-   The GitHub repository was left blank: fill in `<owner>/<name>` in the trust policy. The role must trust only that repository.
+   The GitHub repository was left blank: fill in `<owner>/<name>` in the trust polic[[ if .P.CD ]]ies[[ else ]]y[[ end ]]. The role[[ if .P.CD ]]s[[ end ]] must trust only that repository.
 [[- end ]]
 [[- else ]]
 2. **No AWS access is needed** for this pipeline: it neither pushes to ECR nor signs with a KMS key.
@@ -35,13 +35,36 @@
 [[- else ]]
    No secrets or access keys are needed.
 [[- end ]]
+[[- if .P.CD ]]
+[[- $prefix := .Brand.VarPrefix ]]
+   **Create the GitHub environments** (Settings → Environments), each with *Deployment branches* limited to `[[ .P.DefaultBranch ]]`:
+[[- range .P.CD.Environments ]]
+   - `[[ .Name ]]` ([[ .Title ]], deployed by [[ .Pipeline ]])[[ if .Approval ]]: add *Required reviewers* and turn on *Prevent self-review*[[ end ]]. Environment variables:
+[[- range .Variables ]]
+     - `[[ .Name ]]`: [[ .Description ]]
+[[- end ]]
+[[- end ]]
+   Required reviewers on private repositories depend on your GitHub plan: check yours offers them before relying on the approvals.
+   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):
+   `docker run --rm -e AWS_REGION=[[ .Cloud.region ]] -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN [[ toolRef "cosign" ]] public-key --key awskms:///[[ .Cloud.kms_key_alias ]] > [[ .Brand.Dir ]]/cosign.pub`
+   Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
+[[- end ]]
 4. **Protect `[[ .P.DefaultBranch ]]`**: require pull requests and the `Build and test`, `Code security scans` and `Build and scan image` checks.
 5. **Keep pins current**: enable Dependabot or Renovate for GitHub Actions and Docker so pinned versions and base-image digests get update PRs.
 6. **Exceptions**: if a finding must be accepted, add it to `[[ .Brand.Dir ]]/trivyignore.yaml` with a reason and expiry date.
 [[- if .Security.sign ]]
-7. **Verifying signatures** (CD does this automatically from milestone B):
+[[- if .P.CD ]]
+7. **Verifying signatures**: CD does this before every INT and PROD deploy. By hand:
+   `cosign verify --key [[ .Brand.Dir ]]/cosign.pub --insecure-ignore-tlog=true <image>@<digest>`
+[[- else ]]
+7. **Verifying signatures** (CD does this automatically when a deploy target is chosen):
    `cosign verify --key awskms:///[[ .Cloud.kms_key_alias ]] --insecure-ignore-tlog=true <image>@<digest>`
+[[- end ]]
    `--insecure-ignore-tlog` is expected: images are signed without a public transparency log so names stay private.
+[[- end ]]
+[[- if .P.CD ]]
+8. **Rolling back**: run [[ .Brand.Name ]] CD by hand (Actions → [[ .Brand.Name ]] CD → Run workflow) with an earlier release image `<registry>/[[ .P.Repository ]]@sha256:<digest>`. It goes through the same checks and approvals.
+9. **Keep the IaC away from the image**: the code that owns each ECS service must ignore its task definition (see `[[ .Brand.Dir ]]/aws-permissions.md`), or its next run rolls the image back.
 [[- end ]]
 [[- if .P.Warnings ]]
 

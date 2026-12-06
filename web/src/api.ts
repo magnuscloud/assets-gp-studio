@@ -52,7 +52,10 @@ export interface Sample { id: string; title: string; text: string; summary: stri
 
 export interface Gate { Stage: string; Tool: string; Rule: string; Enforce: boolean }
 export interface Step { ID: string; Name: string; Kind: string; Tool: string; ToolVersion: string; Gate: Gate | null; PublishOnly: boolean }
-export interface Job { ID: string; Name: string; Purpose: string; Needs: string[] | null; PublishOnly: boolean; Permissions: string[]; Identity: string; Steps: Step[] }
+export interface Job { ID: string; Name: string; Purpose: string; Needs: string[] | null; PublishOnly: boolean; Permissions: string[]; Identity: string; Environment: string; StartsCD: boolean; Steps: Step[] }
+export interface Identity { Name: string; Cloud: string; Trust: string; Permissions: string[]; UsedBy: string; Environment: string; Subject: string }
+export interface Environment { Name: string; Title: string; Pipeline: string; Approval: boolean; Identity: string; Variables: { Name: string; Description: string }[] | null }
+export interface CD { Target: { ID: string; Title: string; Version: string }; Workflow: string; Environments: Environment[]; Jobs: Job[] }
 export interface Pipeline {
   Project: string;
   DefaultBranch: string;
@@ -70,7 +73,8 @@ export interface Pipeline {
   Variables: { Name: string; Description: string }[] | null;
   Secrets: { Name: string; Description: string }[] | null;
   Jobs: Job[];
-  Identities: { Name: string; Cloud: string; Trust: string; Permissions: string[]; UsedBy: string }[] | null;
+  CD: CD | null;
+  Identities: Identity[] | null;
   Artifacts: { Name: string; Description: string }[];
   Gates: Gate[];
   Warnings: string[] | null;
@@ -128,7 +132,7 @@ function migrateLegacyStorage() {
   }
 }
 migrateLegacyStorage();
-const SELECTORS: [string, string][] = [["ci", "system"], ["language", "id"], ["cloud", "provider"], ["registry", "type"]];
+const SELECTORS: [string, string][] = [["ci", "system"], ["language", "id"], ["cloud", "provider"], ["registry", "type"], ["deploy", "target"]];
 const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 /** The problem for a new or renamed project whose name an existing project has (same text as the server's). */
@@ -156,7 +160,7 @@ const browserApi: typeof serverApi = {
         let summary = "";
         try {
           const c = JSON.parse(localStorage.getItem(STORE_PREFIX + name) ?? "{}");
-          summary = SELECTORS.map(([s, k]) => c?.[s]?.[k]).filter(Boolean).join(" · ");
+          summary = SELECTORS.map(([s, k]) => c?.[s]?.[k]).filter((v) => v && v !== "none").join(" · ");
         } catch { /* unreadable entry: list it without a summary */ }
         return { name, dir: "this browser", summary, updated: localStorage.getItem(STAMP_PREFIX + name) ?? undefined };
       }),

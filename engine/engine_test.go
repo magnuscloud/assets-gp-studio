@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"io/fs"
 	"os"
@@ -445,8 +446,12 @@ func TestAvailableListsEveryModule(t *testing.T) {
 		if s.Title == "" {
 			t.Errorf("section %s has no title", s.Section)
 		}
-		if len(s.Modules) != len(c.Modules[s.Section]) {
-			t.Errorf("section %s: got %d modules, catalog has %d", s.Section, len(s.Modules), len(c.Modules[s.Section]))
+		want := len(c.Modules[s.Section])
+		if _, ok := c.Modules[s.Section][engine.NoModule]; ok {
+			want-- // "none" is a choice, not something the catalog offers
+		}
+		if len(s.Modules) != want {
+			t.Errorf("section %s: got %d modules, catalog has %d", s.Section, len(s.Modules), want)
 		}
 		for _, m := range s.Modules {
 			if _, ok := c.Modules[s.Section][m.ID]; !ok {
@@ -662,5 +667,135 @@ func TestSamplesGenerate(t *testing.T) {
 	}
 	if _, err := c.SampleConfig("nope"); err == nil {
 		t.Error("unknown sample id: want an error")
+	}
+}
+
+// Deploy targets (SPEC decisions log 2026-12-05/06): CI never holds INT or
+// PROD access, every deploy job uses its own environment's role, deploy roles
+// trust exactly one GitHub environment, and CI's role trusts only the branch.
+func TestDeployIdentitiesAreSeparated(t *testing.T) {
+	for _, cs := range []string{"gha-java-ecs", "gha-node-ecs-mirror"} {
+		cfg, _ := os.ReadFile(filepath.Join(casesDir, cs, "config.yaml"))
+		p := generate(t, string(cfg)).Pipeline
+		if p.CD == nil {
+			t.Fatalf("%s: no CD pipeline", cs)
+		}
+		ids := map[string]engine.Identity{}
+		for _, id := range p.Identities {
+			ids[id.Name] = id
+		}
+		check := func(j engine.Job, pipeline string) {
+			if j.Environment != "" {
+				if j.Identity != "deploy-"+j.Environment {
+					t.Errorf("%s: %s job %s deploys to %s with identity %q", cs, pipeline, j.ID, j.Environment, j.Identity)
+				}
+				if want := ":environment:" + j.Environment; !strings.HasSuffix(ids[j.Identity].Subject, want) {
+					t.Errorf("%s: role %s subject %q, want suffix %q", cs, j.Identity, ids[j.Identity].Subject, want)
+				}
+			} else if j.Identity != "" && ids[j.Identity].Environment != "" {
+				t.Errorf("%s: job %s uses deploy role %s outside a deploy environment", cs, j.ID, j.Identity)
+			}
+		}
+		for _, j := range p.Jobs {
+			check(j, "CI")
+			if j.Environment == "int" || j.Environment == "prod" || j.Identity == "deploy-int" || j.Identity == "deploy-prod" {
+				t.Errorf("%s: CI job %s reaches INT or PROD", cs, j.ID)
+			}
+		}
+		for _, j := range p.CD.Jobs {
+			check(j, "CD")
+			if j.Identity == "ci-push" {
+				t.Errorf("%s: CD job %s uses the CI role", cs, j.ID)
+			}
+			for _, s := range j.Steps {
+				if strings.Contains(s.Run, "docker build") || strings.Contains(s.Run, "awskms://") {
+					t.Errorf("%s: CD job %s builds or signs (step %s)", cs, j.ID, s.ID)
+				}
+			}
+		}
+		if s := ids["ci-push"].Subject; !strings.Contains(s, ":ref:refs/heads/") {
+			t.Errorf("%s: CI role subject %q is not branch-limited", cs, s)
+		}
+		// INT and PROD verify the signature before they deploy.
+		for _, j := range p.CD.Jobs {
+			if j.Environment == "" {
+				continue
+			}
+			verified := false
+			for _, s := range j.Steps {
+				if s.ID == "verify" {
+					verified = true
+				}
+				if s.ID == "deploy" && !verified {
+					t.Errorf("%s: %s deploys before verifying the signature", cs, j.ID)
+				}
+			}
+		}
+	}
+}
+
+// A deploy target needs what CD relies on: ECR (B1) and signing.
+func TestDeployRequirements(t *testing.T) {
+	base := "project: {name: demo-app}\nci: {system: github-actions}\nlanguage: {id: node}\ncloud: {provider: aws}\ndeploy: {target: ecs}\n"
+	for name, tc := range map[string]struct{ extra, path string }{
+		"harbor":  {"registry: {type: harbor, host: harbor.example.com}\n", "deploy.target"},
+		"no sign": {"security: {sign: false}\n", "security.sign"},
+	} {
+		raw, err := engine.ParseConfig([]byte(base + tc.extra))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = catalog(t).Generate(raw)
+		ce, ok := err.(*engine.ConfigError)
+		if !ok || len(ce.Problems) != 1 || ce.Problems[0].Path != tc.path {
+			t.Errorf("%s: want one problem at %s, got %v", name, tc.path, err)
+		}
+	}
+	raw, _ := engine.ParseConfig([]byte(base))
+	if _, err := catalog(t).Generate(raw); err != nil {
+		t.Errorf("ECR with signing (defaults) should generate: %v", err)
+	}
+}
+
+// Policies on the permissions page must be valid JSON, so they can be pasted
+// into IaC as they are.
+func TestPermissionPoliciesAreJSON(t *testing.T) {
+	cases, _ := os.ReadDir(casesDir)
+	for _, cs := range cases {
+		cfg, _ := os.ReadFile(filepath.Join(casesDir, cs.Name(), "config.yaml"))
+		for _, f := range generate(t, string(cfg)).Files {
+			if !strings.HasSuffix(f.Path, ".md") {
+				continue
+			}
+			parts := strings.Split(string(f.Content), "```json\n")
+			for i, part := range parts[1:] {
+				block, _, _ := strings.Cut(part, "```")
+				var v any
+				if err := json.Unmarshal([]byte(block), &v); err != nil {
+					t.Errorf("%s/%s: JSON block %d: %v", cs.Name(), f.Path, i+1, err)
+				}
+			}
+		}
+	}
+}
+
+// Generated shell scripts must at least parse (sh -n); skipped without sh.
+func TestDeployScriptsParse(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil || runtime.GOOS == "windows" {
+		t.Skip("no POSIX sh")
+	}
+	for _, cs := range []string{"gha-java-ecs", "gha-node-ecs-mirror"} {
+		cfg, _ := os.ReadFile(filepath.Join(casesDir, cs, "config.yaml"))
+		for _, f := range generate(t, string(cfg)).Files {
+			if !strings.HasSuffix(f.Path, ".sh") {
+				continue
+			}
+			cmd := exec.Command(sh, "-n")
+			cmd.Stdin = bytes.NewReader(f.Content)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Errorf("%s/%s: %v\n%s", cs, f.Path, err, out)
+			}
+		}
 	}
 }

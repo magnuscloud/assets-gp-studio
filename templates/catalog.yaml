@@ -1,8 +1,8 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.4.3
+template_set: 0.5.0
 
-# Modules are composed: one per section (ci, language, cloud, registry).
+# Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
   ci:
     github-actions: ci/github-actions
@@ -15,6 +15,9 @@ modules:
     ecr: registry/ecr
     harbor: registry/harbor
     oci: registry/oci
+  deploy:
+    none: deploy/none
+    ecs: deploy/ecs
 
 # Files every pipeline gets, independent of the chosen modules.
 files:
@@ -63,6 +66,12 @@ features:
       - {text: "Minimal permissions for every job"}
       - {text: "OIDC instead of stored cloud keys"}
       - {text: "Only the publish job, on the default branch, gets cloud access"}
+  - title: Deployment
+    items:
+      - {text: "Optional: one tested digest promoted DEV → INT → PROD, never rebuilt"}
+      - {text: "Candidate repository; only images that pass DEV are signed and released"}
+      - {text: "CD verifies signature and SBOM before INT and PROD, each behind an approval"}
+      - {text: "A separate role per environment; CI never holds INT or PROD access"}
   - title: Quality gates
     items:
       - {text: "Fail or warn thresholds per scanner"}
@@ -127,7 +136,10 @@ how_it_works:
 # delivering it (section + id) is hidden once that module is in `modules:`
 # above, so the page never lists something already available as coming.
 roadmap:
-  - text: "Deploy pipelines (CD) for AWS ECS and EKS"
+  - text: "Deploy to Amazon ECS (CI to DEV, CD to INT and PROD)"
+    section: deploy
+    id: ecs
+  - text: "Deploy to Amazon EKS with GitOps (Argo CD, Flux)"
   - text: GitLab CI
     section: ci
     id: gitlab-ci

@@ -4,5 +4,5 @@ package templates
 
 import "embed"
 
-//go:embed catalog.yaml tools.yaml schema common ci lang cloud registry samples
+//go:embed catalog.yaml tools.yaml schema common ci lang cloud registry deploy samples
 var FS embed.FS
