@@ -1,6 +1,6 @@
 id: azure-devops
 kind: ci
-version: 0.5.0
+version: 0.6.0
 title: Azure DevOps Pipelines
 files:
   # The whole pipeline, CI and CD, as one multi-stage YAML pipeline.
@@ -19,9 +19,9 @@ cloud_connections: true
 runner_images:
   aws: awscli
 build_image: true
-# Kubernetes (GitOps) deploys push deploy branches and wait for commit
-# statuses through GitHub; their Azure DevOps version is still to come.
-deploy_targets: [none, ecs, kubernetes, lambda, lambda-image, ec2]
+# Kubernetes (GitOps) deploys push deploy branches with the CI system's own
+# credential; locking and the sync wait stay GitHub-only.
+deploy_targets: [none, ecs, kubernetes, lambda, lambda-image, ec2, static-site]
 # Azure DevOps workload identity federation, through the AWS service
 # connection. The subject names the service connection, so every role trusts
 # one connection, and each deploy role's connection is usable only by the

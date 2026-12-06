@@ -1,0 +1,106 @@
+GP Studio architecture: docs-site                                          template set 0.21.0
+────────────────────────────────────────────────────────────────────────────
+CI   GitHub Actions · Node.js (npm) · node 24
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: contents:read, no cloud access
+   • Set up Node.js 24
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: contents:read, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build package  (after build)
+   permissions: contents:read, no cloud access
+   • Set up Node.js 24
+   • Build package files
+   │
+ 4 Zip and scan package  (after package, code-scan)
+   permissions: contents:read, no cloud access
+   • Zip package (reproducible)            python 3.13-slim-trixie
+   • Package scan (Trivy)                  trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 5 Upload candidate  (after package-scan)  [main only]
+   permissions: id-token:write, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Upload candidate package              awscli 2.43.3
+   │
+ 6 Deploy to DEV  (after upload-candidate)  [main only]  [environment dev]
+   permissions: contents:read, id-token:write, assumes deploy-dev
+   • Log in to AWS as the DEV deploy role…
+   • Publish the site to S3 and refresh C… awscli 2.43.3
+   • Smoke test DEV                                          gate: GET / not 200 = FAIL
+   │
+ 7 Promote, sign and release  (after upload-candidate, deploy-dev)  [main only]
+   permissions: contents:read, id-token:write, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Check it is the package that was dep…
+   • Sign package (Cosign sign-blob, AWS … cosign v3.1.1
+   • Attest SBOM (Cosign attest-blob)      cosign v3.1.1
+   • Copy to the release bucket (same byt… awscli 2.43.3
+
+CD   GP Studio CD, a separate workflow: after a successful CI run on a push to main, or by hand
+     deploys the released package to INT, then PROD; never builds
+
+ 1 Release to deploy
+   permissions: actions:read, no cloud access
+   • Release reference
+   │
+ 2 Deploy to INT  (after release)  [environment int, approval]
+   permissions: contents:read, id-token:write, assumes deploy-int
+   • Log in to AWS as the INT deploy role…
+   • Check the package comes from the rel…
+   • Download the package and its signatu… awscli 2.43.3
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: package not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Publish the site to S3 and refresh C… awscli 2.43.3
+   • Smoke test INT                                          gate: GET / not 200 = FAIL
+   │
+ 3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
+   permissions: contents:read, id-token:write, assumes deploy-prod
+   • Log in to AWS as the PROD deploy rol…
+   • Check the package comes from the rel…
+   • Download the package and its signatu… awscli 2.43.3
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: package not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Publish the site to S3 and refresh C… awscli 2.43.3
+   • Smoke test PROD                                         gate: GET / not 200 = FAIL
+
+Output
+   Candidate package s3://example-sites-candidate/docs-site/<sha256>/package.zip, deployed to DEV; not signed
+   Release package  the same bytes in s3://example-sites-release/docs-site/<sha256>/, with signature and SBOM attestation beside it; deployed to INT and PROD by CD
+   SBOM             SPDX JSON; build artifact, and a signed attestation beside the released package
+   Signature        Cosign, key in AWS KMS (alias/gpstudio-cosign), no public transparency log
+
+Identities
+   ci-push (AWS IAM role), used by: upload-candidate, promote
+     trust: OIDC: example-org/docs-site, branch main only
+     can:   S3 write of docs-site/* in example-sites-candidate and example-sites-release, S3 read of docs-site/* in the candidate bucket; kms:Sign, kms:GetPublicKey on alias/gpstudio-cosign
+   deploy-dev (AWS IAM role (DEV account)), used by: deploy-dev
+     trust: OIDC: example-org/docs-site, GitHub environment dev only
+     can:   S3: list, write and delete in the DEV site bucket only; CloudFront: invalidate the DEV distribution only; S3 read of docs-site/* in example-sites-candidate (candidate)
+   deploy-int (AWS IAM role (INT account)), used by: deploy-int
+     trust: OIDC: example-org/docs-site, GitHub environment int only
+     can:   S3: list, write and delete in the INT site bucket only; CloudFront: invalidate the INT distribution only; S3 read of docs-site/* in example-sites-release (release; cross-account if needed)
+   deploy-prod (AWS IAM role (PROD account)), used by: deploy-prod
+     trust: OIDC: example-org/docs-site, GitHub environment prod only
+     can:   S3: list, write and delete in the PROD site bucket only; CloudFront: invalidate the PROD distribution only; S3 read of docs-site/* in example-sites-release (release; cross-account if needed)
+
+CI variables to set (not secrets)
+   GPSTUDIO_AWS_CI_ROLE_ARN
+
+Deploy environments (variables are set on each, not in the repository)
+   dev   CI, no approval, role deploy-dev
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_SITE_BUCKET, GPSTUDIO_CLOUDFRONT_DISTRIBUTION, GPSTUDIO_BASE_URL
+   int   CD, required reviewers, role deploy-int
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_SITE_BUCKET, GPSTUDIO_CLOUDFRONT_DISTRIBUTION, GPSTUDIO_BASE_URL
+   prod  CD, required reviewers, role deploy-prod
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_SITE_BUCKET, GPSTUDIO_CLOUDFRONT_DISTRIBUTION, GPSTUDIO_BASE_URL
+────────────────────────────────────────────────────────────────────────────
+Files: 10 generated, 2 user-owned (created once, never overwritten)

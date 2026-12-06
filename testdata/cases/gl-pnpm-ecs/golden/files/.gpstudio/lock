@@ -1,23 +1,23 @@
 {
   "config_sha256": "6369eb94eb3ad327018688bfb13b88ccce82e2fdc585cbd957819d1ccdf09a13",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "9bcf856e7666b2767b11f8d91d81b7e973eb777cee7c388b7f728bea855ffefb",
-    ".gpstudio/NEXT_STEPS.md": "68a9f98fa2c1d1467ff171620bb1965b209874423d1d18ef565dd0c188f1bd24",
-    ".gpstudio/architecture.md": "21f6e2bbafbeaf77f263559aa58583fe9580e2db3695988be48af0f9b070270c",
-    ".gpstudio/aws-permissions.md": "a926c7b43bc3d61026bc06f9c2e92a09386d4917b568641c6c36d29e2e54beb4",
+    ".gitlab/gpstudio-ci.yml": "a86e53812ed9a58274bf45c1988ceb4acc5be910ad309f8e72782ecc042ff1f1",
+    ".gpstudio/NEXT_STEPS.md": "70dabbe69c37c9345d8e0aa0e951052b12808f4d45d17348421604d5130355da",
+    ".gpstudio/architecture.md": "6226d7ca3a4f936a69fcfcba3192e92e1132916ade8fa59191037d60176799a7",
+    ".gpstudio/aws-permissions.md": "031fdc221818bbd6cade4a1e9578fc42efbf9f82483f708e4ff811f7faf649eb",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "26de6b62b4e980c94ba50b5e1f3e37c466715c5fb125988e38e4e03758d6d51c",
-    ".gpstudio/deploy/smoke-test.sh": "ec3edb4073436e417efa53cb01a7b975202e70317c8154079aca2865971a07d3",
-    ".gpstudio/policy.yaml": "e207d3cb37826ae6a025777cd0c34598240c2adced0dc0b1f853ebb9dc999d99",
-    "Dockerfile": "390f5a5f97440ab3bf80e067d38f12cbb8d9bccf586bf165d24309f1ee5533ca"
+    ".gpstudio/deploy/ecs-deploy.sh": "936125f06183a461ffb7499b4d584fb932ea171d20a7c4c2bc86c97ae55866fd",
+    ".gpstudio/deploy/smoke-test.sh": "9b999c977c045fae6fcf639a4fa14276ed2b55e5e8635c945beb8549c8e964b6",
+    ".gpstudio/policy.yaml": "b3ed8767613ea3abc16899a2522ab540913258fadaec74b44da2a6ac3f9aa4cb",
+    "Dockerfile": "664f76e9658a760637e42803e5616d091bd4835c3495ad7df4f1e86a8812be95"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "gitlab-ci@0.5.0",
-    "cloud": "aws@0.10.0",
+    "ci": "gitlab-ci@0.6.0",
+    "cloud": "aws@0.11.0",
     "deploy": "ecs@0.4.1",
-    "language": "node-pnpm@0.2.0",
+    "language": "node-pnpm@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.20.0"
+  "template_set": "0.21.0"
 }

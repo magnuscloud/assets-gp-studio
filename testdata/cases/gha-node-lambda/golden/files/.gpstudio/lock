@@ -1,23 +1,23 @@
 {
   "config_sha256": "bfdc99efd0d5450935c8f7e737dbcfb789288e204ca8bef7f01320bdd8c2f2d7",
   "files": {
-    ".github/workflows/gpstudio-cd.yml": "851e7f0c1bb0a70f5e0225754332a7101467a05f00eea6b7a316382d051f8ea6",
-    ".github/workflows/gpstudio-ci.yml": "f5379a151995cf0e0ceda1761e73dc903505de326774d705f17002f05d93e82e",
-    ".gpstudio/NEXT_STEPS.md": "6fbfb6b8dfdaa4b1b4df338761f74695153c9bcf82dc8b74e62ed95df4ab1fb0",
-    ".gpstudio/architecture.md": "f42c39dc836206ca29f8a04146c086a7577457e742720552389c1ad849276e2e",
-    ".gpstudio/aws-permissions.md": "bc5662345f4c9b57a54cd9ffb472031783df3bd8e5829ad57344fdf825746015",
+    ".github/workflows/gpstudio-cd.yml": "74334c19670820d5807567f0f8ece8f4d94e2aa31b3794ef1d0edc67ae81b38c",
+    ".github/workflows/gpstudio-ci.yml": "fb005c6beba1bdb433a0c972ca2c63877e21fd5173d494e799cee9e18ad671a4",
+    ".gpstudio/NEXT_STEPS.md": "da3779f0c7d8475c0e661e0b360bdfbee6d0b1fbb9ecfefd2ad480f1aa58ca4e",
+    ".gpstudio/architecture.md": "8ccd7edbf8bff2a7047eae14c2a498e2a01f8ee3ed957c98437fef1e85700941",
+    ".gpstudio/aws-permissions.md": "1ad4db6272cc792623ed574fa9d3c25a5f7ebeee91ddc2741af093af6dd24466",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-deploy.sh": "e24a1ad98503e74d99443423d5ef5cef2f68771c5953c9cf52b37cfb251455ec",
-    ".gpstudio/deploy/smoke-test.sh": "780e79d64ea71dcb69363ddccc2d6793f74f037255dde2fdb992775f58a789ea",
-    ".gpstudio/policy.yaml": "f1b4eb3139ec0e5596a697f687976e49930f7c6f4057c6e323cc54c044679ade"
+    ".gpstudio/deploy/lambda-deploy.sh": "b56019a0fb730fcf5b5020987de3ee937a73976bb5cde6548c6bf7fbda2c186e",
+    ".gpstudio/deploy/smoke-test.sh": "b67c04c025a82ef214ae5faea6689e34938fad730f81d2915de529a5db1b8776",
+    ".gpstudio/policy.yaml": "fead721109aaf5828e14d420701c29b4716ffed2ff8f9857ecd285747a0165e3"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "github-actions@0.11.0",
-    "cloud": "aws@0.10.0",
+    "ci": "github-actions@0.12.0",
+    "cloud": "aws@0.11.0",
     "deploy": "lambda@0.1.1",
-    "language": "node@0.3.0",
+    "language": "node@0.4.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.20.0"
+  "template_set": "0.21.0"
 }

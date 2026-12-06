@@ -208,6 +208,8 @@ type CD struct {
 	Service, InstallDir string
 	// Handler is the Lambda handler a Lambda image starts (its CMD).
 	Handler string
+	// CacheControl is the static site's Cache-Control for files other than HTML.
+	CacheControl string
 	// CI is the CI system's id; scripts that talk to the repository host
 	// differ by it (Kubernetes: how the deploy branch is pushed).
 	CI string

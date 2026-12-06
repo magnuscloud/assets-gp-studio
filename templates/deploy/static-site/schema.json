@@ -1,0 +1,87 @@
+{
+  "properties": {
+    "environments": {
+      "title": "Environments",
+      "description": "In deploy order. The first gets every package that passes CI, from CI, before it is signed and released; CD then deploys the release to each later one in turn, verifying its signature first. Each name is a GitHub environment (with its own variables and reviewers). Names use lowercase letters, digits and hyphens (qa, uat, preprod). Required reviewers: a person approves each deploy (set up on the GitHub environment); usually off for the first. Default: dev, int, prod.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "default": [
+        {
+          "name": "dev",
+          "approval": false
+        },
+        {
+          "name": "int",
+          "approval": true
+        },
+        {
+          "name": "prod",
+          "approval": true
+        }
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "title": "Name",
+            "description": "Lowercase letters, digits and hyphens, e.g. qa, uat, preprod.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,19}$"
+          },
+          "approval": {
+            "title": "Required reviewers",
+            "description": "Set up required reviewers on this GitHub environment, so a person approves each deploy. Usually off for the first environment, which every push to the default branch deploys.",
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
+    "build_dir": {
+      "title": "Build output folder",
+      "description": "Folder the build writes the site to (npm run build), relative to the repository root: dist for Vite, build for Create React App, out for Next.js static export, public for Hugo.",
+      "type": "string",
+      "default": "dist",
+      "pattern": "^[A-Za-z0-9_.-][A-Za-z0-9_./-]*$"
+    },
+    "cache_control": {
+      "title": "Cache-Control for assets",
+      "description": "Cache-Control header of every file except HTML (HTML is always sent with no-cache, so a deploy shows at once). Use a long max-age only when file names carry a content hash.",
+      "type": "string",
+      "default": "public, max-age=300",
+      "pattern": "^[A-Za-z0-9=,\\- ]{1,200}$"
+    },
+    "candidate_bucket": {
+      "title": "Candidate bucket",
+      "description": "S3 bucket for candidate packages (every build of the default branch, deployed to the first environment). Leave blank to set it as the CI variable GPSTUDIO_CANDIDATE_BUCKET.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$"
+    },
+    "release_bucket": {
+      "title": "Release bucket",
+      "description": "S3 bucket for released packages (signed, deployed by CD). Leave blank to set it as the CI variable GPSTUDIO_RELEASE_BUCKET.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$"
+    },
+    "smoke_path": {
+      "title": "Smoke test path",
+      "description": "Checked after each deploy at the environment's base URL (GPSTUDIO_BASE_URL: the CloudFront or S3 website address); must return HTTP 200. Leave blank to skip the HTTP check (not recommended).",
+      "type": "string",
+      "default": "/",
+      "pattern": "^(/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?$"
+    },
+    "smoke_command": {
+      "title": "Extra smoke test command",
+      "description": "Optional shell command run after the HTTP check, from the repository root, with GPSTUDIO_BASE_URL and GPSTUDIO_ENVIRONMENT set. A non-zero exit fails the deploy.",
+      "type": "string",
+      "default": ""
+    }
+  }
+}

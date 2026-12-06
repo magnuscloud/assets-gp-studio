@@ -136,6 +136,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		cd.Input, cd.Noun, cd.RefVar = "package", "release package", ev("PACKAGE_REF")
 		cd.Example = "s3://" + orDefault(cd.ReleaseBucket, "<release bucket>") + "/" + cd.PackagePrefix + "/<sha256>/package.zip"
 		cd.Alias = str("deploy.alias")
+		cd.CacheControl = str("deploy.cache_control")
 		if sel.Deploy.ID == "ec2" {
 			cd.Service = orDefault(str("deploy.service"), p.Project)
 			cd.InstallDir = orDefault(str("deploy.install_dir"), "/opt/"+p.Project)
@@ -189,6 +190,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	needsRole := func(verify bool) bool { return !gitops || verify }
 	lambdaVar := ev("LAMBDA_FUNCTION")
 	ec2Var := ev("EC2_TARGET_TAG")
+	siteBucketVar, cdnVar := ev("SITE_BUCKET"), ev("CLOUDFRONT_DISTRIBUTION")
 	// locked: the environment's deploy branch only takes pushes from the
 	// deploy GitHub App, whose key only approved jobs of that environment get.
 	locked := func(e deployEnv) bool { return gitops && cd.LockBranches && e.approval }
@@ -247,6 +249,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Env = append(j.Env, EnvVar{Name: lambdaVar, Var: lambdaVar})
 		case sel.Deploy.ID == "ec2":
 			j.Env = append(j.Env, EnvVar{Name: ec2Var, Var: ec2Var})
+		case sel.Deploy.ID == "static-site":
+			j.Env = append(j.Env, EnvVar{Name: siteBucketVar, Var: siteBucketVar}, EnvVar{Name: cdnVar, Var: cdnVar})
 		case !gitops:
 			j.Env = append(j.Env, EnvVar{Name: clusterVar, Var: clusterVar}, EnvVar{Name: serviceVar, Var: serviceVar})
 		}
@@ -339,6 +343,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		} else if sel.Deploy.ID == "lambda-image" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to AWS Lambda (image by digest)", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("lambda-image-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
+		} else if sel.Deploy.ID == "static-site" {
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Publish the site to S3 and refresh CloudFront", Kind: StepRun, Tool: "awscli",
+				Run: `sh ` + script("site-deploy.sh") + ` "$` + cd.RefVar + `"`})
 		} else if sel.Deploy.ID == "ec2" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Amazon EC2 (SSM Run Command, one instance at a time)", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("ec2-deploy.sh") + ` "$` + cd.RefVar + `"`})
@@ -480,6 +487,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		}
 		if sel.Deploy.ID == "lambda" || sel.Deploy.ID == "lambda-image" {
 			vars = append(vars, Variable{lambdaVar, "Name or ARN of the " + e.title + " Lambda function (it must already exist, with the alias " + cd.Alias + ")."})
+		} else if sel.Deploy.ID == "static-site" {
+			vars = append(vars,
+				Variable{siteBucketVar, "S3 bucket that serves the " + e.title + " site (it must already exist; each deploy replaces its content)."},
+				Variable{cdnVar, "ID of the " + e.title + " CloudFront distribution in front of it, to invalidate after each deploy; leave empty if there is none."})
 		} else if sel.Deploy.ID == "ec2" {
 			vars = append(vars, Variable{ec2Var, "Tag of the " + e.title + " instances, as key=value (e.g. app=" + p.Project + "-" + e.name + "); every running instance with it gets the release."})
 		} else if !gitops {
@@ -497,6 +508,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				what = "function (Function URL or API Gateway stage)"
 			} else if sel.Deploy.ID == "ec2" {
 				what = "service (its load balancer)"
+			} else if sel.Deploy.ID == "static-site" {
+				what = "site (its CloudFront or S3 website address)"
 			}
 			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " " + what + ", e.g. https://" + host + "; the runner must be able to reach it."})
 		}
@@ -533,6 +546,16 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			perms = []string{
 				"Lambda: update code, publish versions, move the alias " + cd.Alias + " of the " + e.title + " function only",
 				"ECR pull from " + repo + ", which Lambda needs to take the image",
+			}
+		} else if sel.Deploy.ID == "static-site" {
+			bucket := bucketText(cd.CandidateBucket, cd.CandidateBucketVar) + " (candidate)"
+			if verify {
+				bucket = bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar) + " (release; cross-account if needed)"
+			}
+			perms = []string{
+				"S3: list, write and delete in the " + e.title + " site bucket only",
+				"CloudFront: invalidate the " + e.title + " distribution only",
+				"S3 read of " + cd.PackagePrefix + "/* in " + bucket,
 			}
 		} else if sel.Deploy.ID == "ec2" {
 			perms = []string{

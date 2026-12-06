@@ -1,6 +1,6 @@
 id: jenkins
 kind: ci
-version: 0.5.0
+version: 0.6.0
 title: Jenkins
 files:
   # The whole pipeline, CI and CD: a declarative Pipeline for a multibranch
@@ -16,9 +16,9 @@ checkov_framework: none
 runner_images:
   aws: awscli
 build_image: true
-# Kubernetes (GitOps) deploys push deploy branches and wait for commit
-# statuses through GitHub; their Jenkins version is still to come.
-deploy_targets: [none, ecs, kubernetes, lambda, lambda-image, ec2]
+# Kubernetes (GitOps) deploys push deploy branches with the CI system's own
+# credential; locking and the sync wait stay GitHub-only.
+deploy_targets: [none, ecs, kubernetes, lambda, lambda-image, ec2, static-site]
 # OpenID Connect Provider plugin: Jenkins issues the id tokens. The subject
 # is the URL of the multibranch job's default-branch job; it cannot name the
 # deploy environment, so deploy roles trust the default branch too.

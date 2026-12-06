@@ -1,0 +1,17 @@
+# Static site built with pnpm on GitLab CI (Next.js export to out/), with
+# hashed asset names cached for a year; buckets from CI variables.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: brand-site
+ci:
+  system: gitlab-ci
+  repository: example-group/brand-site
+language:
+  id: node-pnpm
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: static-site
+  build_dir: out
+  cache_control: public, max-age=31536000, immutable

@@ -7,7 +7,8 @@
 [[- $zip := .P.Zip -]]
 [[- $ec2 := and .P.CD (eq .P.CD.Target.ID "ec2") -]]
 [[- $limg := and .P.CD (eq .P.CD.Target.ID "lambda-image") -]]
-[[- $svc := "ECS" ]][[ if $limg ]][[ $svc = "Lambda" ]][[ else if $ec2 ]][[ $svc = "EC2 or SSM" ]][[ else if $zip ]][[ $svc = "Lambda" ]][[ end -]]
+[[- $site := and .P.CD (eq .P.CD.Target.ID "static-site") -]]
+[[- $svc := "ECS" ]][[ if $site ]][[ $svc = "site bucket or CloudFront" ]][[ else if $limg ]][[ $svc = "Lambda" ]][[ else if $ec2 ]][[ $svc = "EC2 or SSM" ]][[ else if $zip ]][[ $svc = "Lambda" ]][[ end -]]
 [[- $cb := "" ]][[ $rb := "" ]][[ if $zip ]][[ $cb = or .P.CD.CandidateBucket "<CANDIDATE_BUCKET>" ]][[ $rb = or .P.CD.ReleaseBucket "<RELEASE_BUCKET>" ]][[ end -]]
 # AWS access needed by the [[ .P.Project ]] pipeline
 
@@ -18,7 +19,7 @@ values in angle brackets; no account IDs are written here.
 [[- if .P.CD ]]
 `<ACCOUNT_ID>` is the CI account ([[ if $zip ]]S3 buckets[[ else ]]ECR repositories[[ end ]], signing key, CI role);
 [[ .P.CD.Each "`<%s_ACCOUNT_ID>`" "and" "all" ]] hold each
-environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]], the role that verifies signatures)[[ else if $ec2 ]]EC2 instances and deploy role[[ else if or $zip $limg ]]Lambda function and deploy role[[ else ]]ECS service and deploy role[[ end ]]. They may be the same account.
+environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]], the role that verifies signatures)[[ else if $ec2 ]]EC2 instances and deploy role[[ else if $site ]]site bucket, CloudFront distribution and deploy role[[ else if or $zip $limg ]]Lambda function and deploy role[[ else ]]ECS service and deploy role[[ end ]]. They may be the same account.
 [[- end ]]
 
 | Resource | Needed for | Value the pipeline uses |
@@ -42,7 +43,7 @@ environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]
 [[- if $gitops ]]
 | [[ .Title ]]: existing EKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; [[ $.P.Terms.Platform ]] OIDC provider and deploy role (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else ]]
-| [[ .Title ]]: [[ $.P.Terms.Platform ]] OIDC provider and deploy role, existing [[ if $ec2 ]]EC2 instances tagged for it (see `[[ $.Brand.Dir ]]/ec2-setup.md`)[[ else if or $zip $limg ]]Lambda function with the alias `[[ $.P.CD.Alias ]]`[[ else ]]ECS service[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]]AWS service connection `[[ cloudConnection .Name ]]` (role ARN), variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`, id token credential `[[ cloudConnection .Name ]]`[[ else ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ end ]] |
+| [[ .Title ]]: [[ $.P.Terms.Platform ]] OIDC provider and deploy role, existing [[ if $site ]]site bucket (and CloudFront distribution)[[ else if $ec2 ]]EC2 instances tagged for it (see `[[ $.Brand.Dir ]]/ec2-setup.md`)[[ else if or $zip $limg ]]Lambda function with the alias `[[ $.P.CD.Alias ]]`[[ else ]]ECS service[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]]AWS service connection `[[ cloudConnection .Name ]]` (role ARN), variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`, id token credential `[[ cloudConnection .Name ]]`[[ else ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ end ]] |
 [[- end ]]
 [[- end ]]
 [[- end ]]
@@ -155,7 +156,7 @@ Promotion never deletes or overwrites a release: the role has no `s3:DeleteObjec
 
 Keys are `[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip`, with `package.zip.sha256`, the SBOM and (in
 the release bucket) `package.zip.sig.json` and `package.zip.att.json` beside it. Both buckets
-in [[ .Cloud.region ]][[ if not $ec2 ]] (Lambda reads code from a bucket in its own region)[[ end ]], with:
+in [[ .Cloud.region ]][[ if not (or $ec2 $site) ]] (Lambda reads code from a bucket in its own region)[[ end ]], with:
 
 - Block Public Access on, encryption at rest (SSE-S3 or SSE-KMS; with SSE-KMS the
   readers below also need `kms:Decrypt` on that key), versioning on.
@@ -399,6 +400,40 @@ instances only; replace the tag key and value with [[ $root.Brand.VarPrefix ]]_E
   ]
 }
 ```
+[[- else if $site ]]
+Permissions policy (one site bucket and one distribution; replace the names):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListTheSite",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::<SITE_BUCKET>"
+    },
+    {
+      "Sid": "ReplaceTheSite",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::<SITE_BUCKET>/*"
+    },
+    {
+      "Sid": "InvalidateTheDistribution",
+      "Effect": "Allow",
+      "Action": ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
+      "Resource": "arn:aws:cloudfront::[[ $acct ]]:distribution/<DISTRIBUTION_ID>"
+    },
+    {
+      "Sid": "ReadPackages",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::[[ if eq .Environment $root.P.CD.First.Name ]][[ $cb ]][[ else ]][[ $rb ]][[ end ]]/[[ $root.P.CD.PackagePrefix ]]/*"
+    }
+  ]
+}
+```
 [[- else if $zip ]]
 Permissions policy (one function; replace the function name):
 
@@ -555,6 +590,13 @@ resource-level permissions. The instances download the package themselves:
 their instance profile needs `s3:GetObject` on
 `arn:aws:s3:::<bucket>/[[ .P.CD.PackagePrefix ]]/*` ([[ .P.CD.First.Title ]]: `[[ $cb ]]`; [[ .P.CD.LaterTitles "and" ]]: `[[ $rb ]]`) and
 `AmazonSSMManagedInstanceCore`; see `[[ .Brand.Dir ]]/ec2-setup.md`.
+[[- else if $site ]]
+
+Each deploy replaces the bucket's content: files the new site does not have
+are deleted, so keep nothing else in the site bucket. Serve it through
+CloudFront with origin access control (the bucket stays private, Block
+Public Access on), and turn on bucket versioning so an object can be
+restored by hand; the usual rollback is CD with an earlier release package.
 [[- else if $limg ]]
 
 The deploy role changes only the function's image, versions and alias: no

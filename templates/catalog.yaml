@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.20.0
+template_set: 0.21.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -33,6 +33,7 @@ modules:
     lambda: deploy/lambda
     lambda-image: deploy/lambda-image
     ec2: deploy/ec2
+    static-site: deploy/static-site
 
 # Files every pipeline gets, independent of the chosen modules.
 files:
@@ -174,6 +175,7 @@ roadmap:
     section: deploy
   - text: Static sites
     section: deploy
+    id: static-site
 
 # Starter samples on the UI start page (and `init --sample <id>`). Each is a
 # complete settings file in samples/<id>.yaml with fake data only; a test

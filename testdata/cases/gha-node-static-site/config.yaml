@@ -1,0 +1,17 @@
+# Static site (Node.js build) on GitHub Actions, published to S3 and
+# CloudFront per environment.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: docs-site
+ci:
+  system: github-actions
+  repository: example-org/docs-site
+language:
+  id: node
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: static-site
+  candidate_bucket: example-sites-candidate
+  release_bucket: example-sites-release

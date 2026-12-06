@@ -331,7 +331,7 @@ tools:
   - id: zip-package
     title: Zip package
     match:
-      - pattern: '\bzip\s+-[a-zA-Z]*r|\bzipfile\.ZipFile\b|\bCompress-Archive\b|\bsam\s+build\b'
+      - pattern: '\bzip\s+-[a-zA-Z]*r|\bzipfile\.ZipFile\([^)]*,\s*[''"][wax][''"]|\bCompress-Archive\b|\bsam\s+build\b'
         roles: [package-build]
   - id: buildah
     title: Buildah

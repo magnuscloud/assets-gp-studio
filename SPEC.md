@@ -261,7 +261,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
   - Container image → container registry (ECR, Harbor, other OCI). Signed with Cosign (KMS key).
   - Zip → Amazon S3 (candidate and release buckets the client owns; owner decision 2026-12-06, was Artifactory). Signed with `cosign sign-blob` (KMS key); signature, SBOM attestation and checksum stored next to the zip.
   - AMI → baked by Packer from the released zip, in CD; records the zip's checksum. An AMI is a package, not a deploy target.
-  - Static site bundle → zip in Artifactory (same signing as zips).
+  - Static site bundle → zip in S3 (same signing as zips; owner decision 2026-12-06 moved zips from Artifactory to S3).
   - Optional: Helm chart as an OCI artifact for EKS.
 - **Deploy targets (AWS):**
   | Target | Package | Deploy step |
@@ -494,3 +494,12 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - **Permissions:** deploy roles may update code, publish and move the alias of one function, and pull from the candidate (first environment) or release repository, which Lambda requires of the caller. The release repository policy also lets the Lambda service of the later accounts pull (`aws:sourceArn` of their functions). Functions must be image functions; IaC ignores `image_uri` and the alias's version.
 - **Assess:** GP-CT-03 (non-root) accepts a final stage on an AWS Lambda base image without USER, since Lambda runs the function as its own least-privileged user; unit test added.
 - Golden cases `gha-python-lambda-image`, `gha-pnpm-lambda-image`, `gl-go-lambda-image`, `az-dotnet-lambda-image`, `jk-gradle-lambda-image`. **To verify on real accounts:** cross-account image pulls by Lambda, and native modules built on Debian running on Amazon Linux 2023 (tip in the module).
+
+### 2026-12-06: static sites on S3 and CloudFront (template set 0.21.0)
+
+- New deploy target `static-site` (the last target in the build order of section 11, Q8), on all four CI systems. It is a zip target like Lambda and EC2: the same package, `package-scan`, candidate and release buckets, cosign `sign-blob`/`attest-blob` and CD verification.
+- **Package:** the Node.js modules (npm, pnpm, Yarn) gain a `static-site` package list: install, build, copy `deploy.build_dir` (default `dist`) into the package. No server code or `node_modules` ship.
+- **Deploy (`site-deploy.sh`):** fetch the package by its SHA-256 key, check the hash, unpack with the pinned Python image, require `index.html`, then two `aws s3 sync --delete` passes into the site bucket: assets with `deploy.cache_control` (default `public, max-age=300`), then HTML with `no-cache`. If a CloudFront distribution is set, invalidate `/*` and wait. Smoke test as for the other targets (`deploy.smoke_path`, default `/`).
+- **Settings:** CI variables `GPSTUDIO_SITE_BUCKET` and `GPSTUDIO_CLOUDFRONT_DISTRIBUTION`, set per deploy environment (the client's IaC owns both; GP Studio creates neither). Deploy roles may list, write and delete in the site bucket, create and read invalidations of the distribution, and read packages.
+- **Assess:** the `zip-package` tool pattern now matches only zips opened for writing, so a deploy script that reads a zip does not count as a build step.
+- Golden cases `gha-node-static-site`, `gl-pnpm-static-site`. **To verify on real accounts:** a site bucket behind CloudFront with origin access control.

@@ -1,6 +1,6 @@
 id: node-yarn
 kind: language
-version: 0.2.0
+version: 0.3.0
 title: Node.js (Yarn)
 runtime: node
 toolchain:
@@ -33,6 +33,12 @@ manifests: [yarn.lock]
 # Zip packages (Lambda, EC2): the built app with production dependencies
 # only, without .git.
 package:
+  static-site:
+    - export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 YARN_NODE_LINKER=node-modules YARN_ENABLE_TELEMETRY=0
+    - corepack yarn install --immutable
+    - corepack yarn run build
+    - mkdir -p package
+    - cp -R {{deploy.build_dir|shq}}/. package/
   all:
     - export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 YARN_NODE_LINKER=node-modules YARN_ENABLE_TELEMETRY=0
     - corepack yarn install --immutable

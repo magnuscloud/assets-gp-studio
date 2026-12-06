@@ -1,0 +1,27 @@
+id: static-site
+kind: deploy
+version: 0.1.0
+title: Static site (S3 and CloudFront)
+# The built site is a zip package in S3 like Lambda and EC2 packages (owner
+# decision 2026-12-06): scanned, signed, verified. Each deploy syncs it to an
+# environment's existing bucket and invalidates its CloudFront distribution.
+package_kind: zip
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/site-deploy.sh"
+    template: site-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+
+features:
+  - {card: Deployment, text: "Static sites: the built site, zipped, scanned and signed once, synced to each environment's S3 bucket, then a CloudFront invalidation"}
+  - {card: Supply chain, text: "Reproducible zip: sorted entries and fixed timestamps, named by its SHA-256", tool: python}
+
+tips:
+  - title: Keep the bucket private behind CloudFront.
+    text: >-
+      Serve the site through CloudFront with origin access control, so the
+      bucket needs no public access. Deploys replace the bucket's content, so
+      keep nothing else in it.
