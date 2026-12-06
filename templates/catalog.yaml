@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.16.0
+template_set: 0.17.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -28,6 +28,7 @@ modules:
     ecs: deploy/ecs
     kubernetes: deploy/kubernetes
     lambda: deploy/lambda
+    ec2: deploy/ec2
 
 # Files every pipeline gets, independent of the chosen modules.
 files:
@@ -163,9 +164,6 @@ roadmap:
     id: jenkins
   - text: "Python with Poetry"
   - text: "Kubernetes (GitOps) deploys from GitLab CI, Azure DevOps and Jenkins"
-  - text: Deploy to Amazon EC2
-    section: deploy
-    id: ec2
 
 # Starter samples on the UI start page (and `init --sample <id>`). Each is a
 # complete settings file in samples/<id>.yaml with fake data only; a test
@@ -199,6 +197,9 @@ samples:
   - id: python-lambda
     title: Python function on AWS Lambda
     text: "A reproducible zip in S3: scanned, deployed to DEV, then the same bytes signed with a KMS key and released to INT and PROD."
+  - id: java-ec2
+    title: Java service on Amazon EC2
+    text: "A signed zip in S3, installed in place through SSM Run Command one instance at a time, with automatic switch-back on a failed start."
   - id: node-web-aws
     title: Node.js web app on AWS
     text: "Blocks only critical findings and runs the OWASP Top 10 rules: a common first gate for web apps."

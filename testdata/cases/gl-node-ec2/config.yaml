@@ -1,0 +1,17 @@
+# Node.js service on GitLab CI, deployed in place to EC2 through SSM, with its
+# own unit name and install folder; buckets from CI variables.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: portal-web
+ci:
+  system: gitlab-ci
+  repository: example-group/portal-web
+language:
+  id: node
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: ec2
+  service: portal
+  install_dir: /srv/portal

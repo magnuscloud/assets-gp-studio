@@ -200,6 +200,9 @@ type CD struct {
 	CandidateBucketVar, ReleaseBucketVar string
 	PackagePrefix                        string // key prefix: <project>
 	Alias                                string // Lambda alias moved to each new version
+	// EC2: the systemd unit restarted on each instance and the folder that
+	// holds releases/<sha256> and the current link.
+	Service, InstallDir string
 
 	// Kubernetes (GitOps) target.
 	GitOps       string // argocd or flux

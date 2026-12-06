@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -631,8 +632,17 @@ func TestComingNextHidesShippedModules(t *testing.T) {
 			t.Errorf("%q is listed as coming but module %s/%s is available", it.Text, it.Section, it.ID)
 		}
 	}
-	// Pretend EC2 deploys shipped: they must leave the list.
-	shipped := *c
+	// A planned module is listed until it ships, then leaves the list.
+	planned := *c
+	planned.Roadmap = append(slices.Clone(c.Roadmap), engine.RoadmapItem{Text: "Deploy to Example", Section: "deploy", ID: "example"})
+	before, err := planned.ComingNext()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before) != len(next)+1 {
+		t.Fatalf("want %d items with a planned module, got %d", len(next)+1, len(before))
+	}
+	shipped := planned
 	shipped.Modules = map[string]map[string]string{}
 	for s, m := range c.Modules {
 		shipped.Modules[s] = map[string]string{}
@@ -640,18 +650,18 @@ func TestComingNextHidesShippedModules(t *testing.T) {
 			shipped.Modules[s][id] = dir
 		}
 	}
-	shipped.Modules["deploy"]["ec2"] = "deploy/ec2"
+	shipped.Modules["deploy"]["example"] = "deploy/example"
 	after, err := shipped.ComingNext()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, it := range after {
-		if it.ID == "ec2" {
+		if it.ID == "example" {
 			t.Error("a shipped module is still listed as coming next")
 		}
 	}
-	if len(after) != len(next)-1 {
-		t.Errorf("want %d items after EC2 ships, got %d", len(next)-1, len(after))
+	if len(after) != len(next) {
+		t.Errorf("want %d items after it ships, got %d", len(next), len(after))
 	}
 }
 
@@ -1039,5 +1049,31 @@ func TestCustomEnvironments(t *testing.T) {
 		if j.ID == "promote" && strings.Join(j.Needs, ",") != "push-candidate,deploy-dev" {
 			t.Errorf("promote needs %v", j.Needs)
 		}
+	}
+}
+
+// Every generated shell script passes shellcheck as POSIX sh (skipped where
+// shellcheck is not installed; GitHub's runners have it).
+func TestGeneratedScriptsShellcheck(t *testing.T) {
+	sc, err := exec.LookPath("shellcheck")
+	if err != nil {
+		t.Skip("shellcheck not installed")
+	}
+	var scripts []string
+	err = filepath.WalkDir(filepath.Join("..", "testdata", "cases"), func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".sh") && strings.Contains(filepath.ToSlash(path), "/golden/files/") {
+			scripts = append(scripts, path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(scripts) == 0 {
+		t.Fatal("no generated scripts found")
+	}
+	out, err := exec.Command(sc, append([]string{"-s", "sh", "-f", "gcc"}, scripts...)...).CombinedOutput()
+	if err != nil {
+		t.Errorf("shellcheck: %v\n%s", err, out)
 	}
 }

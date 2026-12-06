@@ -309,3 +309,8 @@ func (p *Pipeline) zipWhere() []string {
 		"release: " + bucketText(p.CD.ReleaseBucket, p.CD.ReleaseBucketVar),
 	}
 }
+
+// CandidateText and ReleaseText name the buckets for documents: the bucket,
+// or the CI variable that holds it.
+func (cd *CD) CandidateText() string { return bucketText(cd.CandidateBucket, cd.CandidateBucketVar) }
+func (cd *CD) ReleaseText() string   { return bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar) }

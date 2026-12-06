@@ -2,7 +2,7 @@
   "properties": {
     "environments": {
       "title": "Environments",
-      "description": "In deploy order. The first gets every image that passes CI, from CI, before it is signed and released; CD then deploys the release to each later one in turn, verifying its signature first. Each name is a GitHub environment (with its own variables and reviewers). Names use lowercase letters, digits and hyphens (qa, uat, preprod). Required reviewers: a person approves each deploy (set up on the GitHub environment); usually off for the first. Default: dev, int, prod.",
+      "description": "In deploy order. The first gets every package that passes CI, from CI, before it is signed and released; CD then deploys the release to each later one in turn, verifying its signature first. Each name is a GitHub environment (with its own variables and reviewers). Names use lowercase letters, digits and hyphens (qa, uat, preprod). Required reviewers: a person approves each deploy (set up on the GitHub environment); usually off for the first. Default: dev, int, prod.",
       "type": "array",
       "minItems": 2,
       "maxItems": 8,

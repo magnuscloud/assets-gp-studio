@@ -1,0 +1,23 @@
+# Go service on Jenkins, deployed in place to EC2 through SSM, with four
+# environments.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: tiles-svc
+ci:
+  system: jenkins
+  repository: maps/tiles-svc
+  jenkins_url: https://jenkins.example.com
+language:
+  id: go
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: ec2
+  environments:
+    - {name: dev, approval: false}
+    - {name: qa, approval: false}
+    - {name: uat, approval: true}
+    - {name: prod, approval: true}
+  candidate_bucket: example-tiles-candidate
+  release_bucket: example-tiles-release

@@ -73,6 +73,7 @@ fi
 
 # Stable is not enough: with the deployment circuit breaker on, ECS rolls a
 # failed deployment back and then reports stable on the old revision.
+# shellcheck disable=SC2046 # split the two fields into $1 and $2
 set -- $(aws ecs describe-services --cluster "$cluster" --services "$service" \
   --query "services[0].deployments[?status=='PRIMARY'] | [0].[taskDefinition, rolloutState]" --output text)
 if [ "${1:-}" != "$next" ] || [ "${2:-}" != "COMPLETED" ]; then

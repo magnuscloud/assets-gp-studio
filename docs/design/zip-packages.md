@@ -1,6 +1,6 @@
 # Design: zip packages, AWS Lambda and Amazon EC2 deploys
 
-Status: **proposed** (2026-12-06). Milestone D, part 3. Section 9 lists the choices for the owner; the build follows the recommendations unless the owner says otherwise.
+Status: **approved and built** (2026-12-06; owner chose the recommendations of section 9). Lambda in template set 0.16.0, EC2 in 0.17.0.
 
 Settled before this design:
 

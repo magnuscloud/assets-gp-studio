@@ -36,6 +36,7 @@ echo "Updating $function from $ref ..."
 got=$(aws lambda update-function-code --function-name "$function" \
   --s3-bucket "$bucket" --s3-key "$key" --query CodeSha256 --output text)
 aws lambda wait function-updated-v2 --function-name "$function"
+# shellcheck disable=SC2046 # split the two fields into $1 and $2
 set -- $(aws lambda get-function --function-name "$function" \
   --query 'Configuration.[LastUpdateStatus, CodeSha256]' --output text)
 if [ "${1:-}" != "Successful" ]; then

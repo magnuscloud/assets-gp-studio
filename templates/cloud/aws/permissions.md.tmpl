@@ -5,7 +5,8 @@
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $runner := "task execution role" ]][[ if $gitops ]][[ $runner = "cluster node role" ]][[ end -]]
 [[- $zip := .P.Zip -]]
-[[- $svc := "ECS" ]][[ if $zip ]][[ $svc = "Lambda" ]][[ end -]]
+[[- $ec2 := and .P.CD (eq .P.CD.Target.ID "ec2") -]]
+[[- $svc := "ECS" ]][[ if $ec2 ]][[ $svc = "EC2 or SSM" ]][[ else if $zip ]][[ $svc = "Lambda" ]][[ end -]]
 [[- $cb := "" ]][[ $rb := "" ]][[ if $zip ]][[ $cb = or .P.CD.CandidateBucket "<CANDIDATE_BUCKET>" ]][[ $rb = or .P.CD.ReleaseBucket "<RELEASE_BUCKET>" ]][[ end -]]
 # AWS access needed by the [[ .P.Project ]] pipeline
 
@@ -16,7 +17,7 @@ values in angle brackets; no account IDs are written here.
 [[- if .P.CD ]]
 `<ACCOUNT_ID>` is the CI account ([[ if $zip ]]S3 buckets[[ else ]]ECR repositories[[ end ]], signing key, CI role);
 [[ .P.CD.Each "`<%s_ACCOUNT_ID>`" "and" "all" ]] hold each
-environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]], the role that verifies signatures)[[ else if $zip ]]Lambda function and deploy role[[ else ]]ECS service and deploy role[[ end ]]. They may be the same account.
+environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]], the role that verifies signatures)[[ else if $ec2 ]]EC2 instances and deploy role[[ else if $zip ]]Lambda function and deploy role[[ else ]]ECS service and deploy role[[ end ]]. They may be the same account.
 [[- end ]]
 
 | Resource | Needed for | Value the pipeline uses |
@@ -40,7 +41,7 @@ environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]
 [[- if $gitops ]]
 | [[ .Title ]]: existing EKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; [[ $.P.Terms.Platform ]] OIDC provider and deploy role (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else ]]
-| [[ .Title ]]: [[ $.P.Terms.Platform ]] OIDC provider and deploy role, existing [[ if $zip ]]Lambda function with the alias `[[ $.P.CD.Alias ]]`[[ else ]]ECS service[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]]AWS service connection `[[ cloudConnection .Name ]]` (role ARN), variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`, id token credential `[[ cloudConnection .Name ]]`[[ else ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ end ]] |
+| [[ .Title ]]: [[ $.P.Terms.Platform ]] OIDC provider and deploy role, existing [[ if $ec2 ]]EC2 instances tagged for it (see `[[ $.Brand.Dir ]]/ec2-setup.md`)[[ else if $zip ]]Lambda function with the alias `[[ $.P.CD.Alias ]]`[[ else ]]ECS service[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]]AWS service connection `[[ cloudConnection .Name ]]` (role ARN), variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`, id token credential `[[ cloudConnection .Name ]]`[[ else ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ end ]] |
 [[- end ]]
 [[- end ]]
 [[- end ]]
@@ -153,19 +154,19 @@ Promotion never deletes or overwrites a release: the role has no `s3:DeleteObjec
 
 Keys are `[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip`, with `package.zip.sha256`, the SBOM and (in
 the release bucket) `package.zip.sig.json` and `package.zip.att.json` beside it. Both buckets
-in [[ .Cloud.region ]] (Lambda reads code from a bucket in its own region), with:
+in [[ .Cloud.region ]][[ if not $ec2 ]] (Lambda reads code from a bucket in its own region)[[ end ]], with:
 
 - Block Public Access on, encryption at rest (SSE-S3 or SSE-KMS; with SSE-KMS the
   readers below also need `kms:Decrypt` on that key), versioning on.
 - A bucket policy that denies requests without TLS (`aws:SecureTransport`).
 
 `[[ $cb ]]` holds packages that passed the scans but not [[ .P.CD.First.Title ]]: give it a lifecycle
-rule that expires them (for example after 30 days). The [[ .P.CD.First.Title ]] deploy role reads it.
+rule that expires them (for example after 30 days). The [[ .P.CD.First.Title ]] [[ if $ec2 ]]instance profile[[ else ]]deploy role[[ end ]] reads it.
 
 `[[ $rb ]]` holds released, signed packages only. Turn on Object Lock (or a
 bucket policy that denies `s3:DeleteObject` and overwrites), so a release cannot
-change after it was signed. Bucket policy, so the [[ .P.CD.LaterTitles "and" ]] deploy roles may
-read releases, even from other accounts:
+change after it was signed. Bucket policy, so the [[ .P.CD.LaterTitles "and" ]] deploy roles[[ if $ec2 ]] (to
+verify signatures) and instance roles (to install)[[ end ]] may read releases, even from other accounts:
 
 ```json
 {
@@ -177,7 +178,8 @@ read releases, even from other accounts:
       "Principal": {
         "AWS": [
 [[- range $i, $e := .P.CD.Later ]][[ if $i ]],[[ end ]]
-          "arn:aws:iam::<[[ $e.Title ]]_ACCOUNT_ID>:role/<[[ $e.Title ]]_DEPLOY_ROLE>"
+          "arn:aws:iam::<[[ $e.Title ]]_ACCOUNT_ID>:role/<[[ $e.Title ]]_DEPLOY_ROLE>"[[ if $ec2 ]],
+          "arn:aws:iam::<[[ $e.Title ]]_ACCOUNT_ID>:role/<[[ $e.Title ]]_INSTANCE_ROLE>"[[ end ]]
 [[- end ]]
         ]
       },
@@ -330,7 +332,49 @@ Trust policy[[ if $root.RepoBlank ]] (fill in `[[ $root.RepoPlaceholder ]]`)[[ e
   ]
 }
 ```
-[[ if $zip ]]
+[[ if $ec2 ]]
+Permissions policy (run the AWS shell document on this environment's tagged
+instances only; replace the tag key and value with [[ $root.Brand.VarPrefix ]]_EC2_TARGET_TAG's):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "RunOnTaggedInstances",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ec2:[[ $root.Cloud.region ]]:[[ $acct ]]:instance/*",
+      "Condition": {
+        "StringEquals": { "ssm:resourceTag/<TAG_KEY>": "<TAG_VALUE>" }
+      }
+    },
+    {
+      "Sid": "ShellDocumentOnly",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ssm:[[ $root.Cloud.region ]]::document/AWS-RunShellScript"
+    },
+    {
+      "Sid": "FollowCommands",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:ListCommands",
+        "ssm:ListCommandInvocations",
+        "ssm:CancelCommand"
+      ],
+      "Resource": "*"
+    }[[ if ne .Environment $root.P.CD.First.Name ]],
+    {
+      "Sid": "ReadReleasesToVerify",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::[[ $rb ]]/[[ $root.P.CD.PackagePrefix ]]/*"
+    }[[ end ]]
+  ]
+}
+```
+[[- else if $zip ]]
 Permissions policy (one function; replace the function name):
 
 ```json
@@ -437,7 +481,18 @@ Permissions policy (one service; replace the cluster, service and role names):
 [[- end ]]
 [[- end ]]
 [[- end ]]
-[[- if $zip ]]
+[[- if $ec2 ]]
+
+`ssm:SendCommand` with `AWS-RunShellScript` runs commands as root on the
+instances it may reach, so the tag condition is the boundary: tag only this
+environment's instances with its value, and do not let the people or roles
+who may tag instances in that account set it on others. `ssm:ListCommands`,
+`ssm:ListCommandInvocations` and `ssm:CancelCommand` do not support
+resource-level permissions. The instances download the package themselves:
+their instance profile needs `s3:GetObject` on
+`arn:aws:s3:::<bucket>/[[ .P.CD.PackagePrefix ]]/*` ([[ .P.CD.First.Title ]]: `[[ $cb ]]`; [[ .P.CD.LaterTitles "and" ]]: `[[ $rb ]]`) and
+`AmazonSSMManagedInstanceCore`; see `[[ .Brand.Dir ]]/ec2-setup.md`.
+[[- else if $zip ]]
 
 The deploy role changes only the function's code, versions and alias: no
 `iam:PassRole`, no configuration changes. Lambda fetches the code with the

@@ -1,22 +1,22 @@
 {
   "config_sha256": "a20114b15b8449803d99fe38a0d04b4c29934930e54cd9be508a264c45ff599b",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "0063c8a518c090b0c8fd280f1a75a6e28eab9119895b739ef788e1b173ec40ae",
-    ".gpstudio/NEXT_STEPS.md": "2a5cf14635b7343d170daa4e105a0c7a51e08224816e7e4eec015391da2be94f",
-    ".gpstudio/architecture.md": "978199547c441efd09ab04309bf730d3c189eed5b3c61e15113f1968e70d6195",
-    ".gpstudio/aws-permissions.md": "56f8cddb06cab56b8738c765eceb4f37affcdd23887a8c6b05ac8bf3bfed4dd5",
+    ".azure-pipelines/gpstudio-ci.yml": "4e1a3f17fb7c0edac47204c625ff2d634386754566a597a076dde9bff8b51b6c",
+    ".gpstudio/NEXT_STEPS.md": "7e1694a12dc32c021d2b991ae726d713afbfd23fd461eb39e2cf3b785199022e",
+    ".gpstudio/architecture.md": "a5c6fd4d9c54184bbada8155f8700c7f1117d6099a9698b16c87d757e090c765",
+    ".gpstudio/aws-permissions.md": "a46631ed9df25052e7dd21c286f82057d1ce7f4773f1a47d9186ac9d23ddecdc",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-deploy.sh": "244faf1741605d41a7124a14c236d06349dc5c43c420be0eaf1f58853c2d0d78",
-    ".gpstudio/deploy/smoke-test.sh": "10abee62b5314ab8b7259460e3ecc5db5958be4d71421fb4a94dbc41377e2f59",
-    ".gpstudio/policy.yaml": "942f145308b5d1fe16fab038ebfe87eed7f170e8a054900256581089ab1124ed"
+    ".gpstudio/deploy/lambda-deploy.sh": "e5d4d93c9b20cb572fd90a9f894f51b7f74f47808523972862e2c46b5eaec088",
+    ".gpstudio/deploy/smoke-test.sh": "b67d7c71d50a037caf7f1d69be67c74f562d1da2d98e9aefd9214aaa308da63a",
+    ".gpstudio/policy.yaml": "5b7d1488d62d9152cc77c14050a2bd9ad7e4f76df58de52ad523a9b5fbecb0f2"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "azure-devops@0.2.0",
-    "cloud": "aws@0.8.0",
-    "deploy": "lambda@0.1.0",
+    "ci": "azure-devops@0.3.0",
+    "cloud": "aws@0.9.0",
+    "deploy": "lambda@0.1.1",
     "language": "go@0.2.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.16.0"
+  "template_set": "0.17.0"
 }

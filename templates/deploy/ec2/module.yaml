@@ -1,0 +1,36 @@
+id: ec2
+kind: deploy
+version: 0.1.0
+title: Amazon EC2 (zip package, SSM)
+# Deploys a zip package kept in S3 (owner decision 2026-12-06) to existing
+# instances, in place, through SSM Run Command, one instance at a time. No
+# Dockerfile or registry. See docs/design/zip-packages.md, section 5.
+package_kind: zip
+# CD verifies the package's signature before every later environment.
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/ec2-deploy.sh"
+    template: ec2-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/ec2-install.sh"
+    template: ec2-install.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/ec2-setup.md"
+    template: ec2-setup.md.tmpl
+    comment: "md"
+
+features:
+  - {card: Deployment, text: "Amazon EC2 in place through SSM Run Command: one instance at a time, the first failure stops the rollout"}
+  - {card: Deployment, text: "Each instance checks the package's SHA-256, unpacks it to releases/<sha256>, switches the current link and restarts the service; three releases kept for fast rollback"}
+  - {card: Supply chain, text: "Zip packages signed and SBOM-attested with Cosign (sign-blob, KMS key), kept in S3 beside the package"}
+  - {card: Supply chain, text: "Reproducible zip: sorted entries and fixed timestamps, named by its SHA-256", tool: python}
+
+tips:
+  - title: Let your IaC own the instances, not the release on them.
+    text: >-
+      The pipeline changes only the files under the install folder and
+      restarts the service. Keep the systemd unit, the runtime and the instance
+      profile in your infrastructure code (ec2-setup.md has an example unit).

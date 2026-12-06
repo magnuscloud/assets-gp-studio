@@ -121,6 +121,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		cd.Input, cd.Noun, cd.RefVar = "package", "release package", ev("PACKAGE_REF")
 		cd.Example = "s3://" + orDefault(cd.ReleaseBucket, "<release bucket>") + "/" + cd.PackagePrefix + "/<sha256>/package.zip"
 		cd.Alias = str("deploy.alias")
+		if sel.Deploy.ID == "ec2" {
+			cd.Service = orDefault(str("deploy.service"), p.Project)
+			cd.InstallDir = orDefault(str("deploy.install_dir"), "/opt/"+p.Project)
+		}
 		cd.What = "package"
 		cd.ToolRefs = map[string]string{"awscli": img("awscli")}
 	}
@@ -169,6 +173,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	// always (it changes the service); GitOps only to verify signatures.
 	needsRole := func(verify bool) bool { return !gitops || verify }
 	lambdaVar := ev("LAMBDA_FUNCTION")
+	ec2Var := ev("EC2_TARGET_TAG")
 	// locked: the environment's deploy branch only takes pushes from the
 	// deploy GitHub App, whose key only approved jobs of that environment get.
 	locked := func(e deployEnv) bool { return gitops && cd.LockBranches && e.approval }
@@ -221,6 +226,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		switch {
 		case sel.Deploy.ID == "lambda":
 			j.Env = append(j.Env, EnvVar{Name: lambdaVar, Var: lambdaVar})
+		case sel.Deploy.ID == "ec2":
+			j.Env = append(j.Env, EnvVar{Name: ec2Var, Var: ec2Var})
 		case !gitops:
 			j.Env = append(j.Env, EnvVar{Name: clusterVar, Var: clusterVar}, EnvVar{Name: serviceVar, Var: serviceVar})
 		}
@@ -291,6 +298,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		} else if sel.Deploy.ID == "lambda" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to AWS Lambda", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("lambda-deploy.sh") + ` "$` + cd.RefVar + `"`})
+		} else if sel.Deploy.ID == "ec2" {
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Amazon EC2 (SSM Run Command, one instance at a time)", Kind: StepRun, Tool: "awscli",
+				Run: `sh ` + script("ec2-deploy.sh") + ` "$` + cd.RefVar + `"`})
 		} else {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Amazon ECS", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("ecs-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
@@ -429,6 +439,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		}
 		if sel.Deploy.ID == "lambda" {
 			vars = append(vars, Variable{lambdaVar, "Name or ARN of the " + e.title + " Lambda function (it must already exist, with the alias " + cd.Alias + ")."})
+		} else if sel.Deploy.ID == "ec2" {
+			vars = append(vars, Variable{ec2Var, "Tag of the " + e.title + " instances, as key=value (e.g. app=" + p.Project + "-" + e.name + "); every running instance with it gets the release."})
 		} else if !gitops {
 			vars = append(vars,
 				Variable{clusterVar, "Name of the " + e.title + " ECS cluster."},
@@ -442,6 +454,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			what := "service"
 			if sel.Deploy.ID == "lambda" {
 				what = "function (Function URL or API Gateway stage)"
+			} else if sel.Deploy.ID == "ec2" {
+				what = "service (its load balancer)"
 			}
 			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " " + what + ", e.g. https://" + host + "; the runner must be able to reach it."})
 		}
@@ -469,6 +483,13 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			perms = []string{
 				"Lambda: update code, publish versions, move the alias " + cd.Alias + " of the " + e.title + " function only",
 				"S3 read of " + cd.PackagePrefix + "/* in " + bucket,
+			}
+		} else if sel.Deploy.ID == "ec2" {
+			perms = []string{
+				"SSM: run AWS-RunShellScript on the " + e.title + " instances (by tag) only, and read its results",
+			}
+			if verify {
+				perms = append(perms, "S3 read of "+cd.PackagePrefix+"/* in "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+" (release, to verify the signature; cross-account if needed)")
 			}
 		} else if gitops {
 			perms = []string{"ECR pull from " + p.Repository + " (release; cross-account if needed), to verify the signature", "no cluster access: " + cd.GitOpsTitle + " deploys"}

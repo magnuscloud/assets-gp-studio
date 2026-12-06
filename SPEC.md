@@ -179,7 +179,7 @@ Each module ships its own JSON Schema fragment; the engine merges them into one 
 A. Engine + GitHub Actions CI (Java, Node) -> signed container image to ECR. Show owner output.
 B. CD for AWS ECS (pipeline) and EKS (Argo CD, Flux). B1 (ECS) and B2 (Kubernetes with GitOps) built 2026-12-06.
 C. CI + CD parts for GitLab CI, Azure DevOps, Jenkins. (GitLab CI, Azure DevOps Pipelines and Jenkins, each with ECS CD, built 2026-12-06. Kubernetes GitOps on those three is still to do.)
-D. Remaining tier-1 languages (Python, .NET, Go, Gradle); VM images (Packer) and function packages; EC2 and Lambda targets. (Go, Python with pip or uv, Java with Gradle and .NET built 2026-12-06; Lambda and EC2 next, with zip packages in S3.)
+D. Remaining tier-1 languages (Python, .NET, Go, Gradle); VM images (Packer) and function packages; EC2 and Lambda targets. (Done 2026-12-06: Go, Python with pip or uv, Java with Gradle and .NET; Lambda and EC2 (in place through SSM) with signed zip packages in S3. Not yet: Packer VM images, container-image Lambdas.)
 E. Azure, then GCP, then OCI; generic Kubernetes and OpenShift.
 F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`validate` and `upgrade` built 2026-12-06.)
 
@@ -452,3 +452,12 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Available on all four CI systems. Assess: new tool `zip-package` with role `package-build`, so "build once" passes for zip pipelines. Diagrams, text view and Dependabot (no docker ecosystem) speak of packages, not images.
 - Golden cases `gha-node-lambda`, `gl-python-lambda` (buckets from variables), `az-go-lambda`, `jk-java-lambda`; starter sample `python-lambda`. Every generated pipeline still assesses at Level 3.
 - **Later:** container-image Lambdas; canary via alias weights. **To verify on real runners:** each CI system end to end against a real function and buckets.
+
+### 2026-12-06: milestone D, part 4: Amazon EC2 (template set 0.17.0)
+
+- **Design:** `docs/design/zip-packages.md` section 5, approved by the owner. New deploy module `ec2` (`package_kind: zip`), same package, S3, signing and CD verification as Lambda.
+- **Deploy (`ec2-deploy.sh`):** `ssm send-command` with `AWS-RunShellScript` to the running instances tagged `GPSTUDIO_EC2_TARGET_TAG` (`key=value`, per environment), `--max-concurrency 1 --max-errors 0`; waits (up to an hour, then cancels), prints each instance's result and fails on any error, or when no instance matched. The command is `ec2-install.sh` (generated, readable in the repository) with the checked reference and SHA-256 in front.
+- **On each instance (`ec2-install.sh`, as root):** download with the instance's own role, check the SHA-256, unpack (paths checked, modes kept) to `<install_dir>/releases/<sha256>`, switch the `current` link atomically, restart the systemd unit, check it stays up; if not, switch back to the previous release and fail, which stops the rollout. Keeps the last three releases, so a rollback (CD by hand with an earlier release package) needs no download.
+- **Settings:** `deploy.service` (default the project name), `deploy.install_dir` (default `/opt/<project>`), buckets and smoke test as for Lambda. Deploy roles: `ssm:SendCommand` on `AWS-RunShellScript` and on instances with the environment's tag only (condition `ssm:resourceTag`), command follow-up, and S3 read of releases for the verifying environments. `ec2-setup.md` lists what the instances need (SSM agent, instance profile that reads only this project's packages, runtime, systemd unit) with a hardened example unit per language. GP Studio creates no instances, roles or units.
+- Available on all four CI systems. New test: every generated shell script passes shellcheck (`-s sh`). Golden cases `gha-java-ec2`, `gl-node-ec2` (own unit and folder, buckets from variables), `az-dotnet-ec2`, `jk-go-ec2` (four environments); starter sample `java-ec2`. Every generated pipeline still assesses at Level 3. Milestone D is complete.
+- **To verify on real runners:** SSM end to end on Amazon Linux 2023 and Ubuntu instances.

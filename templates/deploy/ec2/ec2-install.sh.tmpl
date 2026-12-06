@@ -1,0 +1,69 @@
+#
+# Runs on each instance as root, through SSM Run Command (ec2-deploy.sh sends
+# it with ref= and sha= in front). Downloads the package with the instance's
+# role, checks its SHA-256, unpacks it to releases/<sha256>, switches the
+# current link, restarts [[ .P.CD.Service ]] and checks it stays up; on failure it switches
+# back. Keeps the last three releases, so a rollback needs no download.
+# shellcheck disable=SC2154 # ref and sha are set in front of this script
+set -eu
+dir=[[ shq .P.CD.InstallDir ]]
+service=[[ shq .P.CD.Service ]]
+release="$dir/releases/$sha"
+for tool in aws python3 sha256sum systemctl; do
+  command -v "$tool" > /dev/null || { echo "$tool is missing on $(hostname): see [[ .Brand.Dir ]]/ec2-setup.md." >&2; exit 1; }
+done
+
+if [ ! -d "$release" ]; then
+  mkdir -p "$dir/releases"
+  incoming=$(mktemp -d "$dir/releases/.incoming.XXXXXX")
+  trap 'rm -rf "$incoming"' EXIT
+  aws s3 cp "$ref" "$incoming/package.zip" --region [[ shq (index .Cloud "region") ]] --only-show-errors
+  if ! echo "$sha  $incoming/package.zip" | sha256sum -c --status -; then
+    echo "Refusing the package in S3: its SHA-256 is not $sha." >&2
+    exit 1
+  fi
+  python3 - "$incoming/package.zip" "$incoming/files" << 'UNZIP'
+import os, sys, zipfile
+src, dst = sys.argv[1], os.path.realpath(sys.argv[2])
+with zipfile.ZipFile(src) as z:
+    for i in z.infolist():
+        target = os.path.realpath(os.path.join(dst, i.filename))
+        if not target.startswith(dst + os.sep):
+            sys.exit("unsafe path in the package: " + i.filename)
+        z.extract(i, dst)
+        if not i.is_dir():
+            os.chmod(target, 0o755 if (i.external_attr >> 16) & 0o111 else 0o644)
+UNZIP
+  chmod -R u+rwX,go+rX,go-w "$incoming/files"
+  mv "$incoming/files" "$release"
+fi
+
+previous=$(readlink "$dir/current" || true)
+switch() {
+  ln -sfn "$1" "$dir/current.next"
+  mv -Tf "$dir/current.next" "$dir/current"
+}
+up() {
+  systemctl restart "$service"
+  sleep 10
+  systemctl is-active --quiet "$service"
+}
+switch "$release"
+echo "$(hostname): starting $service with release $sha"
+if ! up; then
+  journalctl -u "$service" -n 40 --no-pager >&2 || true
+  if [ -n "$previous" ] && [ "$previous" != "$release" ]; then
+    echo "$(hostname): $service did not stay up; back to $previous" >&2
+    switch "$previous"
+    up || true
+  fi
+  exit 1
+fi
+
+current=$(readlink -f "$dir/current")
+# shellcheck disable=SC2012 # release names are SHA-256 hex only
+ls -1t "$dir/releases" | tail -n +4 | while read -r old; do
+  case "$old" in *[!0-9a-f]*) continue ;; esac
+  [ "$dir/releases/$old" = "$current" ] || rm -rf -- "${dir:?}/releases/$old"
+done
+echo "$(hostname): $service runs release $sha"

@@ -1,0 +1,16 @@
+# Java (Maven) service on GitHub Actions, deployed in place to EC2 through SSM.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: ledger-svc
+ci:
+  system: github-actions
+  repository: example-org/ledger-svc
+language:
+  id: java-maven
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: ec2
+  candidate_bucket: example-packages-candidate
+  release_bucket: example-packages-release

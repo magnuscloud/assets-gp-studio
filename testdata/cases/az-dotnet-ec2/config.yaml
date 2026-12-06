@@ -1,0 +1,18 @@
+# .NET service on Azure DevOps, deployed in place to EC2 through SSM.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: claims-api
+ci:
+  system: azure-devops
+  repository: example-org/Claims Platform
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000ee
+language:
+  id: dotnet
+  project: src/Claims.Api/Claims.Api.csproj
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: ec2
+  candidate_bucket: example-claims-candidate
+  release_bucket: example-claims-release

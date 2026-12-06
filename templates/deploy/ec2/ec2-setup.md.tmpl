@@ -1,0 +1,89 @@
+[[- $cd := .P.CD ]][[ $lang := .P.Language.ID ]][[ $dir := $cd.InstallDir ]]
+# EC2 setup for [[ .P.Project ]]
+
+Each deploy sends `[[ .Brand.Dir ]]/deploy/ec2-install.sh` through SSM Run Command to
+the running instances that carry the environment's tag
+(`[[ .Brand.VarPrefix ]]_EC2_TARGET_TAG`, `key=value`), one instance at a time. On each
+instance it downloads the package from S3 with the instance's own role,
+checks its SHA-256, unpacks it to `[[ $dir ]]/releases/<sha256>`, points
+`[[ $dir ]]/current` at it and restarts the systemd unit `[[ $cd.Service ]]`. If the
+service does not stay up, that instance goes back to its previous release
+and the rollout stops. The last three releases stay on disk.
+
+[[ .Brand.Name ]] creates no instances, roles or units: your infrastructure code
+does, as follows.
+
+## 1. Instances
+
+| Environment | Tag (`[[ .Brand.VarPrefix ]]_EC2_TARGET_TAG`) | Reads packages from |
+|---|---|---|
+[[- range $cd.Environments ]]
+| [[ .Title ]] | e.g. `app=[[ $.P.Project ]]-[[ .Name ]]` | [[ if eq .Pipeline "CI" ]][[ $cd.CandidateText ]] (candidate)[[ else ]][[ $cd.ReleaseText ]] (release)[[ end ]] |
+[[- end ]]
+
+Every instance needs:
+
+- the **SSM agent**, running and registered (Amazon Linux and the Ubuntu AMIs
+  ship it), and the `AmazonSSMManagedInstanceCore` policy on its instance
+  profile;
+- in its instance profile, `s3:GetObject` on
+  `arn:aws:s3:::<bucket>/[[ $cd.PackagePrefix ]]/*` for the bucket in the table (see
+  `[[ .Brand.Dir ]]/aws-permissions.md`); nothing else from this pipeline;
+- the **AWS CLI**, `python3` and systemd (Amazon Linux 2023 has all three);
+- [[ if eq $lang "go" ]]no language runtime: the Go binary is static[[ else if eq $lang "dotnet" ]]the ASP.NET Core runtime [[ index .Lang "dotnet_version" ]][[ else if or (eq $lang "java-maven") (eq $lang "java-gradle") ]]a Java [[ index .Lang "java_version" ]] runtime (JRE)[[ else if eq $lang "node" ]]Node.js [[ index .Lang "node_version" ]][[ else ]]Python [[ index .Lang "python_version" ]] (the package holds its dependencies, built for it)[[ end ]].
+
+Tag only the instances of one environment with its value: every running
+instance with the tag gets the release.
+
+## 2. The service
+
+A user without a login shell runs the service; the release files stay owned by
+root, so the service cannot change its own code. An example unit, to install
+as `/etc/systemd/system/[[ $cd.Service ]].service` (adjust the command and the
+environment to your app):
+
+```ini
+[Unit]
+Description=[[ .P.Project ]]
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=[[ .P.Project ]]
+Group=[[ .P.Project ]]
+WorkingDirectory=[[ $dir ]]/current
+[[- if eq $lang "go" ]]
+ExecStart=[[ $dir ]]/current/app
+[[- else if eq $lang "dotnet" ]]
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+ExecStart=/usr/bin/dotnet [[ $dir ]]/current/[[ trimSuffix ".csproj" (pathBase (index .Lang "project")) ]].dll
+[[- else if or (eq $lang "java-maven") (eq $lang "java-gradle") ]]
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=75 -jar [[ $dir ]]/current/app.jar
+[[- else if eq $lang "node" ]]
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node [[ $dir ]]/current/[[ index .Lang "entrypoint" ]]
+[[- else ]]
+Environment=PYTHONPATH=[[ $dir ]]/current
+ExecStart=/usr/bin/python3 [[ index .Lang "start" ]]
+[[- end ]]
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=[[ $dir ]]
+StateDirectory=[[ .P.Project ]]
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Create the user (`useradd --system --no-create-home --shell /usr/sbin/nologin [[ .P.Project ]]`),
+then `systemctl daemon-reload` and `systemctl enable [[ $cd.Service ]]`. The first deploy
+creates `[[ $dir ]]` and starts the service.
+
+## 3. Rollback
+
+Run CD by hand with an earlier release package (see `[[ .Brand.Dir ]]/NEXT_STEPS.md`).
+If it is one of the last three, the instances switch back without a download.
