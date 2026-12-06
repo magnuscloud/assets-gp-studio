@@ -48,9 +48,22 @@ export function fieldOrder(sec: string, def: any): string[] {
   return Object.keys(def.properties).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
+/** Drops "examples" from a section's fields. They are shown as placeholders
+ *  (pageUiSchema); left in, the form adds them as a browser suggestion list,
+ *  which makes a text box look like a drop-down. */
+function withoutExamples(def: any): any {
+  if (!def?.properties) return def;
+  const props = Object.fromEntries(Object.entries<any>(def.properties).map(([k, p]) => {
+    if (!p || !("examples" in p)) return [k, p];
+    const { examples: _drop, ...rest } = p;
+    return [k, rest];
+  }));
+  return { ...def, properties: props };
+}
+
 /** The schema for one wizard page: only its sections. */
 export function pageSchema(schema: Schema, page: Section): Schema {
-  const props = Object.fromEntries(page.keys.map((k) => [k, schema.properties[k]]));
+  const props = Object.fromEntries(page.keys.map((k) => [k, withoutExamples(schema.properties[k])]));
   return { type: "object", properties: props, required: (schema.required ?? []).filter((r: string) => page.keys.includes(r)) };
 }
 
