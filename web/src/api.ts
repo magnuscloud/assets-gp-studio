@@ -45,7 +45,7 @@ export interface Detection {
 export interface AvailableSection { section: string; title: string; modules: { id: string; title: string }[] }
 export interface FeatureCard { title: string; items: { text: string; tool?: string; version?: string }[] }
 export interface Tip { title: string; text: string }
-export interface Info { name: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string; available?: AvailableSection[]; features?: FeatureCard[]; tips?: Tip[] }
+export interface Info { name: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string; available?: AvailableSection[]; features?: FeatureCard[]; tips?: Tip[]; steps?: Tip[] }
 
 export interface Gate { Stage: string; Tool: string; Rule: string; Enforce: boolean }
 export interface Step { ID: string; Name: string; Kind: string; Tool: string; ToolVersion: string; Gate: Gate | null; PublishOnly: boolean }

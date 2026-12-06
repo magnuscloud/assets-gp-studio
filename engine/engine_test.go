@@ -491,3 +491,26 @@ func TestUsageTips(t *testing.T) {
 		}
 	}
 }
+
+// "How it works" comes from the catalog; only placeholders the UI fills.
+func TestHowItWorksSteps(t *testing.T) {
+	steps, err := catalog(t).Steps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(steps) == 0 {
+		t.Fatal("catalog.yaml has no how_it_works steps")
+	}
+	all := ""
+	for _, st := range steps {
+		all += st.Title + st.Text
+		if strings.Count(st.Text, "`")%2 != 0 {
+			t.Errorf("unbalanced backticks in %q", st.Text)
+		}
+	}
+	for _, p := range []string{"{sections}", "{output}"} {
+		if !strings.Contains(all, p) {
+			t.Errorf("steps should use %s", p)
+		}
+	}
+}

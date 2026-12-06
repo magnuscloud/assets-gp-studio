@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"regexp"
 	"sort"
 
 	"github.com/goccy/go-yaml"
@@ -24,6 +25,7 @@ type Catalog struct {
 	Files       []FileSpec                   `yaml:"files"`
 	Features    []FeatureCard                `yaml:"features"`
 	Tips        []Tip                        `yaml:"tips"`
+	HowItWorks  []Tip                        `yaml:"how_it_works"` // start-page steps; the UI fills {sections} and {output}
 	Tools       Tools                        `yaml:"-"`
 }
 
@@ -331,4 +333,25 @@ func (c *Catalog) UsageTips() ([]Tip, error) {
 		}
 	}
 	return tips, nil
+}
+
+// stepPlaceholders are the only {placeholders} the UI fills in step text.
+var stepPlaceholders = map[string]bool{"{sections}": true, "{output}": true}
+
+var placeholderRE = regexp.MustCompile(`\{[a-z_]+\}`)
+
+// Steps lists the start-page "How it works" steps. Placeholders other than
+// {sections} and {output} are errors, since the UI would show them as is.
+func (c *Catalog) Steps() ([]Tip, error) {
+	for _, st := range c.HowItWorks {
+		if st.Title == "" || st.Text == "" {
+			return nil, fmt.Errorf("how_it_works step %q needs a title and text", st.Title)
+		}
+		for _, p := range placeholderRE.FindAllString(st.Title+" "+st.Text, -1) {
+			if !stepPlaceholders[p] {
+				return nil, fmt.Errorf("how_it_works step %q: unknown placeholder %s", st.Title, p)
+			}
+		}
+	}
+	return append([]Tip(nil), c.HowItWorks...), nil
 }

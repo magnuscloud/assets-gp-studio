@@ -1,10 +1,12 @@
-import { BROWSER_EDITION, type AvailableSection, type FeatureCard, type Tip } from "./api";
+import { type AvailableSection, type FeatureCard, type Tip } from "./api";
 
 interface Props {
   name: string;
   available: AvailableSection[]; // from the template catalog, so it never goes stale
   features: FeatureCard[]; // from the template catalog (catalog.yaml features)
   tips: Tip[]; // from the template catalog (catalog.yaml tips)
+  steps: Tip[]; // from the template catalog (catalog.yaml how_it_works)
+  fill: Record<string, string>; // {sections} and {output} for the steps
   open: boolean;
   onToggle: (open: boolean) => void;
 }
@@ -19,7 +21,7 @@ function rich(text: string) {
 }
 
 /** Start-page guide: what the tool is, what it generates, and how to use it well. */
-export default function About({ name, available, features, tips, open, onToggle }: Props) {
+export default function About({ name, available, features, tips, steps, fill, open, onToggle }: Props) {
   return (
     <details className="about" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
       <summary>
@@ -64,18 +66,16 @@ export default function About({ name, available, features, tips, open, onToggle 
 
         <div className="about-cols">
           <div>
-            <h3>How it works</h3>
-            <ol className="how">
-              <li><b>Settings.</b> Answer one section at a time: project, build, cloud and registry, image mirror, security gates. Defaults are filled in.</li>
-              <li><b>Review.</b> Check every value on one page, with an Edit link per section.</li>
-              <li><b>Architecture.</b> See the stages, tools, gates, identities and permissions, and confirm the design.</li>
-              <li><b>Files.</b> Read each generated file and its diff.</li>
-              <li>
-                <b>Apply.</b>{" "}
-                {BROWSER_EDITION ? "Download the files as a ZIP" : <>Files are written to <code>output/&lt;project&gt;/</code></>}. Copy them into the
-                service repository, follow <code>.secureflow/NEXT_STEPS.md</code> and open a pull request.
-              </li>
-            </ol>
+            {steps.length > 0 && (
+              <>
+                <h3>How it works</h3>
+                <ol className="how">
+                  {steps.map((st, i) => (
+                    <li key={i}><b>{rich(st.title)}</b> {rich(st.text.replace(/\{(\w+)\}/g, (m, k: string) => fill[k] ?? m))}</li>
+                  ))}
+                </ol>
+              </>
+            )}
           </div>
           <div>
             {tips.length > 0 && (

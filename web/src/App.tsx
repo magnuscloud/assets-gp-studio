@@ -429,6 +429,13 @@ export default function App() {
               available={info?.available ?? []}
               features={info?.features ?? []}
               tips={info?.tips ?? []}
+              steps={info?.steps ?? []}
+              fill={{
+                sections: pages.map((p) => p.title.toLowerCase()).join(", "),
+                output: BROWSER_EDITION
+                  ? "Download the files as a ZIP"
+                  : info?.per_project ? "Files are written to `output/<project>/`" : `Files are written to \`${d?.dir ?? ""}\``,
+              }}
               projects={projects}
               defaults={defaults}
               defaultsSummary={defaultsSummary}

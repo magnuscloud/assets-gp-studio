@@ -105,3 +105,20 @@ tips:
     text: >-
       set an image mirror so every scanner and base image is pulled through
       your registry proxy, with digests still pinned.
+
+# "How it works" steps on the UI start page, in order. The UI fills in
+# {sections} (its settings pages, from the schema) and {output} (where Apply
+# puts the files in this edition); no other placeholders are allowed.
+how_it_works:
+  - title: Settings.
+    text: "Answer one section at a time: {sections}. Defaults are filled in."
+  - title: Review.
+    text: Check every value on one page, with an Edit link per section.
+  - title: Architecture.
+    text: See the stages, tools, gates, identities and permissions, and confirm the design.
+  - title: Files.
+    text: Read each generated file and its diff.
+  - title: Apply.
+    text: >-
+      {output}. Copy them into the service repository, follow
+      `.secureflow/NEXT_STEPS.md` and open a pull request.
