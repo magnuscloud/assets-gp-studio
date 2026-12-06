@@ -198,7 +198,7 @@ func TestJenkinsfile(t *testing.T) {
 			}
 		}
 		if r.Pipeline.CD != nil {
-			if !strings.Contains(src, "expression { !params.RELEASE_IMAGE?.trim() }") {
+			if !strings.Contains(src, "expression { !params.RELEASE_"+strings.ToUpper(r.Pipeline.CD.Input)+"?.trim() }") {
 				t.Errorf("%s: the CI stage must skip in a CD build by hand", name)
 			}
 			for _, j := range r.Pipeline.CD.Jobs {

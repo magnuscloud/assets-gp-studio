@@ -1,6 +1,6 @@
 id: python-pip
 kind: language
-version: 0.1.0
+version: 0.2.0
 title: Python (pip)
 runtime: python
 toolchain:
@@ -35,6 +35,18 @@ build:
   - if [ -f requirements-dev.txt ]; then python -m pip install -r requirements-dev.txt; fi
   - python -m pytest
 manifests: [requirements.txt]
+# Zip packages (Lambda, EC2): the locked dependencies installed into
+# package/ (Lambda's layout; EC2 runs with PYTHONPATH set to it) and the
+# source. For Lambda, only wheels for its platform (x86_64, Python 3.13).
+package:
+  lambda:
+    - mkdir -p package
+    - 'python -m pip install --target package --platform manylinux2014_x86_64 --implementation cp --python-version {{language.python_version}} --only-binary=:all: -r requirements.txt'
+    - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
+  ec2:
+    - mkdir -p package
+    - python -m pip install --target package -r requirements.txt
+    - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
 base_images:
   build: "python-{{language.python_version}}"
   runtime: "distroless-python3"
@@ -42,4 +54,4 @@ files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl
     comment: "#"
-    when: container.generate_dockerfile
+    when: pipeline.dockerfile

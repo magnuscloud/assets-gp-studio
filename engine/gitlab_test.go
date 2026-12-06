@@ -181,12 +181,20 @@ func TestGitLabPipeline(t *testing.T) {
 		}
 		branch := r.Pipeline.DefaultBranch
 		cd := r.Pipeline.CD != nil
+		input, build, candidate := "image", "build-image", "push-candidate"
+		if r.Pipeline.Zip {
+			input, build, candidate = r.Pipeline.CD.Input, "package-scan", "upload-candidate"
+		}
+		ciJobs := []string{"build", "code-scan", build}
+		if r.Pipeline.Zip {
+			ciJobs = append(ciJobs, "package")
+		}
 		kinds := map[string]map[string]string{
 			"merge request": {"CI_PIPELINE_SOURCE": "merge_request_event", "CI_MERGE_REQUEST_TARGET_BRANCH_NAME": branch},
 			"push":          {"CI_PIPELINE_SOURCE": "push", "CI_COMMIT_BRANCH": branch},
 			"push, other":   {"CI_PIPELINE_SOURCE": "push", "CI_COMMIT_BRANCH": "feature"},
 			"by hand":       {"CI_PIPELINE_SOURCE": "web", "CI_COMMIT_BRANCH": branch},
-			"rollback":      {"CI_PIPELINE_SOURCE": "web", "CI_COMMIT_BRANCH": branch, "GPSTUDIO_RELEASE_IMAGE": "x@sha256:1"},
+			"rollback":      {"CI_PIPELINE_SOURCE": "web", "CI_COMMIT_BRANCH": branch, "GPSTUDIO_RELEASE_" + strings.ToUpper(input): "x@sha256:1"},
 		}
 		for kind, vars := range kinds {
 			if kind == "rollback" && !cd {
@@ -215,7 +223,7 @@ func TestGitLabPipeline(t *testing.T) {
 				if hasToken && kind == "merge request" {
 					t.Errorf("%s: job %s gets a cloud ID token in merge request pipelines", name, id)
 				}
-				if kind == "rollback" && slices.Contains([]string{"build", "code-scan", "build-image", "publish", "push-candidate", "promote"}, id) {
+				if kind == "rollback" && slices.Contains(append(ciJobs, "publish", candidate, "promote"), id) {
 					t.Errorf("%s: job %s runs in a CD pipeline started by hand", name, id)
 				}
 				needs, _ := j["needs"].([]any)
@@ -233,10 +241,10 @@ func TestGitLabPipeline(t *testing.T) {
 					}
 				}
 			}
-			want := []string{"build", "code-scan", "build-image"}
+			want := slices.Clone(ciJobs)
 			switch {
 			case kind == "push" && cd:
-				want = append(want, "push-candidate", "promote", "release")
+				want = append(want, candidate, "promote", "release")
 			case kind == "push":
 				want = append(want, "publish")
 			case kind == "rollback" && cd:
@@ -247,7 +255,7 @@ func TestGitLabPipeline(t *testing.T) {
 					t.Errorf("%s (%s): job %s does not run", name, kind, w)
 				}
 			}
-			if kind == "merge request" && len(running) != 3 {
+			if kind == "merge request" && len(running) != len(ciJobs) {
 				t.Errorf("%s: merge requests run %v, want the build and scans only", name, running)
 			}
 			if cd && (kind == "push" || kind == "rollback") {

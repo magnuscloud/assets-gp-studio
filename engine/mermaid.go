@@ -13,7 +13,7 @@ import (
 func (p *Pipeline) ArchitectureMermaid() string {
 	var b strings.Builder
 	w := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
-	ecr := p.RegistryLogin == "ecr"
+	ecr := p.RegistryLogin == "ecr" || p.Zip
 	key := p.SigningKey()
 	ids := p.ciIdentities()
 	cloudRow := len(ids) > 0 || ecr
@@ -82,11 +82,12 @@ func (p *Pipeline) ArchitectureMermaid() string {
 			w("  %s --> %s", mmdID("job_"+n), mmdID("job_"+j.ID))
 		}
 	}
+	pushLabel, promoteLabel, releaseLabel := p.flowLabels()
 	if pub := p.publishJob(); pub != nil {
-		w(`  %s -- "push by digest" --> registry`, mmdID("job_"+pub.ID))
+		w(`  %s -- "%s" --> registry`, mmdID("job_"+pub.ID), pushLabel)
 	}
 	if p.CD != nil {
-		w(`  job_promote -- "copy digest, sign" --> registry`)
+		w(`  job_promote -- "%s" --> registry`, promoteLabel)
 	}
 	for _, id := range ids {
 		for _, j := range p.Jobs {
@@ -108,7 +109,7 @@ func (p *Pipeline) ArchitectureMermaid() string {
 		}
 	}
 	if p.CD != nil {
-		w(`  registry -- "release by digest" --> cd`)
+		w(`  registry -- "%s" --> cd`, releaseLabel)
 	} else {
 		w(`  registry -. "with a deploy target" .-> cd`)
 	}
@@ -196,7 +197,7 @@ func (p *Pipeline) cdSummary() []string {
 	}
 	return []string{
 		"CD: " + strings.Join(envs, " → "),
-		"verifies the signature, then deploys by digest",
+		map[bool]string{true: "verifies the signature, then deploys the package", false: "verifies the signature, then deploys by digest"}[p.Zip],
 		"approval and own role per environment (" + strings.Join(roles, ", ") + ")",
 	}
 }
@@ -294,6 +295,13 @@ func (p *Pipeline) mirrorHosts() []string {
 
 // registryWhere is the escaped host and repository lines of the registry label.
 func (p *Pipeline) registryWhere() string {
+	if p.Zip {
+		lines := p.zipWhere()
+		for i := range lines {
+			lines[i] = mmd(lines[i])
+		}
+		return strings.Join(lines, "<br/>")
+	}
 	host := p.RegistryHost
 	if host == "" && p.RegistryHostVar != "" {
 		host = "host in " + p.RegistryHostVar

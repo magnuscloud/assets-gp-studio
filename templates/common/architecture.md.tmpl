@@ -1,9 +1,9 @@
 # Pipeline architecture: [[ .P.Project ]]
 
-[[ .P.CI.Title ]] · [[ .P.Language.Title ]] · [[ .P.Cloud.Title ]]. [[ capFirst .P.Terms.Change ]]s run every job up to the image scan; only pushes to `[[ .P.DefaultBranch ]]` publish[[ if .P.Signs ]] and sign[[ end ]].
+[[ .P.CI.Title ]] · [[ .P.Language.Title ]] · [[ .P.Cloud.Title ]]. [[ capFirst .P.Terms.Change ]]s run every job up to the [[ if .P.Zip ]]package[[ else ]]image[[ end ]] scan; only pushes to `[[ .P.DefaultBranch ]]` publish[[ if .P.Signs ]] and sign[[ end ]].
 
 [[ if .P.CloudJobs -]]
-[[ .Brand.Name ]], which generated this pipeline, needs no cloud access. The diagram shows what the pipeline uses when it runs: only [[ range $i, $n := .P.CloudJobs ]][[ if $i ]] and [[ end ]]"[[ $n ]]"[[ end ]] uses [[ .P.Cloud.Title ]], through OIDC with no stored keys, and only on pushes to `[[ .P.DefaultBranch ]]`.
+[[ .Brand.Name ]], which generated this pipeline, needs no cloud access. The diagram shows what the pipeline uses when it runs: only [[ andList .P.CloudJobs ]] [[ if gt (len .P.CloudJobs) 1 ]]use[[ else ]]uses[[ end ]] [[ .P.Cloud.Title ]], through OIDC with no stored keys, and only on pushes to `[[ .P.DefaultBranch ]]`.
 [[- else -]]
 [[ .Brand.Name ]], which generated this pipeline, needs no cloud access, and the pipeline does not use [[ .P.Cloud.Title ]] either.
 [[- end ]]

@@ -1,6 +1,6 @@
 id: go
 kind: language
-version: 0.1.0
+version: 0.2.0
 title: Go
 runtime: go
 toolchain:
@@ -29,6 +29,13 @@ build:
   - go vet ./...
   - go test ./...
 manifests: [go.sum]
+# Zip packages (Lambda, EC2): one static binary, "bootstrap" for Lambda's
+# provided.al2023 runtime, "app" on EC2.
+package:
+  lambda:
+    - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -tags lambda.norpc -o package/bootstrap {{language.main_package|shq}}
+  ec2:
+    - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o package/app {{language.main_package|shq}}
 # Base images of the generated Dockerfile, by stage: keys in tools.yaml
 # base_images ({{...}} reads the config). Templates use [[ baseImage "build" ]].
 base_images:
@@ -38,4 +45,4 @@ files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl
     comment: "#"
-    when: container.generate_dockerfile
+    when: pipeline.dockerfile

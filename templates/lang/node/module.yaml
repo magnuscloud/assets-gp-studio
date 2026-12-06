@@ -1,6 +1,6 @@
 id: node
 kind: language
-version: 0.1.0
+version: 0.2.0
 title: Node.js (npm)
 runtime: node
 toolchain:
@@ -24,6 +24,15 @@ build:
   - npm test
   - npm run build --if-present
 manifests: [package-lock.json]
+# Zip packages (Lambda, EC2): the built app with production dependencies
+# only, without .git.
+package:
+  all:
+    - npm ci
+    - npm run build --if-present
+    - npm prune --omit=dev
+    - mkdir -p package
+    - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
 # Base images of the generated Dockerfile, by stage: keys in tools.yaml
 # base_images ({{...}} reads the config). Templates use [[ baseImage "build" ]].
 base_images:
@@ -33,4 +42,4 @@ files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl
     comment: "#"
-    when: container.generate_dockerfile
+    when: pipeline.dockerfile

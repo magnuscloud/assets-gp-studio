@@ -1,0 +1,16 @@
+# Node.js function on GitHub Actions, deployed to AWS Lambda from S3.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: notify-fn
+ci:
+  system: github-actions
+  repository: example-org/notify-fn
+language:
+  id: node
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: lambda
+  candidate_bucket: example-packages-candidate
+  release_bucket: example-packages-release

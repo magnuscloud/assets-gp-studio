@@ -1,6 +1,6 @@
 id: jenkins
 kind: ci
-version: 0.1.1
+version: 0.2.0
 title: Jenkins
 files:
   # The whole pipeline, CI and CD: a declarative Pipeline for a multibranch
@@ -18,7 +18,7 @@ runner_images:
 build_image: true
 # Kubernetes (GitOps) deploys push deploy branches and wait for commit
 # statuses through GitHub; their Jenkins version is still to come.
-deploy_targets: [none, ecs]
+deploy_targets: [none, ecs, lambda]
 # OpenID Connect Provider plugin: Jenkins issues the id tokens. The subject
 # is the URL of the multibranch job's default-branch job; it cannot name the
 # deploy environment, so deploy roles trust the default branch too.
@@ -36,7 +36,7 @@ terms:
   approval: "input step, submitter group"
   change: pull request
   job_token: no repository token
-  cd_run: "the later stages of the same build: after promote on a build of {{branch}}, or in a build of {{branch}} started by hand with RELEASE_IMAGE"
+  cd_run: "the later stages of the same build: after promote on a build of {{branch}}, or in a build of {{branch}} started by hand with an earlier release"
   cd_warning: >-
     Jenkins id tokens name the job, not the deploy environment, so every deploy
     role trusts any build of {{branch}}: the separation between environments

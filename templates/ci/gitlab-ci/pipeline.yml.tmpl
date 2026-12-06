@@ -1,16 +1,16 @@
 #
 [[- $br := .P.DefaultBranch ]]
 [[- $vp := .Brand.VarPrefix ]]
-[[- $release := glInputVar "image" ]]
+[[- $release := glInputVar (cdInput) ]]
 [[- if .P.CD ]]
 # [[ .Brand.Name ]] pipeline for [[ .P.Project ]].
-#   CI: build -> scan -> build image -> scan image -> push candidate
+#   CI: build -> scan -> [[ if .P.Zip ]]package -> scan package -> upload candidate[[ else ]]build image -> scan image -> push candidate[[ end ]]
 #       -> deploy to [[ .P.CD.First.Title ]] and smoke test -> promote, sign, release.
-#   CD: release -> [[ .P.CD.LaterChain " -> " ]], deploying the image CI released.
+#   CD: release -> [[ .P.CD.LaterChain " -> " ]], deploying the [[ .P.CD.What ]] CI released.
 # Merge requests to [[ $br ]] run the build and all security gates. Only pushes to
 # [[ $br ]] push, deploy and release. To roll back, run a pipeline on [[ $br ]] by hand
-# (Build > Pipelines > Run pipeline) with [[ $release ]] set to an earlier release
-# image by digest: only the CD jobs run, with the same checks and approvals.
+# (Build > Pipelines > Run pipeline) with [[ $release ]] set to an earlier
+# [[ .P.CD.Noun ]]: only the CD jobs run, with the same checks and approvals.
 [[- else ]]
 # [[ .Brand.Name ]] pipeline for [[ .P.Project ]]: build -> scan -> build image -> scan image -> publish, sign.
 # Merge requests to [[ $br ]] run the build and all security gates. Only pushes to
@@ -40,7 +40,7 @@ variables:
 [[- if .P.CD ]]
   [[ $release ]]:
     value: ""
-    description: "Only to deploy by hand (for example to roll back): a release image pinned by digest, <registry>/[[ .P.Repository ]]@sha256:<digest>. Leave empty to run CI."
+    description: "Only to deploy by hand (for example to roll back): [[ .P.CD.InputHelp ]]. Leave empty to run CI."
 [[- end ]]
 
 # Every job but the build runs in the pinned Docker CLI image and starts its
@@ -96,7 +96,7 @@ variables:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == [[ quote $br ]][[ $when ]]
 [[- else if eq .Kind "cd" ]]
   rules:
-    # By hand, with a release image (the release job checks it is on [[ $br ]]).
+    # By hand, with a [[ $root.P.CD.Noun ]] (the release job checks it is on [[ $br ]]).
     - if: $CI_PIPELINE_SOURCE == "web" && $[[ $release ]][[ $when ]]
     - if: $[[ $release ]]
       when: never

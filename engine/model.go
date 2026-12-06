@@ -31,15 +31,18 @@ type Pipeline struct {
 	Mirrors           []Mirror
 	Images            []PulledImage // every image the pipeline pulls, after mirroring
 	Runtime           Runtime
-	Env               []EnvVar   // pipeline-wide environment variables (literal values)
-	Variables         []Variable // values the user sets in the CI system (not secrets)
-	Secrets           []Variable // secrets the user creates in the CI system (never seen by the tool)
-	Jobs              []Job
-	CD                *CD // deploy pipeline; nil when deploy.target is none
-	Identities        []Identity
-	Artifacts         []Artifact
-	Gates             []Gate
-	Warnings          []string
+	// Zip: the deploy target takes a zip package in S3 instead of a
+	// container image (docs/design/zip-packages.md).
+	Zip        bool
+	Env        []EnvVar   // pipeline-wide environment variables (literal values)
+	Variables  []Variable // values the user sets in the CI system (not secrets)
+	Secrets    []Variable // secrets the user creates in the CI system (never seen by the tool)
+	Jobs       []Job
+	CD         *CD // deploy pipeline; nil when deploy.target is none
+	Identities []Identity
+	Artifacts  []Artifact
+	Gates      []Gate
+	Warnings   []string
 	// Terms are the CI system's words for environments and approvals.
 	Terms Terms
 	// EnvOIDC: deploy roles can trust one deploy environment (GitHub). When
@@ -182,6 +185,21 @@ type CD struct {
 	SmokePath    string
 	SmokeCommand string
 	Container    string // ECS container whose image is replaced
+
+	// What CD takes and how a person names one to deploy by hand: Input is
+	// the run-by-hand input's key (image, package), Noun "release image",
+	// Example the form of a reference.
+	Input, Noun, Example string
+	What                 string // image, package
+	InputHelp            string // "a release image pinned by digest, <registry>/...@sha256:<digest>"
+	// RefVar is the variable deploy jobs read the reference from.
+	RefVar string
+
+	// Zip packages (Lambda, EC2).
+	CandidateBucket, ReleaseBucket       string // blank: from the variables below
+	CandidateBucketVar, ReleaseBucketVar string
+	PackagePrefix                        string // key prefix: <project>
+	Alias                                string // Lambda alias moved to each new version
 
 	// Kubernetes (GitOps) target.
 	GitOps       string // argocd or flux

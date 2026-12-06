@@ -57,7 +57,7 @@ func (p *Pipeline) ArchitectureDrawio() string {
 	}
 	top := left + zl + zp
 	mid := top + innerH/2
-	ecr := p.RegistryLogin == "ecr"
+	ecr := p.RegistryLogin == "ecr" || p.Zip
 	key := p.SigningKey()
 
 	d := &drawio{}
@@ -95,7 +95,9 @@ func (p *Pipeline) ArchitectureDrawio() string {
 	}
 	regCol := len(cols) + 1
 	registry := "<b>" + esc(p.Registry) + "</b><br>" + p.registryWhereHTML()
-	if ecr {
+	if p.Zip {
+		registry += "<br>Access: OIDC roles, no stored keys"
+	} else if ecr {
 		registry += "<br>Login: OIDC session"
 	} else {
 		registry += "<br>Login: robot account (CI secret)"
@@ -181,11 +183,12 @@ func (p *Pipeline) ArchitectureDrawio() string {
 			d.edge("job_"+n, "job_"+j.ID, "r", "l", "", false)
 		}
 	}
+	pushLabel, promoteLabel, releaseLabel := p.flowLabels()
 	if pub != nil {
-		d.edge("job_"+pub.ID, "registry", "r", "l", "push by digest", false)
+		d.edge("job_"+pub.ID, "registry", "r", "l", pushLabel, false)
 	}
 	if p.CD != nil {
-		d.edge("job_promote", "registry", "r", "l", "copy digest, sign", false)
+		d.edge("job_promote", "registry", "r", "l", promoteLabel, false)
 	}
 	for _, id := range ids {
 		for _, j := range p.Jobs {
@@ -208,7 +211,7 @@ func (p *Pipeline) ArchitectureDrawio() string {
 	}
 	cdLabel, cdDashed := "with a deploy target", true
 	if p.CD != nil {
-		cdLabel, cdDashed = "release by digest", false
+		cdLabel, cdDashed = releaseLabel, false
 	}
 	if ecr {
 		d.edge("registry", "cd", "t", "b", cdLabel, cdDashed)
@@ -293,6 +296,13 @@ func jobHTML(j Job) string {
 }
 
 func (p *Pipeline) registryWhereHTML() string {
+	if p.Zip {
+		lines := p.zipWhere()
+		for i := range lines {
+			lines[i] = esc(lines[i])
+		}
+		return strings.Join(lines, "<br>")
+	}
 	host := p.RegistryHost
 	if host == "" && p.RegistryHostVar != "" {
 		host = "host in " + p.RegistryHostVar

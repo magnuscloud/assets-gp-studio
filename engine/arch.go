@@ -75,7 +75,11 @@ func (r *Result) ArchitectureText() string {
 	w("")
 	if p.CD != nil {
 		w("CD   %s CD, %s", brand.Name, strings.ReplaceAll(p.Terms.CDRun, "{{branch}}", p.DefaultBranch))
-		w("     deploys the released digest to %s; never builds", strings.Join(cdEnvTitles(p.CD), ", then "))
+		what := "the released digest"
+		if p.Zip {
+			what = "the released package"
+		}
+		w("     deploys %s to %s; never builds", what, strings.Join(cdEnvTitles(p.CD), ", then "))
 		if p.CD.IsGitOps() {
 			w("     GitOps: commits rendered manifests to %s<env>; %s applies them. No cluster credentials in CI or CD.", p.CD.BranchPrefix, p.CD.GitOpsTitle)
 		}

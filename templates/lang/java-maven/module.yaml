@@ -1,6 +1,6 @@
 id: java-maven
 kind: language
-version: 0.1.0
+version: 0.2.0
 title: Java (Maven)
 runtime: java
 # How each CI system sets up and caches the toolchain (see ToolchainSpec).
@@ -25,6 +25,17 @@ toolchain:
 build:
   - mvn -B -ntp verify
 manifests: [pom.xml]
+# Zip packages (Lambda, EC2): the files to ship, in package/. Lambda's Java
+# runtime puts lib/*.jar on the class path; EC2 runs app.jar.
+package:
+  lambda:
+    - mvn -B -ntp -DskipTests package
+    - mkdir -p package/lib
+    - cp {{language.jar_path|shq}} package/lib/app.jar
+  ec2:
+    - mvn -B -ntp -DskipTests package
+    - mkdir -p package
+    - cp {{language.jar_path|shq}} package/app.jar
 # Base images of the generated Dockerfile, by stage: keys in tools.yaml
 # base_images ({{...}} reads the config). Templates use [[ baseImage "build" ]].
 base_images:
@@ -34,4 +45,4 @@ files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl
     comment: "#"
-    when: container.generate_dockerfile
+    when: pipeline.dockerfile

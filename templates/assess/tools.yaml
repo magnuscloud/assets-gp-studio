@@ -10,7 +10,7 @@
 # `flags` (regex on the same line -> extra roles) and an optional `gate` override.
 #
 # Roles: secrets, sast, sca, iac, image-scan, sbom, sbom-attest, sign, attest, verify,
-#        image-build, push, promote, deploy, smoke.
+#        image-build, package-build (a zip or archive to deploy), push, promote, deploy, smoke.
 #
 # gate.mode:
 #   default:  the tool fails the build on findings unless a `soft` pattern matches
@@ -328,6 +328,11 @@ tools:
       - action: docker/build-push-action
         roles: [image-build]
         with_roles: { push: { 'true': [push] } }
+  - id: zip-package
+    title: Zip package
+    match:
+      - pattern: '\bzip\s+-[a-zA-Z]*r|\bzipfile\.ZipFile\b|\bCompress-Archive\b|\bsam\s+build\b'
+        roles: [package-build]
   - id: buildah
     title: Buildah
     match:

@@ -1,0 +1,18 @@
+# Starter sample: a Python function on AWS Lambda. The code is zipped
+# reproducibly, scanned, uploaded to an S3 candidate bucket and deployed to
+# DEV; the same bytes are then copied to the release bucket, signed with a KMS
+# key and deployed to INT and PROD behind approvals. Fake data only.
+project:
+  name: alerts-fn
+ci:
+  system: github-actions
+  repository: example-org/alerts-fn
+language:
+  id: python-uv
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: lambda
+  candidate_bucket: example-packages-candidate
+  release_bucket: example-packages-release

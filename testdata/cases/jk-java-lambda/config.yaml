@@ -1,0 +1,17 @@
+# Java (Maven) function on Jenkins, deployed to AWS Lambda from S3.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: billing-fn
+ci:
+  system: jenkins
+  repository: billing/billing-fn
+  jenkins_url: https://jenkins.example.com
+language:
+  id: java-maven
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: lambda
+  candidate_bucket: example-billing-candidate
+  release_bucket: example-billing-release

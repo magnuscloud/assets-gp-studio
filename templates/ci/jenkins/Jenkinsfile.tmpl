@@ -6,13 +6,13 @@
 [[- $stages := jkStages ]]
 [[- if .P.CD ]]
 // [[ .Brand.Name ]] pipeline for [[ .P.Project ]].
-//   CI: build -> scan -> build image -> scan image -> push candidate
+//   CI: build -> scan -> [[ if .P.Zip ]]package -> scan package -> upload candidate[[ else ]]build image -> scan image -> push candidate[[ end ]]
 //       -> deploy to [[ .P.CD.First.Title ]] and smoke test -> promote, sign, release.
-//   CD: release -> [[ .P.CD.LaterChain " -> " ]], deploying the image CI released.
+//   CD: release -> [[ .P.CD.LaterChain " -> " ]], deploying the [[ .P.CD.What ]] CI released.
 // Pull requests and other branches run the build and all security gates. Only
 // builds of [[ $br ]] push, deploy and release. To roll back, build [[ $br ]] with
-// parameters (Build with Parameters) and set [[ jkInput "image" ]] to an earlier
-// release image by digest: only the CD stages run, with the same checks and approvals.
+// parameters (Build with Parameters) and set [[ jkInput (cdInput) ]] to an earlier
+// [[ .P.CD.Noun ]]: only the CD stages run, with the same checks and approvals.
 [[- else ]]
 // [[ .Brand.Name ]] pipeline for [[ .P.Project ]]: build -> scan -> build image -> scan image -> publish, sign.
 // Pull requests and other branches run the build and all security gates. Only
@@ -30,8 +30,8 @@ pipeline {
   }
 [[- if .P.CD ]]
   parameters {
-    string(name: '[[ jkInput "image" ]]', defaultValue: '', trim: true,
-      description: [[ groovy (printf "Only to deploy by hand (for example to roll back): a release image pinned by digest, <registry>/%s@sha256:<digest>. Leave empty to run CI." .P.Repository) ]])
+    string(name: '[[ jkInput (cdInput) ]]', defaultValue: '', trim: true,
+      description: [[ groovy (printf "Only to deploy by hand (for example to roll back): %s. Leave empty to run CI." .P.CD.InputHelp) ]])
   }
 [[- end ]]
 [[- if .P.Env ]]
@@ -47,7 +47,7 @@ pipeline {
 [[- if .P.CD ]]
       when {
         beforeAgent true
-        expression { !params.[[ jkInput "image" ]]?.trim() } // a CD build by hand builds nothing
+        expression { !params.[[ jkInput (cdInput) ]]?.trim() } // a CD build by hand builds nothing
       }
 [[- end ]]
       agent { label [[ $label ]] }

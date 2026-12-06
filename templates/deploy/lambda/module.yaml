@@ -1,0 +1,28 @@
+id: lambda
+kind: deploy
+version: 0.1.0
+title: AWS Lambda (zip package)
+# Deploys a zip package kept in S3 (owner decision 2026-12-06), not an image:
+# no Dockerfile or registry. See docs/design/zip-packages.md.
+package_kind: zip
+# CD verifies the package's signature before every later environment.
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/lambda-deploy.sh"
+    template: lambda-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+
+features:
+  - {card: Deployment, text: "AWS Lambda: update the function's code from S3, check Lambda stored the exact package (SHA-256), publish a version, move the alias"}
+  - {card: Supply chain, text: "Zip packages signed and SBOM-attested with Cosign (sign-blob, KMS key), kept in S3 beside the package"}
+  - {card: Supply chain, text: "Reproducible zip: sorted entries and fixed timestamps, named by its SHA-256", tool: python}
+
+tips:
+  - title: Let your IaC own the Lambda function, not its code.
+    text: >-
+      Deploys change only the code and the alias. Tell the infrastructure code
+      to ignore the function's code (S3 key, image) and the alias's version, or
+      its next run rolls the release back.

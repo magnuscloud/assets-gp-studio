@@ -29,14 +29,19 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if p.ImageName == "" {
 		p.ImageName = p.Project
 	}
+	p.Zip = sel.Deploy != nil && sel.Deploy.Package == "zip"
+	if p.Zip {
+		// The registry settings do not apply: packages go to S3.
+		p.Registry, p.RegistryLogin, p.RegistryHost, p.Repository = "Amazon S3", "", "", ""
+	}
 	ecr := p.RegistryLogin == "ecr"
 	// Values only the engineer knows may be left blank. They are then read
 	// from CI variables (or, for the CI repository, asked for when the cloud
 	// identity is applied), never guessed.
-	if !ecr && p.RegistryHost == "" {
+	if !ecr && p.RegistryHost == "" && !p.Zip {
 		p.RegistryHostVar = brand.VarPrefix + "_REGISTRY_HOST"
 	}
-	if p.Repository == "" {
+	if p.Repository == "" && !p.Zip {
 		if ecr {
 			p.Repository = p.Project
 		} else {
@@ -83,7 +88,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	}
 	p.Terms = termsOf(sel.CI)
 	p.EnvOIDC = sel.CI.OIDC != nil && sel.CI.OIDC.EnvironmentSubject != sel.CI.OIDC.Subject
-	if flag("container.generate_dockerfile") {
+	if flag("container.generate_dockerfile") && !p.Zip {
 		p.baseImages = map[string]string{}
 		stages := make([]string, 0, len(sel.Language.BaseImages))
 		for st := range sel.Language.BaseImages {
@@ -234,123 +239,157 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		})
 	}
 
-	// Job 3: build the image once, scan exactly those bytes, keep them for publish.
-	dockerfile := str("container.dockerfile")
-	image := Job{
-		ID: "image", Name: "Build and scan image", Purpose: "Build container, scan it, generate SBOM",
-		Needs: []string{"build", "code-scan"}, Permissions: []string{"contents:read"},
-		Steps: []Step{
-			{ID: "checkout", Name: "Check out code", Kind: StepCheckout},
-			{ID: "build-image", Name: "Build image", Kind: StepRun, Run: strings.Join([]string{
-				`docker build --pull --file ` + shellQuote(dockerfile) + ` \`,
-				`  --label "org.opencontainers.image.revision=$` + ev("COMMIT") + `" \`,
-				`  --tag "$` + ev("IMAGE") + `:$` + ev("COMMIT") + `" .`,
-				`# Save the image so the publish job pushes exactly what was scanned.`,
-				`docker save "$` + ev("IMAGE") + `:$` + ev("COMMIT") + `" --output image.tar`,
-			}, "\n")},
-			{ID: "image-scan", Name: "Image scan (Trivy)", Kind: StepRun, Tool: "trivy",
-				Gate: gate("Image", "trivy", "vulnerabilities "+vulnRule+"; any embedded secret", enforce),
-				Run:  trivyCmd("image --input /work/image.tar --scanners vuln,secret", "")},
-		},
-	}
-	if sbom {
-		image.Steps = append(image.Steps,
-			Step{ID: "sbom", Name: "Generate SBOM (Syft, SPDX)", Kind: StepRun, Tool: "syft",
-				Run: dockerRun("syft", "/work") + " \\\n  scan docker-archive:/work/image.tar --output spdx-json --quiet > sbom.spdx.json"},
-			Step{ID: "upload-sbom", Name: "Keep SBOM as build artifact", Kind: StepUpload, Artifact: "sbom", Paths: []string{"sbom.spdx.json"}},
-		)
-		p.Artifacts = append(p.Artifacts, Artifact{"SBOM", "SPDX JSON; build artifact, and attached to the image as a signed attestation"})
-	}
-	transfer := []string{"image.tar"}
-	if sbom {
-		transfer = append(transfer, "sbom.spdx.json")
-	}
-	image.Steps = append(image.Steps, Step{ID: "upload-image", Name: "Hand scanned image to publish job", Kind: StepUpload,
-		Artifact: "scanned-image", Paths: transfer, PublishOnly: true})
-
-	// Job 4: publish. The only job with cloud access, and only on the default branch.
-	// It needs the cloud for an ECR push and for signing with the KMS key.
 	region := str("cloud.region")
-	cloudAccess := ecr || sign
 	roleVar := brand.VarPrefix + "_AWS_CI_ROLE_ARN"
 	kmsURI := "awskms:///" + str("cloud.kms_key_alias")
-	cosignRun := func(args ...string) string {
-		auth := "# Registry auth comes from the docker login above"
-		if cloudAccess {
-			auth += "; AWS credentials are the\n# short-lived OIDC session from the cloud login step"
+	cloudAccess := ecr || sign
+	if p.Zip {
+		// Zip package (Lambda, EC2): no image, no registry; S3 and signing
+		// need the cloud.
+		cloudAccess = true
+		jobs, err := planPackage(p, cfg, sel, zipTools{img: img, dockerRun: dockerRun, trivyCmd: trivyCmd, gate: gate, vulnRule: vulnRule, enforce: enforce, sbom: sbom})
+		if err != nil {
+			return nil, err
 		}
-		return strings.Join([]string{
-			auth + ". Runs as the runner's",
-			"# user so it can read the docker login file, which is private to that user.",
-			`docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \`,
-			`  -v "$PWD:/work:ro" -v "$HOME/.docker:/dockercfg:ro" -e DOCKER_CONFIG=/dockercfg \`,
-			`  -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \`,
-			"  " + img("cosign") + ` \`,
-			"  " + strings.Join(args, "\n  "),
-		}, "\n")
-	}
-	publish := Job{
-		ID: "publish", Name: "Publish and sign", Purpose: "Push to registry, sign, attest SBOM",
-		Needs: []string{"image"}, PublishOnly: true,
-		Env:   []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: ev("REPOSITORY"), Value: p.Repository, Var: p.RepositoryVar}},
-		Steps: []Step{{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"}},
-	}
-	if cloudAccess {
+		publish := Job{ID: "publish", Identity: "ci-push", PublishOnly: true, Permissions: []string{"id-token:write"}}
 		if !sel.CI.CloudConnections {
 			p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (see " + brand.Dir + "/aws-permissions.md). Not a secret; kept out of the repo so no account ID is committed."})
 		}
-		publish.Permissions = []string{"id-token:write"}
-		publish.Identity = "ci-push"
-		publish.Steps = append(publish.Steps, Step{ID: "cloud-login", Name: "Log in to AWS (OIDC, no stored keys)", Kind: StepCloudLogin,
-			With: map[string]string{"role_var": roleVar, "region": region, "connection": CloudConnection("")}})
-	}
-	if ecr {
-		publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to Amazon ECR", Kind: StepRegistryLogin,
-			With: map[string]string{"login": "ecr"}})
-	} else {
-		userVar, passSecret := brand.VarPrefix+"_REGISTRY_USERNAME", brand.VarPrefix+"_REGISTRY_PASSWORD"
-		p.Variables = append(p.Variables, Variable{userVar, fmt.Sprintf("%s robot account name, with push and pull on %s only.", p.Registry, repo)})
-		p.Secrets = append(p.Secrets, Variable{passSecret, "Token of that robot account. Set an expiry and rotate it."})
-		if p.RegistryHostVar != "" {
-			p.Variables = append(p.Variables, Variable{p.RegistryHostVar, p.Registry + " host name, with port if not 443, e.g. registry.example.com (left blank in the settings)."})
+		publish.Steps = []Step{{ID: "cloud-login", Name: "Log in to AWS (OIDC, no stored keys)", Kind: StepCloudLogin,
+			With: map[string]string{"role_var": roleVar, "region": region, "connection": CloudConnection("")}}}
+		blobRun := func(args ...string) string {
+			return strings.Join([]string{
+				"# AWS credentials are the short-lived OIDC session from the cloud login step.",
+				`docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work \`,
+				`  -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \`,
+				"  " + img("cosign") + ` \`,
+				"  " + strings.Join(args, "\n  "),
+			}, "\n")
 		}
-		if p.RepositoryVar != "" {
-			p.Variables = append(p.Variables, Variable{p.RepositoryVar, "Repository path in " + p.Registry + " the image is pushed to (for Harbor <project>/<name>; left blank in the settings)."})
-		}
-		publish.Env = append(publish.Env, EnvVar{Name: ev("REGISTRY"), Value: p.RegistryHost, Var: p.RegistryHostVar})
-		publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to " + p.Registry + " (robot account)", Kind: StepRegistryLogin,
-			With: map[string]string{"login": "basic", "host": p.RegistryHost, "host_var": p.RegistryHostVar, "username_var": userVar, "password_secret": passSecret}})
-		p.Warnings = append(p.Warnings, fmt.Sprintf("%s login uses a long-lived robot account token (CI secret %s), not OIDC: limit it to push on %s, set an expiry and rotate it.", p.Registry, passSecret, repo))
-	}
-	publish.Steps = append(publish.Steps, []Step{
-		{ID: "push", Name: "Push image", Kind: StepRun, Run: strings.Join([]string{
-			`docker load --input image.tar`,
-			`ref="$` + ev("REGISTRY") + `/$` + ev("REPOSITORY") + `:$` + ev("COMMIT") + `"`,
-			`docker tag "$` + ev("IMAGE") + `:$` + ev("COMMIT") + `" "$ref"`,
-			`docker push "$ref"`,
-			`# Read the digest back from the registry: local image IDs can differ from what was pushed.`,
-			`digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')`,
-			`echo "$` + ev("REGISTRY") + `/$` + ev("REPOSITORY") + `@$digest" > image-ref.txt`,
-			`echo "Published $(cat image-ref.txt)"`,
-		}, "\n")},
-	}...)
-	if sign {
 		cfgPath := "/work/" + brand.Dir + "/cosign-signing-config.json"
-		publish.Steps = append([]Step{{ID: "checkout", Name: "Check out signing config", Kind: StepCheckout}}, publish.Steps...)
-		publish.Permissions = append([]string{"contents:read"}, publish.Permissions...)
-		publish.Steps = append(publish.Steps, Step{ID: "sign", Name: "Sign image (Cosign, AWS KMS key)", Kind: StepRun, Tool: "cosign",
-			Run: cosignRun("sign --yes --key " + kmsURI + " --signing-config " + cfgPath + ` "$(cat image-ref.txt)"`)})
+		publish.Steps = append(publish.Steps, Step{ID: "sign", Name: "Sign package (Cosign sign-blob, AWS KMS key)", Kind: StepRun, Tool: "cosign",
+			Run: blobRun("sign-blob --yes --key "+kmsURI+" --signing-config "+cfgPath+` \`, `--bundle package.zip.sig.json package.zip`)})
 		if sbom {
-			publish.Steps = append(publish.Steps, Step{ID: "attest-sbom", Name: "Attest SBOM (Cosign)", Kind: StepRun, Tool: "cosign",
-				Run: cosignRun("attest --yes --key "+kmsURI+" --signing-config "+cfgPath+` \`,
-					`--type spdxjson --predicate /work/sbom.spdx.json "$(cat image-ref.txt)"`)})
+			publish.Steps = append(publish.Steps, Step{ID: "attest-sbom", Name: "Attest SBOM (Cosign attest-blob)", Kind: StepRun, Tool: "cosign",
+				Run: blobRun("attest-blob --yes --key "+kmsURI+" --signing-config "+cfgPath+` \`,
+					`--type spdxjson --predicate sbom.spdx.json --bundle package.zip.att.json package.zip`)})
 		}
+		p.Jobs = append(append([]Job{build, scan}, jobs...), publish)
+	} else {
+		// Job 3: build the image once, scan exactly those bytes, keep them for publish.
+		dockerfile := str("container.dockerfile")
+		image := Job{
+			ID: "image", Name: "Build and scan image", Purpose: "Build container, scan it, generate SBOM",
+			Needs: []string{"build", "code-scan"}, Permissions: []string{"contents:read"},
+			Steps: []Step{
+				{ID: "checkout", Name: "Check out code", Kind: StepCheckout},
+				{ID: "build-image", Name: "Build image", Kind: StepRun, Run: strings.Join([]string{
+					`docker build --pull --file ` + shellQuote(dockerfile) + ` \`,
+					`  --label "org.opencontainers.image.revision=$` + ev("COMMIT") + `" \`,
+					`  --tag "$` + ev("IMAGE") + `:$` + ev("COMMIT") + `" .`,
+					`# Save the image so the publish job pushes exactly what was scanned.`,
+					`docker save "$` + ev("IMAGE") + `:$` + ev("COMMIT") + `" --output image.tar`,
+				}, "\n")},
+				{ID: "image-scan", Name: "Image scan (Trivy)", Kind: StepRun, Tool: "trivy",
+					Gate: gate("Image", "trivy", "vulnerabilities "+vulnRule+"; any embedded secret", enforce),
+					Run:  trivyCmd("image --input /work/image.tar --scanners vuln,secret", "")},
+			},
+		}
+		if sbom {
+			image.Steps = append(image.Steps,
+				Step{ID: "sbom", Name: "Generate SBOM (Syft, SPDX)", Kind: StepRun, Tool: "syft",
+					Run: dockerRun("syft", "/work") + " \\\n  scan docker-archive:/work/image.tar --output spdx-json --quiet > sbom.spdx.json"},
+				Step{ID: "upload-sbom", Name: "Keep SBOM as build artifact", Kind: StepUpload, Artifact: "sbom", Paths: []string{"sbom.spdx.json"}},
+			)
+			p.Artifacts = append(p.Artifacts, Artifact{"SBOM", "SPDX JSON; build artifact, and attached to the image as a signed attestation"})
+		}
+		transfer := []string{"image.tar"}
+		if sbom {
+			transfer = append(transfer, "sbom.spdx.json")
+		}
+		image.Steps = append(image.Steps, Step{ID: "upload-image", Name: "Hand scanned image to publish job", Kind: StepUpload,
+			Artifact: "scanned-image", Paths: transfer, PublishOnly: true})
+
+		// Job 4: publish. The only job with cloud access, and only on the default branch.
+		// It needs the cloud for an ECR push and for signing with the KMS key.
+		cosignRun := func(args ...string) string {
+			auth := "# Registry auth comes from the docker login above"
+			if cloudAccess {
+				auth += "; AWS credentials are the\n# short-lived OIDC session from the cloud login step"
+			}
+			return strings.Join([]string{
+				auth + ". Runs as the runner's",
+				"# user so it can read the docker login file, which is private to that user.",
+				`docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \`,
+				`  -v "$PWD:/work:ro" -v "$HOME/.docker:/dockercfg:ro" -e DOCKER_CONFIG=/dockercfg \`,
+				`  -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \`,
+				"  " + img("cosign") + ` \`,
+				"  " + strings.Join(args, "\n  "),
+			}, "\n")
+		}
+		publish := Job{
+			ID: "publish", Name: "Publish and sign", Purpose: "Push to registry, sign, attest SBOM",
+			Needs: []string{"image"}, PublishOnly: true,
+			Env:   []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: ev("REPOSITORY"), Value: p.Repository, Var: p.RepositoryVar}},
+			Steps: []Step{{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"}},
+		}
+		if cloudAccess {
+			if !sel.CI.CloudConnections {
+				p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (see " + brand.Dir + "/aws-permissions.md). Not a secret; kept out of the repo so no account ID is committed."})
+			}
+			publish.Permissions = []string{"id-token:write"}
+			publish.Identity = "ci-push"
+			publish.Steps = append(publish.Steps, Step{ID: "cloud-login", Name: "Log in to AWS (OIDC, no stored keys)", Kind: StepCloudLogin,
+				With: map[string]string{"role_var": roleVar, "region": region, "connection": CloudConnection("")}})
+		}
+		if ecr {
+			publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to Amazon ECR", Kind: StepRegistryLogin,
+				With: map[string]string{"login": "ecr"}})
+		} else {
+			userVar, passSecret := brand.VarPrefix+"_REGISTRY_USERNAME", brand.VarPrefix+"_REGISTRY_PASSWORD"
+			p.Variables = append(p.Variables, Variable{userVar, fmt.Sprintf("%s robot account name, with push and pull on %s only.", p.Registry, repo)})
+			p.Secrets = append(p.Secrets, Variable{passSecret, "Token of that robot account. Set an expiry and rotate it."})
+			if p.RegistryHostVar != "" {
+				p.Variables = append(p.Variables, Variable{p.RegistryHostVar, p.Registry + " host name, with port if not 443, e.g. registry.example.com (left blank in the settings)."})
+			}
+			if p.RepositoryVar != "" {
+				p.Variables = append(p.Variables, Variable{p.RepositoryVar, "Repository path in " + p.Registry + " the image is pushed to (for Harbor <project>/<name>; left blank in the settings)."})
+			}
+			publish.Env = append(publish.Env, EnvVar{Name: ev("REGISTRY"), Value: p.RegistryHost, Var: p.RegistryHostVar})
+			publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to " + p.Registry + " (robot account)", Kind: StepRegistryLogin,
+				With: map[string]string{"login": "basic", "host": p.RegistryHost, "host_var": p.RegistryHostVar, "username_var": userVar, "password_secret": passSecret}})
+			p.Warnings = append(p.Warnings, fmt.Sprintf("%s login uses a long-lived robot account token (CI secret %s), not OIDC: limit it to push on %s, set an expiry and rotate it.", p.Registry, passSecret, repo))
+		}
+		publish.Steps = append(publish.Steps, []Step{
+			{ID: "push", Name: "Push image", Kind: StepRun, Run: strings.Join([]string{
+				`docker load --input image.tar`,
+				`ref="$` + ev("REGISTRY") + `/$` + ev("REPOSITORY") + `:$` + ev("COMMIT") + `"`,
+				`docker tag "$` + ev("IMAGE") + `:$` + ev("COMMIT") + `" "$ref"`,
+				`docker push "$ref"`,
+				`# Read the digest back from the registry: local image IDs can differ from what was pushed.`,
+				`digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')`,
+				`echo "$` + ev("REGISTRY") + `/$` + ev("REPOSITORY") + `@$digest" > image-ref.txt`,
+				`echo "Published $(cat image-ref.txt)"`,
+			}, "\n")},
+		}...)
+		if sign {
+			cfgPath := "/work/" + brand.Dir + "/cosign-signing-config.json"
+			publish.Steps = append([]Step{{ID: "checkout", Name: "Check out signing config", Kind: StepCheckout}}, publish.Steps...)
+			publish.Permissions = append([]string{"contents:read"}, publish.Permissions...)
+			publish.Steps = append(publish.Steps, Step{ID: "sign", Name: "Sign image (Cosign, AWS KMS key)", Kind: StepRun, Tool: "cosign",
+				Run: cosignRun("sign --yes --key " + kmsURI + " --signing-config " + cfgPath + ` "$(cat image-ref.txt)"`)})
+			if sbom {
+				publish.Steps = append(publish.Steps, Step{ID: "attest-sbom", Name: "Attest SBOM (Cosign)", Kind: StepRun, Tool: "cosign",
+					Run: cosignRun("attest --yes --key "+kmsURI+" --signing-config "+cfgPath+` \`,
+						`--type spdxjson --predicate /work/sbom.spdx.json "$(cat image-ref.txt)"`)})
+			}
+		}
+		p.Jobs = []Job{build, scan, image, publish}
 	}
-	p.Jobs = []Job{build, scan, image, publish}
 	deploying := sel.Deploy != nil && sel.Deploy.ID != NoModule
 	var deployIdentities []Identity
 	if deploying {
-		deployIdentities = c.planDeploy(p, cfg, sel, publish, img)
+		deployIdentities = c.planDeploy(p, cfg, sel, p.Jobs[len(p.Jobs)-1], img)
 	}
 	if pullErr != nil {
 		return nil, pullErr
@@ -400,7 +439,11 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	}
 
 	var perms []string
-	if ecr && deploying {
+	if p.Zip {
+		cd := p.CD
+		perms = append(perms, "S3 write of "+cd.PackagePrefix+"/* in "+bucketText(cd.CandidateBucket, cd.CandidateBucketVar)+" and "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+
+			", S3 read of "+cd.PackagePrefix+"/* in the candidate bucket")
+	} else if ecr && deploying {
 		perms = append(perms, "ecr:GetAuthorizationToken", "ECR push to repositories "+repo+"-candidate and "+repo)
 	} else if ecr {
 		perms = append(perms, "ecr:GetAuthorizationToken", "ECR push to repository "+repo)
@@ -419,7 +462,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			Permissions: perms, UsedBy: "publish",
 		}}
 		if deploying {
-			p.Identities[0].UsedBy = "push-candidate, promote"
+			p.Identities[0].UsedBy = map[bool]string{true: "upload-candidate", false: "push-candidate"}[p.Zip] + ", promote"
 		}
 	}
 	p.Identities = append(p.Identities, deployIdentities...)
@@ -445,7 +488,13 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if p.RegistryHostVar != "" && str("mirror.login") == "basic" && len(p.Mirrors) > 0 {
 		p.Warnings = append(p.Warnings, "The registry host is set in "+p.RegistryHostVar+": if it is the same host as the mirror, the publish job's registry account also needs pull on the mirror projects.")
 	}
-	if deploying {
+	if p.Zip {
+		cd := p.CD
+		p.Artifacts = append([]Artifact{
+			{"Candidate package", fmt.Sprintf("s3://%s/%s/<sha256>/package.zip, deployed to %s; not signed", orDefault(cd.CandidateBucket, "$"+cd.CandidateBucketVar), cd.PackagePrefix, cd.First().Title)},
+			{"Release package", fmt.Sprintf("the same bytes in s3://%s/%s/<sha256>/, with signature and SBOM attestation beside it; deployed to %s by CD", orDefault(cd.ReleaseBucket, "$"+cd.ReleaseBucketVar), cd.PackagePrefix, cd.LaterTitles("and"))},
+		}, p.Artifacts...)
+	} else if deploying {
 		p.Artifacts = append([]Artifact{
 			{"Candidate image", fmt.Sprintf("%s-candidate in %s, deployed to %s by digest; not signed", repo, where, p.CD.First().Title)},
 			{"Release image", fmt.Sprintf("%s in %s: the same digest, copied after %s passed; deployed to %s by CD", repo, where, p.CD.First().Title, p.CD.LaterTitles("and"))},
@@ -471,7 +520,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if str("security.sast") == "none" {
 		p.Warnings = append(p.Warnings, "SAST is disabled.")
 	}
-	if !sign {
+	if !sign && !p.Zip {
 		p.Warnings = append(p.Warnings, "Image signing is disabled: CD cannot verify image origin.")
 	}
 	if n := c.Tools.unpinnedActions(); n > 0 {
@@ -657,4 +706,11 @@ func termsOf(m *Module) Terms {
 	def(&t.Change, "pull request")
 	def(&t.CDRun, "a separate workflow: after a successful CI run on a push to {{branch}}, or by hand")
 	return t
+}
+
+func orDefault(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
 }

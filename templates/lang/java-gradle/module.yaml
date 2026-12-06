@@ -1,6 +1,6 @@
 id: java-gradle
 kind: language
-version: 0.1.0
+version: 0.2.0
 title: Java (Gradle)
 runtime: java
 toolchain:
@@ -28,6 +28,17 @@ toolchain:
 build:
   - ./gradlew build --no-daemon
 manifests: [build.gradle, build.gradle.kts]
+# Zip packages (Lambda, EC2): the files to ship, in package/. Lambda's Java
+# runtime puts lib/*.jar on the class path; EC2 runs app.jar.
+package:
+  lambda:
+    - ./gradlew assemble --no-daemon
+    - mkdir -p package/lib
+    - cp {{language.jar_path|shq}} package/lib/app.jar
+  ec2:
+    - ./gradlew assemble --no-daemon
+    - mkdir -p package
+    - cp {{language.jar_path|shq}} package/app.jar
 base_images:
   build: "temurin-jdk-{{language.java_version}}"
   runtime: "distroless-java{{language.java_version}}"
@@ -35,4 +46,4 @@ files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl
     comment: "#"
-    when: container.generate_dockerfile
+    when: pipeline.dockerfile

@@ -1,23 +1,23 @@
 {
   "config_sha256": "f0f4932e50bbe1d5eec18744623284f5fc3dbfc9a122d1d54d9fbf71d82f9818",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "8faf792f3293a794d97e69fa1c0ba3fbc591ee923dba8eb9b429694c4725569e",
-    ".gpstudio/NEXT_STEPS.md": "6b29e1f572d85422f7556409427e2d736482e42985510e6e3e5de0b9364e66ae",
-    ".gpstudio/architecture.md": "7d0afeae4399e0c7c9ff09e2891a7343b1dcd2de495e96c1826cb375bf32141c",
-    ".gpstudio/aws-permissions.md": "38fab2e764c81118759167b331db78702bb2f513bf1e3955366c20cc0dc14d6d",
+    ".azure-pipelines/gpstudio-ci.yml": "887abd51cbeffa435b1fe2f38c3efe20613cd5756a8a00b2a02276d76571e574",
+    ".gpstudio/NEXT_STEPS.md": "2687209790474cab25852eb470c1fdc8be56fbbdae680b4e0dd523bc3f07852a",
+    ".gpstudio/architecture.md": "09e8494978853cc7672384b2c996ad942f13b9b141ede02d08c48291f1ef477f",
+    ".gpstudio/aws-permissions.md": "e5a4c92db1f740af7289a30c65861b76bb84169d40ee382c308b93992447c738",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "7e8687a6de853f85a92ece59b5f7ab65319544acd85d9446e4a665b6335c0b93",
-    ".gpstudio/deploy/smoke-test.sh": "27bfb05d10ca76d810c00845ab04c2647d0380d0c91217a44f830212da9d90ee",
-    ".gpstudio/policy.yaml": "3858b10453c01bc9d5441039751e16c3506623e456f590af3220dae69246b692",
-    "Dockerfile": "a6acb5f08cc1f6e8fa78f05d3d5c4559d630117dec394879df5419ee8e6456e9"
+    ".gpstudio/deploy/ecs-deploy.sh": "fd88d32d94d365c5a0354ea82587a9ad0c6951df0553b36cc2812813851660a1",
+    ".gpstudio/deploy/smoke-test.sh": "4a0082803817d96b4e933200aabadfc69b0f6447070c01d98eebc4747136945a",
+    ".gpstudio/policy.yaml": "3adaf38e25920b3c98edc27474912a60d8d003ad339b4e739bbd5074e80a06e1",
+    "Dockerfile": "1892695e97b775a1c5dcba8464f65c4082f4f3bcad746b691aaf249b9361ce7b"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "azure-devops@0.1.1",
-    "cloud": "aws@0.7.1",
+    "ci": "azure-devops@0.2.0",
+    "cloud": "aws@0.8.0",
     "deploy": "ecs@0.4.0",
-    "language": "node@0.1.0",
+    "language": "node@0.2.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.15.0"
+  "template_set": "0.16.0"
 }

@@ -85,10 +85,17 @@ type Module struct {
 	RequiresCloud string            `yaml:"requires_cloud"` // registry: only valid with this cloud
 	// Deploy targets: the registry they can deploy from, and whether CD needs
 	// signed images to verify.
-	RequiresRegistry string    `yaml:"requires_registry"`
-	RequiresSign     bool      `yaml:"requires_sign"`
-	OIDC             *OIDCSpec `yaml:"oidc"`
-	OIDCAudience     string    `yaml:"oidc_audience"`
+	RequiresRegistry string `yaml:"requires_registry"`
+	// Package is what a deploy target deploys: "" (a container image) or
+	// "zip" (a zip package kept in S3, see docs/design/zip-packages.md).
+	Package string `yaml:"package_kind"`
+	// PackageCmds (language): commands that put the files of a zip package
+	// in package/, by deploy target id ("all" for every target). Values may
+	// use {{...}} config references (|shq quotes them for the shell).
+	PackageCmds  map[string][]string `yaml:"package"`
+	RequiresSign bool                `yaml:"requires_sign"`
+	OIDC         *OIDCSpec           `yaml:"oidc"`
+	OIDCAudience string              `yaml:"oidc_audience"`
 	// CI systems: the Checkov framework that checks their pipeline files
 	// (default github_actions); images the runner itself starts jobs in
 	// (role -> tools.yaml images key, e.g. docker: docker-cli), routed

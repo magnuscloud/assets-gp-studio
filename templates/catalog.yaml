@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.15.0
+template_set: 0.16.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -27,6 +27,7 @@ modules:
     none: deploy/none
     ecs: deploy/ecs
     kubernetes: deploy/kubernetes
+    lambda: deploy/lambda
 
 # Files every pipeline gets, independent of the chosen modules.
 files:
@@ -162,9 +163,6 @@ roadmap:
     id: jenkins
   - text: "Python with Poetry"
   - text: "Kubernetes (GitOps) deploys from GitLab CI, Azure DevOps and Jenkins"
-  - text: Deploy to AWS Lambda
-    section: deploy
-    id: lambda
   - text: Deploy to Amazon EC2
     section: deploy
     id: ec2
@@ -198,6 +196,9 @@ samples:
   - id: gradle-gitlab-ecs
     title: Gradle on GitLab CI to Amazon ECS
     text: "A Java service built with the Gradle wrapper on GitLab, signed in Amazon ECR, DEV from CI, then INT and PROD as manual jobs."
+  - id: python-lambda
+    title: Python function on AWS Lambda
+    text: "A reproducible zip in S3: scanned, deployed to DEV, then the same bytes signed with a KMS key and released to INT and PROD."
   - id: node-web-aws
     title: Node.js web app on AWS
     text: "Blocks only critical findings and runs the OWASP Top 10 rules: a common first gate for web apps."

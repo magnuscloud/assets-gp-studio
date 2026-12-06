@@ -61,8 +61,8 @@ archiveArtifacts artifacts: [[ groovy (join $s.Paths ",") ]], fingerprint: true 
 [[- end ]]
 [[- else if eq $s.Kind "download" ]]
 [[- if $s.Trigger ]]
-// [[ $s.Name ]] (not in a build started by hand with a release image).
-script { if (!params.[[ jkInput "image" ]]?.trim()) { unstash [[ groovy $s.Artifact ]] } }
+// [[ $s.Name ]] (not in a build started by hand with a [[ $root.P.CD.Noun ]]).
+script { if (!params.[[ jkInput (cdInput) ]]?.trim()) { unstash [[ groovy $s.Artifact ]] } }
 [[- else if $s.Unstash ]]
 unstash [[ groovy $s.Artifact ]] // [[ $s.Name ]]
 [[- else ]]

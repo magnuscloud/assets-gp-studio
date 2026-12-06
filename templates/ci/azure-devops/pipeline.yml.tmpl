@@ -6,13 +6,13 @@
 [[- $ci := printf "eq(variables['%s_BY_HAND'], 'False')" $vp ]]
 [[- if .P.CD ]]
 # [[ .Brand.Name ]] pipeline for [[ .P.Project ]].
-#   CI: build -> scan -> build image -> scan image -> push candidate
+#   CI: build -> scan -> [[ if .P.Zip ]]package -> scan package -> upload candidate[[ else ]]build image -> scan image -> push candidate[[ end ]]
 #       -> deploy to [[ .P.CD.First.Title ]] and smoke test -> promote, sign, release.
-#   CD: release -> [[ .P.CD.LaterChain " -> " ]], deploying the image CI released.
+#   CD: release -> [[ .P.CD.LaterChain " -> " ]], deploying the [[ .P.CD.What ]] CI released.
 # Pull requests to [[ $br ]] run the build and all security gates. Only pushes to
 # [[ $br ]] push, deploy and release. To roll back, run the pipeline on [[ $br ]] by
-# hand (Run pipeline) with releaseImage set to an earlier release image by
-# digest: only the CD stages run, with the same checks and approvals.
+# hand (Run pipeline) with [[ azInput (cdInput) ]] set to an earlier [[ .P.CD.Noun ]]:
+# only the CD stages run, with the same checks and approvals.
 [[- else ]]
 # [[ .Brand.Name ]] pipeline for [[ .P.Project ]]: build -> scan -> build image -> scan image -> publish, sign.
 # Pull requests to [[ $br ]] run the build and all security gates. Only pushes to
@@ -35,8 +35,8 @@ pr:
 [[- if .P.CD ]]
 
 parameters:
-  - name: releaseImage
-    displayName: "Only to deploy by hand (for example to roll back): a release image pinned by digest, <registry>/[[ .P.Repository ]]@sha256:<digest>. Leave none to run CI."
+  - name: [[ azInput (cdInput) ]]
+    displayName: "Only to deploy by hand (for example to roll back): [[ .P.CD.InputHelp ]]. Leave none to run CI."
     type: string
     default: none
 [[- end ]]
@@ -49,9 +49,9 @@ variables:
     value: [[ if .Var ]][[ quote (printf "$(%s)" .Var) ]][[ else ]][[ quote .Value ]][[ end ]]
 [[- end ]]
 [[- if .P.CD ]]
-  # True in a run started by hand with a release image: CI stages skip.
+  # True in a run started by hand with a [[ .P.CD.Noun ]]: CI stages skip.
   - name: [[ $vp ]]_BY_HAND
-    value: ${{ ne(parameters.releaseImage, 'none') }}
+    value: ${{ ne(parameters.[[ azInput (cdInput) ]], 'none') }}
 [[- end ]]
 
 pool:
@@ -73,7 +73,7 @@ stages:
     condition: and(succeeded(), [[ template "azPublishCond" $root ]])
 [[- else if .StartsCD ]]
     # After CI promoted a release on a push to [[ $br ]], or by hand with a
-    # release image (the release job checks the run is on [[ $br ]]).
+    # [[ $root.P.CD.Noun ]] (the release job checks the run is on [[ $br ]]).
     condition: or(and(succeeded(), [[ $ci ]]), and([[ $hand ]], eq(variables['Build.Reason'], 'Manual')))
 [[- else if and (eq .Kind "ci") $root.P.CD ]]
     condition: and(succeeded(), [[ $ci ]]) # a CD run by hand builds nothing
@@ -118,7 +118,7 @@ stages:
 [[- range .Vars ]]
           - name: [[ .Name ]]
 [[- if .Param ]]
-            # Empty unless the run was started by hand with a release image.
+            # Empty unless the run was started by hand with a [[ $root.P.CD.Noun ]].
             value: ${{ iif(eq(parameters.[[ .Param ]], 'none'), '', parameters.[[ .Param ]]) }}
 [[- else ]]
             value: [[ .Value ]]

@@ -1,4 +1,4 @@
-GP Studio architecture: rates-svc                                          template set 0.15.0
+GP Studio architecture: rates-svc                                          template set 0.16.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitLab CI · Go · go 1.26
      runs on: merge requests and pushes to main; publishes only from main
@@ -41,7 +41,7 @@ CI   GitLab CI · Go · go 1.26
    • Sign image (Cosign, AWS KMS key)      cosign v3.1.1
    • Attest SBOM (Cosign)                  cosign v3.1.1
 
-CD   GP Studio CD, the later jobs of the same pipeline: after promote on a push to main, or in a pipeline run by hand with a release image
+CD   GP Studio CD, the later jobs of the same pipeline: after promote on a push to main, or in a pipeline run by hand with an earlier release
      deploys the released digest to INT, then PROD; never builds
 
  1 Release to deploy

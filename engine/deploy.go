@@ -88,12 +88,6 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	appIDVar, appKeySecret := ev("DEPLOY_APP_CLIENT_ID"), ev("DEPLOY_APP_PRIVATE_KEY")
 	script := func(name string) string { return brand.Dir + "/deploy/" + name }
 
-	orDefault := func(v, def string) string {
-		if v == "" {
-			return def
-		}
-		return v
-	}
 	cd := &CD{
 		Target:       ref(sel.Deploy),
 		Workflow:     brand.Name + " CI",
@@ -120,6 +114,20 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		cd.Container = orDefault(str("deploy.container"), p.Project)
 		cd.ToolRefs = map[string]string{"awscli": img("awscli"), "jq": img("jq")}
 	}
+	cd.Input, cd.Noun, cd.Example, cd.RefVar, cd.What = "image", "release image", "<registry>/"+p.Repository+"@sha256:<digest>", ev("IMAGE_REF"), "image"
+	zip := p.Zip
+	if zip {
+		zipBuckets(p, cd, cfg)
+		cd.Input, cd.Noun, cd.RefVar = "package", "release package", ev("PACKAGE_REF")
+		cd.Example = "s3://" + orDefault(cd.ReleaseBucket, "<release bucket>") + "/" + cd.PackagePrefix + "/<sha256>/package.zip"
+		cd.Alias = str("deploy.alias")
+		cd.What = "package"
+		cd.ToolRefs = map[string]string{"awscli": img("awscli")}
+	}
+	cd.InputHelp = "a " + cd.Noun + " pinned by digest, " + cd.Example
+	if zip {
+		cd.InputHelp = "a " + cd.Noun + " in S3, " + cd.Example
+	}
 	p.CD = cd
 
 	// Publish job steps, by id, to reuse in the new jobs.
@@ -128,6 +136,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		step[s.ID] = s
 	}
 	ciLogin := []Step{step["cloud-login"], step["registry-login"]}
+	candidateJob := "push-candidate"
+	if zip {
+		candidateJob = "upload-candidate"
+	}
 
 	// 1. Push the scanned image to the candidate repository. Not signed:
 	// only images that pass DEV are signed, when they are promoted.
@@ -156,6 +168,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	// needsRole: the environment's deploy job assumes a cloud role. ECS
 	// always (it changes the service); GitOps only to verify signatures.
 	needsRole := func(verify bool) bool { return !gitops || verify }
+	lambdaVar := ev("LAMBDA_FUNCTION")
 	// locked: the environment's deploy branch only takes pushes from the
 	// deploy GitHub App, whose key only approved jobs of that environment get.
 	locked := func(e deployEnv) bool { return gitops && cd.LockBranches && e.approval }
@@ -164,7 +177,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		j := Job{
 			ID: "deploy-" + env, Name: "Deploy to " + title, Purpose: "Deploy the image by digest to " + title + " and smoke test it",
 			Needs: needs, PublishOnly: !verify, Environment: env,
-			Env: []EnvVar{{Name: ev("IMAGE_REF"), Output: refFrom}},
+			Env: []EnvVar{{Name: cd.RefVar, Output: refFrom}},
+		}
+		if zip {
+			j.Purpose = "Deploy the package to " + title + " and smoke test it"
 		}
 		checkout := Step{ID: "checkout", Name: "Check out deploy scripts", Kind: StepCheckout}
 		if gitops {
@@ -202,13 +218,19 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Steps = append(j.Steps, Step{ID: "cloud-login", Name: loginName, Kind: StepCloudLogin,
 				With: map[string]string{"role_var": roleVar, "region": region, "environment": env, "connection": CloudConnection(env)}})
 		}
-		if !gitops {
+		switch {
+		case sel.Deploy.ID == "lambda":
+			j.Env = append(j.Env, EnvVar{Name: lambdaVar, Var: lambdaVar})
+		case !gitops:
 			j.Env = append(j.Env, EnvVar{Name: clusterVar, Var: clusterVar}, EnvVar{Name: serviceVar, Var: serviceVar})
 		}
 		if cd.SmokePath != "" {
 			j.Env = append(j.Env, EnvVar{Name: urlVar, Var: urlVar})
 		}
-		if verify {
+		if verify && zip {
+			j.Env = append(j.Env, s3Env(ev("RELEASE_BUCKET"), cd.ReleaseBucket, cd.ReleaseBucketVar))
+			j.Steps = append(j.Steps, zipVerifySteps(cd, first.title, title, img, sbom)...)
+		} else if verify {
 			keyPath := "/work/" + brand.Dir + "/cosign.pub"
 			verifyRun := func(cmd string, extra ...string) string {
 				return strings.Join(append([]string{
@@ -266,6 +288,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 					Gate: &Gate{Stage: "GitOps sync (" + title + ")", Tool: cd.GitOpsTitle, Rule: "not synced and healthy within 15 minutes", Enforce: true},
 					Run:  `sh ` + script("gitops-wait.sh") + " " + env + ` "$(cat deploy-commit.txt)"`})
 			}
+		} else if sel.Deploy.ID == "lambda" {
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to AWS Lambda", Kind: StepRun, Tool: "awscli",
+				Run: `sh ` + script("lambda-deploy.sh") + ` "$` + cd.RefVar + `"`})
 		} else {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Amazon ECS", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("ecs-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
@@ -279,7 +304,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	}
 
 	// 2. The first environment, from CI, with the candidate.
-	deployFirst := deployJob(first, false, []string{"push-candidate"}, "push-candidate.ref")
+	deployFirst := deployJob(first, false, []string{candidateJob}, candidateJob+".ref")
 
 	// 3. Promote: copy the tested digest to the release repository unchanged,
 	// then sign it and attest the SBOM (the publish job's signing steps).
@@ -314,6 +339,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	promote.Steps = append(promote.Steps, Step{ID: "upload-release", Name: "Hand the release to CD", Kind: StepUpload,
 		Artifact: "release-ref", Paths: []string{"image-ref.txt"}, PublishOnly: true})
 
+	if zip {
+		pushCandidate = zipUploadCandidate(cd, publish, region, img, sbom)
+		promote = zipPromote(cd, publish, deployFirst.ID, region, img, sbom)
+	}
 	for i, j := range p.Jobs {
 		if j.ID == publish.ID {
 			p.Jobs = append(p.Jobs[:i:i], pushCandidate, deployFirst, promote)
@@ -321,25 +350,28 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	}
 
 	// CD: the release reference, then each later environment in turn.
+	refFile, refCase := "image-ref.txt", `  *@sha256:*) ;;`+"\n"+`  *) echo "Not pinned by digest: $ref" >&2; exit 1 ;;`
+	if zip {
+		refFile, refCase = "package-ref.txt", `  s3://*/`+cd.PackagePrefix+`/*/package.zip) ;;`+"\n"+`  *) echo "Not a package in S3 (s3://<bucket>/`+cd.PackagePrefix+`/<sha256>/package.zip): $ref" >&2; exit 1 ;;`
+	}
 	release := Job{
 		ID: "release", Name: "Release to deploy", Purpose: "Take the release reference from CI, or from the person who started CD",
 		StartsCD: true, Permissions: []string{"actions:read"},
-		Env:     []EnvVar{{Name: ev("INPUT_REF"), Input: "image"}, {Name: ev("RUN_REF"), Context: CtxRef}},
+		Env:     []EnvVar{{Name: ev("INPUT_REF"), Input: cd.Input}, {Name: ev("RUN_REF"), Context: CtxRef}},
 		Outputs: []JobOutput{{Name: "ref", Step: "ref"}},
 		Steps: []Step{
 			{ID: "download", Name: "Get the release from the CI run", Kind: StepDownload, Artifact: "release-ref", With: map[string]string{"from": "trigger"}},
 			{ID: "ref", Name: "Release reference", Kind: StepRun, Output: "release-ref.txt", OutputName: "ref", Run: strings.Join([]string{
-				`# Started by hand (for example to roll back): the image typed in. Each deploy job`,
-				`# checks it is a release image and verifies its signature before it deploys.`,
+				`# Started by hand (for example to roll back): the ` + strings.TrimPrefix(cd.Noun, "release ") + ` typed in. Each deploy job`,
+				`# checks it is a ` + cd.Noun + ` and verifies its signature before it deploys.`,
 				`# Only from ` + p.DefaultBranch + `: the deploy jobs run this branch's workflow and scripts.`,
 				`if [ -n "$` + ev("INPUT_REF") + `" ] && [ "$` + ev("RUN_REF") + `" != "refs/heads/` + p.DefaultBranch + `" ]; then`,
 				`  echo "Start CD from ` + p.DefaultBranch + `, not $` + ev("RUN_REF") + `." >&2`,
 				`  exit 1`,
 				`fi`,
-				`if [ -n "$` + ev("INPUT_REF") + `" ]; then ref="$` + ev("INPUT_REF") + `"; else ref=$(cat image-ref.txt); fi`,
+				`if [ -n "$` + ev("INPUT_REF") + `" ]; then ref="$` + ev("INPUT_REF") + `"; else ref=$(cat ` + refFile + `); fi`,
 				`case "$ref" in`,
-				`  *@sha256:*) ;;`,
-				`  *) echo "Not pinned by digest: $ref" >&2; exit 1 ;;`,
+				refCase,
 				`esac`,
 				`printf '%s\n' "$ref" > release-ref.txt`,
 				`echo "Release $ref"`,
@@ -395,7 +427,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		if needsRole(verify) && !sel.CI.CloudConnections {
 			vars = append(vars, Variable{roleVar, "ARN of the " + e.title + " deploy role (see " + brand.Dir + "/aws-permissions.md)."})
 		}
-		if !gitops {
+		if sel.Deploy.ID == "lambda" {
+			vars = append(vars, Variable{lambdaVar, "Name or ARN of the " + e.title + " Lambda function (it must already exist, with the alias " + cd.Alias + ")."})
+		} else if !gitops {
 			vars = append(vars,
 				Variable{clusterVar, "Name of the " + e.title + " ECS cluster."},
 				Variable{serviceVar, "Name of the " + e.title + " ECS service (it must already exist)."})
@@ -405,7 +439,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			if i == len(envs)-1 {
 				host = p.Project + ".example.com"
 			}
-			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " service, e.g. https://" + host + "; the runner must be able to reach it."})
+			what := "service"
+			if sel.Deploy.ID == "lambda" {
+				what = "function (Function URL or API Gateway stage)"
+			}
+			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " " + what + ", e.g. https://" + host + "; the runner must be able to reach it."})
 		}
 		env := Environment{Name: e.name, Title: e.title, Pipeline: e.pipeline, Approval: e.approval, Variables: vars, Locked: locked(e)}
 		if env.Locked {
@@ -423,7 +461,16 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		env.Identity = "deploy-" + e.name
 		cd.Environments = append(cd.Environments, env)
 		var perms []string
-		if gitops {
+		if sel.Deploy.ID == "lambda" {
+			bucket := bucketText(cd.CandidateBucket, cd.CandidateBucketVar) + " (candidate)"
+			if verify {
+				bucket = bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar) + " (release; cross-account if needed)"
+			}
+			perms = []string{
+				"Lambda: update code, publish versions, move the alias " + cd.Alias + " of the " + e.title + " function only",
+				"S3 read of " + cd.PackagePrefix + "/* in " + bucket,
+			}
+		} else if gitops {
 			perms = []string{"ECR pull from " + p.Repository + " (release; cross-account if needed), to verify the signature", "no cluster access: " + cd.GitOpsTitle + " deploys"}
 		} else {
 			perms = []string{

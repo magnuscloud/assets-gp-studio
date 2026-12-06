@@ -61,7 +61,7 @@ type flagRE struct {
 var knownRoles = map[string]bool{
 	"secrets": true, "sast": true, "sca": true, "iac": true, "image-scan": true,
 	"sbom": true, "sbom-attest": true, "sign": true, "attest": true, "verify": true,
-	"image-build": true, "push": true, "promote": true, "deploy": true, "smoke": true,
+	"image-build": true, "package-build": true, "push": true, "promote": true, "deploy": true, "smoke": true,
 }
 
 // LoadTools reads and compiles assess/tools.yaml from fsys.

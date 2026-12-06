@@ -1,7 +1,7 @@
 #
-# [[ .Brand.Name ]] CD for [[ .P.Project ]]: release -> [[ .P.CD.LaterChain " -> " ]], deploying the image CI released.
+# [[ .Brand.Name ]] CD for [[ .P.Project ]]: release -> [[ .P.CD.LaterChain " -> " ]], deploying the [[ .P.CD.What ]] CI released.
 # Starts after a successful [[ .Brand.Name ]] CI run on a push to [[ .P.DefaultBranch ]], or by hand
-# with a release image (for example to roll back). Each deploy job verifies the
+# with a [[ .P.CD.Noun ]] (for example to roll back). Each deploy job verifies the
 # signature against [[ .Brand.Dir ]]/cosign.pub, waits for the environment's
 # required reviewers, and uses that environment's own AWS role. CI never holds
 # [[ .P.CD.LaterTitles "or" ]] access, and this workflow never builds anything.
@@ -14,10 +14,10 @@ on:
     types: [ completed ]
     branches: [ [[ quote .P.DefaultBranch ]] ]
   workflow_dispatch:
-    # checkov:skip=CKV_GHA_7:CD builds nothing; the input is a release image by digest, checked and signature-verified before any deploy
+    # checkov:skip=CKV_GHA_7:CD builds nothing; the input is a [[ .P.CD.Noun ]], checked and signature-verified before any deploy
     inputs:
-      image:
-        description: "Release image to deploy, pinned by digest: <registry>/[[ .P.Repository ]]@sha256:<digest>"
+      [[ .P.CD.Input ]]:
+        description: "To deploy: [[ .P.CD.InputHelp ]]"
         required: true
         type: string
 

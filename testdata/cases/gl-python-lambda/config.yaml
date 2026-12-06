@@ -1,0 +1,15 @@
+# Python (uv) function on GitLab CI, deployed to AWS Lambda from S3.
+# Bucket names are left blank, so they come from CI variables.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: alerts-fn
+ci:
+  system: gitlab-ci
+  repository: example-group/alerts-fn
+language:
+  id: python-uv
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: lambda

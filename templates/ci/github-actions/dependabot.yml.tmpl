@@ -15,7 +15,8 @@ updates:
         patterns: ["*"]
 [[- $df := index .Config "container" "dockerfile" ]]
 [[- $dir := pathDir $df ]][[ if eq $dir "." ]][[ $dir = "" ]][[ end ]]
-[[- if .P.Mirrors ]]
+[[- if .P.Zip ]]
+[[- else if .P.Mirrors ]]
   # Base images are pulled through your mirror, which Dependabot cannot reach
   # without credentials. To get base-image updates, add the mirror under
   # `registries:` (https://docs.github.com/code-security/dependabot) and enable:

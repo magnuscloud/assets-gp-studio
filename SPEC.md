@@ -259,7 +259,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
   - Identities: CI role = push candidate, deploy DEV, sign, promote. (Superseded 2026-12-06 for B1: DEV has its own deploy role; CI's role pushes, signs and promotes only.) INT and PROD deploy roles are separate and used only by CD; CI never holds INT/PROD access. OIDC everywhere, no stored cloud keys.
 - **Packages:**
   - Container image → container registry (ECR, Harbor, other OCI). Signed with Cosign (KMS key).
-  - Zip → Artifactory (generic repository). Signed with `cosign sign-blob` (KMS key); signature, SBOM and checksum stored next to the zip.
+  - Zip → Amazon S3 (candidate and release buckets the client owns; owner decision 2026-12-06, was Artifactory). Signed with `cosign sign-blob` (KMS key); signature, SBOM attestation and checksum stored next to the zip.
   - AMI → baked by Packer from the released zip, in CD; records the zip's checksum. An AMI is a package, not a deploy target.
   - Static site bundle → zip in Artifactory (same signing as zips).
   - Optional: Helm chart as an OCI artifact for EKS.
@@ -442,3 +442,13 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Golden cases `gha-gradle-ecs`, `jk-gradle-ecs`, `gha-dotnet-k8s-flux`, `az-dotnet-ecs`, `gl-dotnet-ecs`; every generated pipeline still assesses at Level 3. Tier-1 languages are now all in, except Poetry and Node's yarn and pnpm.
 - **Owner decision (2026-12-06), replaces "Zip -> Artifactory" of 2026-12-05:** Lambda and EC2 zip packages live in **S3**: candidate and release buckets the client's IaC owns, reached with the same OIDC roles, so no stored token. Artifactory may be added later as an option.
 - **To verify on real runners:** Gradle and .NET builds on each CI system (the Jenkins build container runs as the agent user; `GRADLE_USER_HOME`, `NUGET_PACKAGES` and `DOTNET_CLI_HOME` point at `WORKSPACE_TMP`), the chiseled image under the Kubernetes manifests' user 65532, Trivy and Checkov on the new Dockerfiles.
+
+### 2026-12-06: milestone D, part 3: AWS Lambda (template set 0.16.0)
+
+- **Design:** `docs/design/zip-packages.md`, approved by the owner as recommended. New deploy module `lambda` (`package_kind: zip`): no Dockerfile, registry or base-image pulls; the registry settings do not apply.
+- **CI:** `package` runs the language module's package commands (per target, e.g. Go `bootstrap` with `lambda.norpc`, Python wheels for the Lambda platform, Java jar in `lib/`) -> `package-scan` zips reproducibly (sorted entries, fixed timestamps, pinned Python image), scans with Trivy rootfs (vulnerabilities and secrets), makes a Syft SBOM and the SHA-256 -> `upload-candidate` puts it at `s3://<candidate>/<project>/<sha256>/package.zip` -> DEV deploy -> `promote` checks the bytes, signs (`cosign sign-blob`, KMS key, no transparency log), attests the SBOM (`attest-blob`) and copies to the release bucket.
+- **Deploy (`lambda-deploy.sh`):** update function code from S3, wait, check Lambda's `CodeSha256` equals the key's SHA-256, publish a version with `--code-sha256`, move the alias (`deploy.alias`, default `live`). CD checks the reference is a release package of this project, downloads, checks the SHA-256 and runs `verify-blob` and `verify-blob-attestation` before every later environment. Rollback = CD by hand with an earlier release package.
+- **Settings:** `deploy.alias`, `deploy.candidate_bucket` and `deploy.release_bucket` (blank -> CI variables `GPSTUDIO_CANDIDATE_BUCKET`/`GPSTUDIO_RELEASE_BUCKET`), smoke test as for ECS. Per environment: `GPSTUDIO_LAMBDA_FUNCTION`. Deploy roles: Lambda update, publish and alias on one function, S3 read of the project's prefix. GP Studio creates no buckets, functions or roles; `aws-permissions.md` gives the policies and the release bucket policy.
+- Available on all four CI systems. Assess: new tool `zip-package` with role `package-build`, so "build once" passes for zip pipelines. Diagrams, text view and Dependabot (no docker ecosystem) speak of packages, not images.
+- Golden cases `gha-node-lambda`, `gl-python-lambda` (buckets from variables), `az-go-lambda`, `jk-java-lambda`; starter sample `python-lambda`. Every generated pipeline still assesses at Level 3.
+- **Later:** container-image Lambdas; canary via alias weights. **To verify on real runners:** each CI system end to end against a real function and buckets.

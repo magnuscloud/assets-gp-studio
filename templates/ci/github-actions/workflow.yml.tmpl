@@ -1,7 +1,8 @@
 #
 [[- if .P.CD ]]
-# [[ .Brand.Name ]] CI for [[ .P.Project ]]: build -> scan -> build image -> scan image
-#   -> push candidate -> deploy to [[ .P.CD.First.Title ]] and smoke test -> promote, sign, release.
+# [[ .Brand.Name ]] CI for [[ .P.Project ]]: build -> scan -> [[ if .P.Zip ]]package -> scan package
+#   -> upload candidate[[ else ]]build image -> scan image
+#   -> push candidate[[ end ]] -> deploy to [[ .P.CD.First.Title ]] and smoke test -> promote, sign, release.
 # Every pull request runs the build and all security gates. Only pushes to
 # [[ .P.DefaultBranch ]] push, deploy and release. A successful run starts [[ .Brand.Name ]] CD
 # (.github/workflows/[[ .Brand.Command ]]-cd.yml), which deploys the release to [[ .P.CD.LaterTitles "and" ]].

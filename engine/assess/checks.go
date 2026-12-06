@@ -1043,7 +1043,7 @@ func checkBuildOnce(a *analysis) outcome {
 	}
 	var builds, bad []Evidence
 	for _, j := range a.jobs {
-		if !j.HasRole("image-build") {
+		if !j.HasRole("image-build") && !j.HasRole("package-build") {
 			continue
 		}
 		builds = append(builds, at(j.Pos, "job %s builds", j.ID))
@@ -1056,11 +1056,11 @@ func checkBuildOnce(a *analysis) outcome {
 	}
 	switch {
 	case len(bad) > 0:
-		return outcome{result: Fail, message: "images are rebuilt per environment", evidence: bad}
+		return outcome{result: Fail, message: "images or packages are rebuilt per environment", evidence: bad}
 	case len(builds) > 1:
-		return outcome{result: Partial, message: "the image is built in more than one job", evidence: builds}
+		return outcome{result: Partial, message: "the image or package is built in more than one job", evidence: builds}
 	case len(builds) == 0:
-		return outcome{result: Unknown, message: "no image build found to tell whether environments share it"}
+		return outcome{result: Unknown, message: "no image or package build found to tell whether environments share it"}
 	}
 	return outcome{result: Pass, message: "one build; environments deploy what it produced", evidence: builds}
 }

@@ -4,6 +4,9 @@
 [[- $jk := eq .P.CI.ID "jenkins" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $runner := "task execution role" ]][[ if $gitops ]][[ $runner = "cluster node role" ]][[ end -]]
+[[- $zip := .P.Zip -]]
+[[- $svc := "ECS" ]][[ if $zip ]][[ $svc = "Lambda" ]][[ end -]]
+[[- $cb := "" ]][[ $rb := "" ]][[ if $zip ]][[ $cb = or .P.CD.CandidateBucket "<CANDIDATE_BUCKET>" ]][[ $rb = or .P.CD.ReleaseBucket "<RELEASE_BUCKET>" ]][[ end -]]
 # AWS access needed by the [[ .P.Project ]] pipeline
 
 [[ .Brand.Name ]] creates nothing in AWS. The pipeline expects these resources
@@ -11,16 +14,19 @@ to exist already, created by the infrastructure-as-code that owns your AWS
 accounts. This page lists exactly what that code must provide. Replace the
 values in angle brackets; no account IDs are written here.
 [[- if .P.CD ]]
-`<ACCOUNT_ID>` is the CI account (ECR repositories, signing key, CI role);
+`<ACCOUNT_ID>` is the CI account ([[ if $zip ]]S3 buckets[[ else ]]ECR repositories[[ end ]], signing key, CI role);
 [[ .P.CD.Each "`<%s_ACCOUNT_ID>`" "and" "all" ]] hold each
-environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]], the role that verifies signatures)[[ else ]]ECS service and deploy role[[ end ]]. They may be the same account.
+environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]], the role that verifies signatures)[[ else if $zip ]]Lambda function and deploy role[[ else ]]ECS service and deploy role[[ end ]]. They may be the same account.
 [[- end ]]
 
 | Resource | Needed for | Value the pipeline uses |
 |---|---|---|
 | [[ .P.Terms.Platform ]] OIDC identity provider (`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`) | keyless sign-in from [[ .P.CI.Title ]] | - |
-| IAM role for CI | [[ if $ecr ]]push to ECR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with KMS[[ end ]] | [[ if $az ]]AWS service connection `[[ cloudConnection "" ]]` (role ARN)[[ else ]][[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else ]]repository variable[[ end ]] `[[ index .P.Variables 0 | varName ]]` (role ARN)[[ if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]][[ end ]] |
-[[- if .P.CD ]]
+| IAM role for CI | [[ if $zip ]]upload packages to S3, [[ end ]][[ if $ecr ]]push to ECR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with KMS[[ end ]] | [[ if $az ]]AWS service connection `[[ cloudConnection "" ]]` (role ARN)[[ else ]][[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else ]]repository variable[[ end ]] `[[ index .P.Variables 0 | varName ]]` (role ARN)[[ if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]][[ end ]] |
+[[- if $zip ]]
+| S3 bucket `[[ $cb ]]` | candidate packages, deployed to [[ .P.CD.First.Title ]] | [[ if .P.CD.CandidateBucketVar ]]variable `[[ .P.CD.CandidateBucketVar ]]`[[ else ]]the name, written into the [[ if or $gl $az $jk ]]pipeline[[ else ]]workflow[[ end ]][[ end ]] |
+| S3 bucket `[[ $rb ]]` | released packages and their signatures, deployed to [[ .P.CD.LaterTitles "and" ]] | [[ if .P.CD.ReleaseBucketVar ]]variable `[[ .P.CD.ReleaseBucketVar ]]`[[ else ]]idem[[ end ]] |
+[[- else if .P.CD ]]
 | ECR repository `[[ .Repository ]]-candidate` in [[ .Cloud.region ]] | candidates, deployed to [[ .P.CD.First.Title ]] | found from the role's account at run time |
 | ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | released images, deployed to [[ .P.CD.LaterTitles "and" ]] | idem |
 [[- else if $ecr ]]
@@ -34,7 +40,7 @@ environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]
 [[- if $gitops ]]
 | [[ .Title ]]: existing EKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; [[ $.P.Terms.Platform ]] OIDC provider and deploy role (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else ]]
-| [[ .Title ]]: [[ $.P.Terms.Platform ]] OIDC provider and deploy role, existing ECS service | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]]AWS service connection `[[ cloudConnection .Name ]]` (role ARN), variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`, id token credential `[[ cloudConnection .Name ]]`[[ else ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ end ]] |
+| [[ .Title ]]: [[ $.P.Terms.Platform ]] OIDC provider and deploy role, existing [[ if $zip ]]Lambda function with the alias `[[ $.P.CD.Alias ]]`[[ else ]]ECS service[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]]AWS service connection `[[ cloudConnection .Name ]]` (role ARN), variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`, id token credential `[[ cloudConnection .Name ]]`[[ else ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ end ]] |
 [[- end ]]
 [[- end ]]
 [[- end ]]
@@ -74,12 +80,26 @@ Trust policy. Only the [[ .P.DefaultBranch ]] branch of [[ if .RepoBlank ]]the [
 
 The subject must match exactly: no wildcards. Keep the maximum session duration at 1 hour.
 
-Permissions policy[[ if $ecr ]] (push to one repository[[ if .Security.sign ]], sign with one key[[ end ]])[[ else ]] (sign with one key; [[ .P.Registry ]] login uses its own robot account)[[ end ]]:
+Permissions policy[[ if $zip ]] (packages of this project in the two buckets, sign with one key)[[ else if $ecr ]] (push to one repository[[ if .Security.sign ]], sign with one key[[ end ]])[[ else ]] (sign with one key; [[ .P.Registry ]] login uses its own robot account)[[ end ]]:
 
 ```json
 {
   "Version": "2012-10-17",
   "Statement": [
+[[- if $zip ]]
+    {
+      "Sid": "UploadCandidates",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject"],
+      "Resource": "arn:aws:s3:::[[ $cb ]]/[[ .P.CD.PackagePrefix ]]/*"
+    },
+    {
+      "Sid": "WriteReleases",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::[[ $rb ]]/[[ .P.CD.PackagePrefix ]]/*"
+    },
+[[- end ]]
 [[- if $ecr ]]
     {
       "Sid": "EcrLogin",
@@ -123,7 +143,51 @@ Permissions policy[[ if $ecr ]] (push to one repository[[ if .Security.sign ]], 
 [[- if $ecr ]]
 `ecr:GetAuthorizationToken` does not support resource-level permissions, so it needs `"*"`.
 [[- end ]]
-[[- if .P.CD ]]
+[[- if $zip ]]
+The same role uploads candidates and promotes them: promotion copies the
+candidate (the same bytes; the key names their SHA-256) to `[[ $rb ]]` after
+[[ .P.CD.First.Title ]] passed, then signs it and puts the signature and SBOM attestation beside it.
+Promotion never deletes or overwrites a release: the role has no `s3:DeleteObject`.
+
+## S3 buckets
+
+Keys are `[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip`, with `package.zip.sha256`, the SBOM and (in
+the release bucket) `package.zip.sig.json` and `package.zip.att.json` beside it. Both buckets
+in [[ .Cloud.region ]] (Lambda reads code from a bucket in its own region), with:
+
+- Block Public Access on, encryption at rest (SSE-S3 or SSE-KMS; with SSE-KMS the
+  readers below also need `kms:Decrypt` on that key), versioning on.
+- A bucket policy that denies requests without TLS (`aws:SecureTransport`).
+
+`[[ $cb ]]` holds packages that passed the scans but not [[ .P.CD.First.Title ]]: give it a lifecycle
+rule that expires them (for example after 30 days). The [[ .P.CD.First.Title ]] deploy role reads it.
+
+`[[ $rb ]]` holds released, signed packages only. Turn on Object Lock (or a
+bucket policy that denies `s3:DeleteObject` and overwrites), so a release cannot
+change after it was signed. Bucket policy, so the [[ .P.CD.LaterTitles "and" ]] deploy roles may
+read releases, even from other accounts:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReleaseRead",
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": [
+[[- range $i, $e := .P.CD.Later ]][[ if $i ]],[[ end ]]
+          "arn:aws:iam::<[[ $e.Title ]]_ACCOUNT_ID>:role/<[[ $e.Title ]]_DEPLOY_ROLE>"
+[[- end ]]
+        ]
+      },
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::[[ $rb ]]/[[ .P.CD.PackagePrefix ]]/*"
+    }
+  ]
+}
+```
+[[- else if .P.CD ]]
 The same role pushes candidates and promotes them: promotion copies the
 candidate's digest to `[[ .Repository ]]` after [[ .P.CD.First.Title ]] passed, then signs it.
 
@@ -209,10 +273,10 @@ the AWS service connection of its environment (`[[ cloudConnection "<env>" ]]`),
 checks of its environment: *Branch control* allowing `refs/heads/[[ .P.DefaultBranch ]]` only, and,
 for [[ .P.CD.LaterTitles "and" ]], the same approvals as the environment, so the role is
 usable only after release managers approve. Do not grant the connections
-access to all pipelines: allow this pipeline only. CI's role has no ECS
+access to all pipelines: allow this pipeline only. CI's role has no [[ $svc ]]
 access at all.
 [[- else if $jk ]]
-One role per environment, in that environment's account. CI's role has no ECS
+One role per environment, in that environment's account. CI's role has no [[ $svc ]]
 access at all. Jenkins id tokens name the job, not the stage, so each role
 trusts builds of `[[ .P.DefaultBranch ]]` of this job, like CI's role (the subject below is
 the same for every role). What keeps a [[ .P.CD.First.Title ]] stage away from another
@@ -222,7 +286,7 @@ and the [[ .P.CD.LaterTitles "and" ]] stages wait for an input step only their a
 confirm. Anyone who can change the Jenkinsfile on `[[ .P.DefaultBranch ]]` could still name a
 role directly, so protect the branch and require review for `.jenkins/`.
 [[- else if not .P.EnvOIDC ]]
-One role per environment, in that environment's account. CI's role has no ECS
+One role per environment, in that environment's account. CI's role has no [[ $svc ]]
 access at all. GitLab ID tokens cannot name the environment, so each role
 trusts jobs on `[[ .P.DefaultBranch ]]` of this project, like CI's role (the subject below is
 the same for every role). What keeps a [[ .P.CD.First.Title ]] job away from another
@@ -235,7 +299,7 @@ directly, so protect the branch and require Code Owner approval for `.gitlab/`.
 One role per environment, in that environment's account. Each trusts only
 jobs in its own GitHub environment, so a [[ .P.CD.First.Title ]] job cannot use another
 environment's role, and [[ .P.CD.LaterTitles "and" ]] deploys can only start after the
-environment's required reviewers approve. CI's role has no ECS access at all.
+environment's required reviewers approve. CI's role has no [[ $svc ]] access at all.
 [[- end ]]
 
 [[ if $gitops ]]The [[ .P.CD.LaterTitles "and" ]] accounts need[[ else ]]Every deploy account needs[[ end ]] the [[ .P.Terms.Platform ]] OIDC identity provider
@@ -266,7 +330,38 @@ Trust policy[[ if $root.RepoBlank ]] (fill in `[[ $root.RepoPlaceholder ]]`)[[ e
   ]
 }
 ```
-[[ if $gitops ]]
+[[ if $zip ]]
+Permissions policy (one function; replace the function name):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DeployOneFunction",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunction",
+        "lambda:UpdateFunctionCode",
+        "lambda:PublishVersion",
+        "lambda:GetAlias",
+        "lambda:UpdateAlias"
+      ],
+      "Resource": [
+        "arn:aws:lambda:[[ $root.Cloud.region ]]:[[ $acct ]]:function:<FUNCTION>",
+        "arn:aws:lambda:[[ $root.Cloud.region ]]:[[ $acct ]]:function:<FUNCTION>:*"
+      ]
+    },
+    {
+      "Sid": "ReadPackages",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::[[ if eq .Environment $root.P.CD.First.Name ]][[ $cb ]][[ else ]][[ $rb ]][[ end ]]/[[ $root.P.CD.PackagePrefix ]]/*"
+    }
+  ]
+}
+```
+[[- else if $gitops ]]
 Permissions policy (pull from the release repository only):
 
 ```json
@@ -342,7 +437,17 @@ Permissions policy (one service; replace the cluster, service and role names):
 [[- end ]]
 [[- end ]]
 [[- end ]]
-[[- if $gitops ]]
+[[- if $zip ]]
+
+The deploy role changes only the function's code, versions and alias: no
+`iam:PassRole`, no configuration changes. Lambda fetches the code with the
+caller's permissions, so the role reads the package bucket itself. The
+infrastructure code that owns each function must ignore changes to its code
+(for Terraform: `lifecycle { ignore_changes = [s3_key, s3_object_version, image_uri] }`
+on `aws_lambda_function`) and to the alias's `function_version`, or its next run
+rolls the release back. Create the alias `[[ .P.CD.Alias ]]` there, and point callers
+(API Gateway, event sources, Function URL) at the alias, not `$LATEST`.
+[[- else if $gitops ]]
 
 Cluster-side setup ([[ .P.CD.GitOpsTitle ]], commit status reporting, image pulls,
 signature enforcement) is in `[[ .Brand.Dir ]]/kubernetes-setup.md`.

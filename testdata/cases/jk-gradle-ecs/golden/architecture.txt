@@ -1,4 +1,4 @@
-GP Studio architecture: orders-api                                         template set 0.15.0
+GP Studio architecture: orders-api                                         template set 0.16.0
 ────────────────────────────────────────────────────────────────────────────
 CI   Jenkins · Java (Gradle) · java 21
      runs on: pull requests and pushes to main; publishes only from main
@@ -41,7 +41,7 @@ CI   Jenkins · Java (Gradle) · java 21
    • Sign image (Cosign, AWS KMS key)      cosign v3.1.1
    • Attest SBOM (Cosign)                  cosign v3.1.1
 
-CD   GP Studio CD, the later stages of the same build: after promote on a build of main, or in a build of main started by hand with RELEASE_IMAGE
+CD   GP Studio CD, the later stages of the same build: after promote on a build of main, or in a build of main started by hand with an earlier release
      deploys the released digest to INT, then PROD; never builds
 
  1 Release to deploy

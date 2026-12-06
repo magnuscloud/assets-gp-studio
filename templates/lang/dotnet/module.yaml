@@ -1,6 +1,6 @@
 id: dotnet
 kind: language
-version: 0.1.0
+version: 0.2.0
 title: .NET (C#)
 runtime: dotnet
 toolchain:
@@ -34,6 +34,12 @@ build:
   - dotnet build --no-restore -c Release
   - dotnet test --no-build -c Release
 manifests: [packages.lock.json]
+# Zip packages (Lambda, EC2): dotnet publish output for linux-x64,
+# framework-dependent (the Lambda runtime or the instance has .NET).
+package:
+  all:
+    - export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+    - dotnet publish {{language.project|shq}} -c Release -r linux-x64 --self-contained false -o package
 base_images:
   build: "dotnet-sdk-{{language.dotnet_version}}"
   runtime: "aspnet-chiseled-{{language.dotnet_version}}"
@@ -41,4 +47,4 @@ files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl
     comment: "#"
-    when: container.generate_dockerfile
+    when: pipeline.dockerfile

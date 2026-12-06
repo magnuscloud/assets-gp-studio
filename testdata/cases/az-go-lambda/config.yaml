@@ -1,0 +1,20 @@
+# Go function on Azure DevOps, deployed to AWS Lambda from S3, with an alias
+# named "current" and a smoke command instead of an HTTP check.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: resize-fn
+ci:
+  system: azure-devops
+  repository: example-org/Media Platform
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000dd
+language:
+  id: go
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: lambda
+  alias: current
+  candidate_bucket: example-media-candidate
+  release_bucket: example-media-release
+  smoke_command: aws lambda invoke --function-name "$GPSTUDIO_LAMBDA_FUNCTION:current" --payload '{}' out.json

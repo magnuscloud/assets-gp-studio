@@ -118,6 +118,12 @@ func when(cond string, cfg map[string]any, p *Pipeline) bool {
 		return len(p.Identities) > 0
 	case "pipeline.cd":
 		return p.CD != nil
+	case "pipeline.dockerfile":
+		// Zip-package targets build no image.
+		b, _ := lookup(cfg, "container.generate_dockerfile").(bool)
+		return b && !p.Zip
+	case "pipeline.image":
+		return !p.Zip
 	}
 	b, _ := lookup(cfg, cond).(bool)
 	return b
@@ -301,6 +307,9 @@ func expandConfigRefs(s string, cfg map[string]any) string {
 		if v == "" {
 			v = "<" + strings.ToUpper(key[strings.LastIndex(key, ".")+1:]) + ">"
 		}
+		if strings.TrimSpace(filter) == "shq" {
+			v = shellQuote(v)
+		}
 		if strings.TrimSpace(filter) == "jobpath" {
 			v = strings.ReplaceAll(strings.Trim(v, "/"), "/", "/job/")
 		}
@@ -381,7 +390,18 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 			return strings.Join(lines, "\n")
 		},
 		"include": func(string, any) (string, error) { return "", fmt.Errorf("include: set when rendering") },
-		"join":    strings.Join,
+		// andList quotes each name and joins them as "a", "b" and "c".
+		"andList": func(names []string) string {
+			q := make([]string, len(names))
+			for i, n := range names {
+				q[i] = `"` + n + `"`
+			}
+			if len(q) < 2 {
+				return strings.Join(q, "")
+			}
+			return strings.Join(q[:len(q)-1], ", ") + " and " + q[len(q)-1]
+		},
+		"join": strings.Join,
 		// yamlScalar writes a plain YAML scalar when it cannot be read as
 		// anything but a string, and a quoted one otherwise.
 		"yamlScalar": func(v string) string {
@@ -448,6 +468,13 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 		"glOutVar": glOutVar,
 		"azStages": func() ([]azStage, error) { return azureStages(p) },
 		"azInput":  azInput,
+		// cdInput is the key of CD's run-by-hand input (image, package).
+		"cdInput": func() string {
+			if p != nil && p.CD != nil && p.CD.Input != "" {
+				return p.CD.Input
+			}
+			return "image"
+		},
 		// Jenkins: stages laid out for the Jenkinsfile (see jenkins.go).
 		"jkStages": func() ([]jkStage, error) { return jenkinsStages(p) },
 		"jkStep":   func(root *tmplContext, st jkStage, s jkStep) jkCtx { return jkCtx{root, st, s} },

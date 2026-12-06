@@ -1,6 +1,6 @@
 id: azure-devops
 kind: ci
-version: 0.1.1
+version: 0.2.0
 title: Azure DevOps Pipelines
 files:
   # The whole pipeline, CI and CD, as one multi-stage YAML pipeline.
@@ -21,7 +21,7 @@ runner_images:
 build_image: true
 # Kubernetes (GitOps) deploys push deploy branches and wait for commit
 # statuses through GitHub; their Azure DevOps version is still to come.
-deploy_targets: [none, ecs]
+deploy_targets: [none, ecs, lambda]
 # Azure DevOps workload identity federation, through the AWS service
 # connection. The subject names the service connection, so every role trusts
 # one connection, and each deploy role's connection is usable only by the
@@ -41,7 +41,7 @@ terms:
   approval: "approval check on the environment"
   change: pull request
   job_token: pipeline job access token (scoped to this project)
-  cd_run: "the later stages of the same pipeline: after promote on a push to {{branch}}, or in a run started by hand with a release image"
+  cd_run: "the later stages of the same pipeline: after promote on a push to {{branch}}, or in a run started by hand with an earlier release"
 
 # Start-page feature card items (see catalog.yaml features).
 features:

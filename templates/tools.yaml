@@ -25,6 +25,8 @@ images:
   crane:    {image: gcr.io/go-containerregistry/crane, tag: v0.22.1, digest: "sha256:1f968817b95790bed063f71175aa6b8ff879fa17064020415f3e18bb6e6a36e1", license: Apache-2.0}
   awscli:   {image: docker.io/amazon/aws-cli, tag: "2.43.3", digest: "sha256:60216609894490414bd7b7e59738bd5fccbc885d131dd2d862c704766307c25d", license: Apache-2.0}
   jq:       {image: ghcr.io/jqlang/jq, tag: "1.8.2", digest: "sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486", license: MIT}
+  # Zips package/ reproducibly (zip packages for Lambda and EC2), 2026-12-06.
+  python:   {image: docker.io/library/python, tag: 3.13-slim-trixie, digest: "sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7", license: PSF-2.0}
   # GitLab CI jobs run in the Docker CLI image with a Docker-in-Docker service
   # (the runner starts both), resolved 2026-12-06.
   docker-cli:  {image: docker.io/library/docker, tag: 29.10.1-cli, digest: "sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25", license: Apache-2.0}

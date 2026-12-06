@@ -1,6 +1,6 @@
 id: python-uv
 kind: language
-version: 0.1.0
+version: 0.2.0
 title: Python (uv)
 runtime: python
 toolchain:
@@ -34,6 +34,22 @@ build:
   - uv sync --locked
   - uv run --locked pytest
 manifests: [uv.lock]
+# Zip packages (Lambda, EC2): exactly the locked dependencies, hashes
+# checked, installed into package/ (Lambda's layout; EC2 runs with
+# PYTHONPATH set to it), and the source. For Lambda, wheels for its platform.
+package:
+  lambda:
+    - mkdir -p package
+    - req="$(mktemp)"
+    - uv export --locked --no-dev --no-emit-project --format requirements-txt -o "$req"
+    - uv pip install --require-hashes --target package --python-platform x86_64-manylinux_2_28 --python-version {{language.python_version}} -r "$req"
+    - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
+  ec2:
+    - mkdir -p package
+    - req="$(mktemp)"
+    - uv export --locked --no-dev --no-emit-project --format requirements-txt -o "$req"
+    - uv pip install --require-hashes --target package -r "$req"
+    - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
 base_images:
   build: "uv-python{{language.python_version}}"
   runtime: "distroless-python3"
@@ -41,4 +57,4 @@ files:
   - path: "{{dockerfile}}"
     template: Dockerfile.tmpl
     comment: "#"
-    when: container.generate_dockerfile
+    when: pipeline.dockerfile
