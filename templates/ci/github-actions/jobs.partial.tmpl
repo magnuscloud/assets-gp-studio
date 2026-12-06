@@ -116,7 +116,7 @@
         id: registry-login
         uses: [[ action "ecr-login" ]]
       - name: Record registry address
-        run: echo "SF_REGISTRY=${{ steps.registry-login.outputs.registry }}" >> "$GITHUB_ENV"
+        run: echo "[[ $root.Brand.VarPrefix ]]_REGISTRY=${{ steps.registry-login.outputs.registry }}" >> "$GITHUB_ENV"
 [[- else ]]
       - name: [[ quote .Name ]]
         # Robot account: name in a repository variable, token in a repository

@@ -376,7 +376,11 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	out := previewResponse{OK: true, Architecture: res.ArchitectureText(), Drawio: res.Pipeline.ArchitectureDrawio(), Pipeline: res.Pipeline, Dir: dir, Notes: engine.LegacyNotes(dir)}
 	for i, c := range changes {
-		out.Files = append(out.Files, fileView{Path: c.Path, Status: c.Status, Seed: files[i].Seed, Content: string(files[i].Content), Diff: c.Diff})
+		v := fileView{Path: c.Path, Status: c.Status, Diff: c.Diff}
+		if i < len(files) { // the rest are files no longer generated
+			v.Seed, v.Content = files[i].Seed, string(files[i].Content)
+		}
+		out.Files = append(out.Files, v)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -385,12 +389,17 @@ type applyRequest struct {
 	Config               map[string]any `json:"config"`
 	ArchitectureApproved bool           `json:"architecture_approved"`
 	Original             string         `json:"original"` // as in configRequest
+	// OverwriteEdited also replaces generated files changed by hand since
+	// the last run (otherwise they are kept).
+	OverwriteEdited bool `json:"overwrite_edited"`
 }
 
 type applyResponse struct {
 	OK       bool             `json:"ok"`
 	Problems []engine.Problem `json:"problems,omitempty"`
 	Written  []string         `json:"written"`
+	Removed  []string         `json:"removed"`
+	Kept     []string         `json:"kept"`
 	Dir      string           `json:"dir"`
 }
 
@@ -429,15 +438,19 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, applyResponse{OK: false, Problems: p})
 		return
 	}
-	written, err := engine.Apply(dir, files)
+	applied, err := engine.Apply(dir, files, req.OverwriteEdited)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if written == nil {
-		written = []string{}
+	nonNil := func(l []string) []string {
+		if l == nil {
+			return []string{}
+		}
+		return l
 	}
-	writeJSON(w, http.StatusOK, applyResponse{OK: true, Written: written, Dir: dir})
+	writeJSON(w, http.StatusOK, applyResponse{OK: true, Written: nonNil(applied.Written),
+		Removed: nonNil(applied.Removed), Kept: nonNil(applied.Kept), Dir: dir})
 }
 
 // --- Saved project settings ----------------------------------------------

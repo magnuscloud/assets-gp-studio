@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -47,8 +48,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	str := func(k string) string { s, _ := lookup(cfg, k).(string); return s }
 	sbom, _ := lookup(cfg, "security.sbom").(bool)
 	region := str("cloud.region")
-	v := func(name string) string { return brand.VarPrefix + "_" + name }
-	roleVar, clusterVar, serviceVar, urlVar := v("AWS_DEPLOY_ROLE_ARN"), v("ECS_CLUSTER"), v("ECS_SERVICE"), v("BASE_URL")
+	roleVar, clusterVar, serviceVar, urlVar := ev("AWS_DEPLOY_ROLE_ARN"), ev("ECS_CLUSTER"), ev("ECS_SERVICE"), ev("BASE_URL")
 	script := func(name string) string { return brand.Dir + "/deploy/" + name }
 
 	orDefault := func(v, def string) string {
@@ -97,18 +97,18 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		ID: "push-candidate", Name: "Push candidate", Purpose: "Push the scanned image to the candidate repository",
 		Needs: []string{"image"}, PublishOnly: true,
 		Permissions: []string{"id-token:write"}, Identity: publish.Identity,
-		Env:     []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: "SF_REPOSITORY", Value: p.Repository + "-candidate"}},
+		Env:     []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: ev("REPOSITORY"), Value: p.Repository + "-candidate"}},
 		Outputs: []JobOutput{{Name: "ref", Step: "push"}},
 		Steps: append(append([]Step{step["download"]}, ciLogin...), Step{
 			ID: "push", Name: "Push candidate image", Kind: StepRun, Output: "candidate-ref.txt", OutputName: "ref",
 			Run: strings.Join([]string{
 				`docker load --input image.tar`,
-				`ref="$SF_REGISTRY/$SF_REPOSITORY:$SF_COMMIT"`,
-				`docker tag "$SF_IMAGE:$SF_COMMIT" "$ref"`,
+				`ref="$` + ev("REGISTRY") + `/$` + ev("REPOSITORY") + `:$` + ev("COMMIT") + `"`,
+				`docker tag "$` + ev("IMAGE") + `:$` + ev("COMMIT") + `" "$ref"`,
 				`docker push "$ref"`,
 				`# Read the digest back from the registry: local image IDs can differ from what was pushed.`,
 				`digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')`,
-				`echo "$SF_REGISTRY/$SF_REPOSITORY@$digest" > candidate-ref.txt`,
+				`echo "$` + ev("REGISTRY") + `/$` + ev("REPOSITORY") + `@$digest" > candidate-ref.txt`,
 				`echo "Candidate $(cat candidate-ref.txt)"`,
 			}, "\n"),
 		}),
@@ -122,7 +122,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		j := Job{
 			ID: "deploy-" + env, Name: "Deploy to " + title, Purpose: "Deploy the image by digest to " + title + " and smoke test it",
 			Needs: needs, PublishOnly: !verify, Environment: env,
-			Env: []EnvVar{{Name: "SF_IMAGE_REF", Output: refFrom}},
+			Env: []EnvVar{{Name: ev("IMAGE_REF"), Output: refFrom}},
 		}
 		checkout := Step{ID: "checkout", Name: "Check out deploy scripts", Kind: StepCheckout}
 		if gitops {
@@ -174,10 +174,12 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Steps = append(j.Steps,
 				Step{ID: "check-ref", Name: "Check the image comes from the release repository", Kind: StepRun, Run: strings.Join([]string{
 					`# Only released images (promoted by CI after DEV passed) may go further.`,
-					`case "$SF_IMAGE_REF" in`,
-					`  *.dkr.ecr.*.amazonaws.com/` + p.Repository + `@sha256:*) ;;`,
-					`  *) echo "Refusing $SF_IMAGE_REF: not a release image of ` + p.Repository + ` pinned by digest." >&2; exit 1 ;;`,
-					`esac`,
+					`# The registry must be ECR in ` + region + `: the next step sends it a login token.`,
+					`release_re=` + shellQuote(releaseRefPattern(region, p.Repository)),
+					`if [ "$(printf '%s\n' "$` + ev("IMAGE_REF") + `" | grep -Ex "$release_re")" != "$` + ev("IMAGE_REF") + `" ]; then`,
+					`  echo "Refusing $` + ev("IMAGE_REF") + `: not a release image of ` + p.Repository + ` in ECR (` + region + `), pinned by digest." >&2`,
+					`  exit 1`,
+					`fi`,
 					`test -s ` + brand.Dir + `/cosign.pub || { echo "` + brand.Dir + `/cosign.pub is missing: see ` + brand.Dir + `/NEXT_STEPS.md." >&2; exit 1; }`,
 				}, "\n")},
 				Step{ID: "registry-login", Name: "Log in to the release registry (pull only)", Kind: StepRun, Tool: "awscli", Run: strings.Join([]string{
@@ -185,26 +187,26 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 					`# CI account's release repository (cross-account pull).`,
 					`docker run --rm -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \`,
 					"  " + img("awscli") + ` ecr get-login-password \`,
-					`  | docker login --username AWS --password-stdin "${SF_IMAGE_REF%%/*}"`,
+					`  | docker login --username AWS --password-stdin "${` + ev("IMAGE_REF") + `%%/*}"`,
 				}, "\n")},
 				Step{ID: "verify", Name: "Verify signature (Cosign, public key in " + brand.Dir + "/cosign.pub)", Kind: StepRun, Tool: "cosign",
 					Gate: &Gate{Stage: "Signature (" + title + ")", Tool: "cosign", Rule: "image not signed with the release key", Enforce: true},
-					Run:  "# --insecure-ignore-tlog: images are signed without a public transparency log.\n" + verifyRun("verify", `  "$SF_IMAGE_REF" > /dev/null`)},
+					Run:  "# --insecure-ignore-tlog: images are signed without a public transparency log.\n" + verifyRun("verify", `  "$`+ev("IMAGE_REF")+`" > /dev/null`)},
 			)
 			if sbom {
 				j.Steps = append(j.Steps, Step{ID: "verify-sbom", Name: "Verify SBOM attestation (Cosign)", Kind: StepRun, Tool: "cosign",
 					Gate: &Gate{Stage: "SBOM attestation (" + title + ")", Tool: "cosign", Rule: "no signed SPDX SBOM", Enforce: true},
-					Run:  verifyRun("verify-attestation --type spdxjson", `  "$SF_IMAGE_REF" > /dev/null`)})
+					Run:  verifyRun("verify-attestation --type spdxjson", `  "$`+ev("IMAGE_REF")+`" > /dev/null`)})
 			}
 		}
 		if gitops {
-			source := EnvVar{Name: "SF_SOURCE_COMMIT", Context: CtxCommit}
+			source := EnvVar{Name: ev("SOURCE_COMMIT"), Context: CtxCommit}
 			if verify {
-				source = EnvVar{Name: "SF_SOURCE_COMMIT", Output: "release.commit"}
+				source = EnvVar{Name: ev("SOURCE_COMMIT"), Output: "release.commit"}
 			}
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Render manifests and commit them to " + cd.BranchPrefix + env, Kind: StepRun, Tool: "kustomize",
 				Env: []EnvVar{{Name: "GITHUB_TOKEN", Context: CtxToken}, source},
-				Run: `sh ` + script("gitops-deploy.sh") + " " + env + ` "$SF_IMAGE_REF"`})
+				Run: `sh ` + script("gitops-deploy.sh") + " " + env + ` "$` + ev("IMAGE_REF") + `"`})
 			if cd.SyncStatus {
 				j.Steps = append(j.Steps, Step{ID: "sync", Name: "Wait for " + cd.GitOpsTitle + " to report " + title + " healthy", Kind: StepRun, Tool: "jq",
 					Env:  []EnvVar{{Name: "GITHUB_TOKEN", Context: CtxToken}},
@@ -213,7 +215,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 		} else {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Amazon ECS", Kind: StepRun, Tool: "awscli",
-				Run: `sh ` + script("ecs-deploy.sh") + ` "$SF_IMAGE_REF"`})
+				Run: `sh ` + script("ecs-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
 		}
 		j.Steps = append(j.Steps, Step{ID: "smoke", Name: "Smoke test " + title, Kind: StepRun,
 			Run: `sh ` + script("smoke-test.sh") + " " + env})
@@ -232,8 +234,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		ID: "promote", Name: "Promote, sign and release", Purpose: "Copy the tested digest to the release repository, sign it, attest the SBOM",
 		Needs: []string{"push-candidate", "deploy-dev"}, PublishOnly: true,
 		Permissions: []string{"contents:read", "id-token:write"}, Identity: publish.Identity,
-		Env: []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: "SF_REPOSITORY", Value: p.Repository},
-			{Name: "SF_CANDIDATE", Output: "push-candidate.ref"}},
+		Env: []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: ev("REPOSITORY"), Value: p.Repository},
+			{Name: ev("CANDIDATE"), Output: "push-candidate.ref"}},
 		Steps: []Step{{ID: "checkout", Name: "Check out signing config", Kind: StepCheckout}},
 	}
 	if sbom {
@@ -242,13 +244,13 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	promote.Steps = append(promote.Steps, ciLogin...)
 	promote.Steps = append(promote.Steps, Step{ID: "copy", Name: "Copy candidate to release (same digest)", Kind: StepRun, Tool: "crane",
 		Run: strings.Join([]string{
-			`release="$SF_REGISTRY/$SF_REPOSITORY:$SF_COMMIT"`,
+			`release="$` + ev("REGISTRY") + `/$` + ev("REPOSITORY") + `:$` + ev("COMMIT") + `"`,
 			`# crane copies the manifest and layers as they are, so the digest cannot change.`,
 			`docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \`,
 			`  -v "$HOME/.docker:/dockercfg:ro" -e DOCKER_CONFIG=/dockercfg \`,
-			"  " + img("crane") + ` copy "$SF_CANDIDATE" "$release"`,
-			`digest="${SF_CANDIDATE#*@}"`,
-			`echo "$SF_REGISTRY/$SF_REPOSITORY@$digest" > image-ref.txt`,
+			"  " + img("crane") + ` copy "$` + ev("CANDIDATE") + `" "$release"`,
+			`digest="${` + ev("CANDIDATE") + `#*@}"`,
+			`echo "$` + ev("REGISTRY") + `/$` + ev("REPOSITORY") + `@$digest" > image-ref.txt`,
 			`echo "Released $(cat image-ref.txt)"`,
 		}, "\n")})
 	for _, s := range publish.Steps {
@@ -269,7 +271,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	release := Job{
 		ID: "release", Name: "Release to deploy", Purpose: "Take the release reference from CI, or from the person who started CD",
 		StartsCD: true, Permissions: []string{"actions:read"},
-		Env:     []EnvVar{{Name: "SF_INPUT_REF", Input: "image"}, {Name: "SF_RUN_REF", Context: CtxRef}},
+		Env:     []EnvVar{{Name: ev("INPUT_REF"), Input: "image"}, {Name: ev("RUN_REF"), Context: CtxRef}},
 		Outputs: []JobOutput{{Name: "ref", Step: "ref"}},
 		Steps: []Step{
 			{ID: "download", Name: "Get the release from the CI run", Kind: StepDownload, Artifact: "release-ref", With: map[string]string{"from": "trigger"}},
@@ -277,11 +279,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				`# Started by hand (for example to roll back): the image typed in. Each deploy job`,
 				`# checks it is a release image and verifies its signature before it deploys.`,
 				`# Only from ` + p.DefaultBranch + `: the deploy jobs run this branch's workflow and scripts.`,
-				`if [ -n "$SF_INPUT_REF" ] && [ "$SF_RUN_REF" != "refs/heads/` + p.DefaultBranch + `" ]; then`,
-				`  echo "Start CD from ` + p.DefaultBranch + `, not $SF_RUN_REF." >&2`,
+				`if [ -n "$` + ev("INPUT_REF") + `" ] && [ "$` + ev("RUN_REF") + `" != "refs/heads/` + p.DefaultBranch + `" ]; then`,
+				`  echo "Start CD from ` + p.DefaultBranch + `, not $` + ev("RUN_REF") + `." >&2`,
 				`  exit 1`,
 				`fi`,
-				`if [ -n "$SF_INPUT_REF" ]; then ref="$SF_INPUT_REF"; else ref=$(cat image-ref.txt); fi`,
+				`if [ -n "$` + ev("INPUT_REF") + `" ]; then ref="$` + ev("INPUT_REF") + `"; else ref=$(cat image-ref.txt); fi`,
 				`case "$ref" in`,
 				`  *@sha256:*) ;;`,
 				`  *) echo "Not pinned by digest: $ref" >&2; exit 1 ;;`,
@@ -294,10 +296,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	if gitops {
 		// The commit CI built: its manifests go to INT and PROD with its image.
 		// Started by hand, the current commit of the default branch.
-		release.Env = append(release.Env, EnvVar{Name: "SF_COMMIT", Context: CtxTriggerCommit})
+		release.Env = append(release.Env, EnvVar{Name: ev("COMMIT"), Context: CtxTriggerCommit})
 		release.Outputs = append(release.Outputs, JobOutput{Name: "commit", Step: "commit"})
 		release.Steps = append(release.Steps, Step{ID: "commit", Name: "Commit whose manifests are deployed", Kind: StepRun,
-			Output: "release-commit.txt", OutputName: "commit", Run: `printf '%s\n' "$SF_COMMIT" > release-commit.txt`})
+			Output: "release-commit.txt", OutputName: "commit", Run: `printf '%s\n' "$` + ev("COMMIT") + `" > release-commit.txt`})
 	}
 	deployInt := deployJob("int", "INT", true, []string{"release"}, "release.ref")
 	deployProd := deployJob("prod", "PROD", true, []string{"release", "deploy-int"}, "release.ref")
@@ -380,6 +382,15 @@ func smokeRule(cd *CD) string {
 		return "test command fails"
 	}
 	return ""
+}
+
+// releaseRefPattern matches a release image reference exactly (an extended
+// regular expression): an ECR registry in region, the release repository,
+// and a sha256 digest. The registry is checked before the deploy job logs in
+// to it, so a typed-in reference cannot send the login token elsewhere.
+func releaseRefPattern(region, repository string) string {
+	return `^[0-9]{12}\.dkr\.ecr\.` + regexp.QuoteMeta(region) + `\.amazonaws\.com/` +
+		regexp.QuoteMeta(repository) + `@sha256:[0-9a-f]{64}$`
 }
 
 // gitopsStatusContext is the commit status the controller sets on a deploy

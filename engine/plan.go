@@ -101,7 +101,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		return g
 	}
 
-	p.Env = []EnvVar{{Name: "SF_IMAGE", Value: p.ImageName}}
+	p.Env = []EnvVar{{Name: ev("IMAGE"), Value: p.ImageName}}
 
 	// Trivy downloads its vulnerability databases (OCI artifacts on ghcr.io)
 	// at run time; fetch them through the ghcr.io mirror too, if there is one.
@@ -222,10 +222,10 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			{ID: "checkout", Name: "Check out code", Kind: StepCheckout},
 			{ID: "build-image", Name: "Build image", Kind: StepRun, Run: strings.Join([]string{
 				`docker build --pull --file ` + shellQuote(dockerfile) + ` \`,
-				`  --label "org.opencontainers.image.revision=$SF_COMMIT" \`,
-				`  --tag "$SF_IMAGE:$SF_COMMIT" .`,
+				`  --label "org.opencontainers.image.revision=$` + ev("COMMIT") + `" \`,
+				`  --tag "$` + ev("IMAGE") + `:$` + ev("COMMIT") + `" .`,
 				`# Save the image so the publish job pushes exactly what was scanned.`,
-				`docker save "$SF_IMAGE:$SF_COMMIT" --output image.tar`,
+				`docker save "$` + ev("IMAGE") + `:$` + ev("COMMIT") + `" --output image.tar`,
 			}, "\n")},
 			{ID: "image-scan", Name: "Image scan (Trivy)", Kind: StepRun, Tool: "trivy",
 				Gate: gate("Image", "trivy", "vulnerabilities "+vulnRule+"; any embedded secret", enforce),
@@ -271,7 +271,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	publish := Job{
 		ID: "publish", Name: "Publish and sign", Purpose: "Push to registry, sign, attest SBOM",
 		Needs: []string{"image"}, PublishOnly: true,
-		Env:   []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: "SF_REPOSITORY", Value: p.Repository, Var: p.RepositoryVar}},
+		Env:   []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: ev("REPOSITORY"), Value: p.Repository, Var: p.RepositoryVar}},
 		Steps: []Step{{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"}},
 	}
 	if cloudAccess {
@@ -294,7 +294,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		if p.RepositoryVar != "" {
 			p.Variables = append(p.Variables, Variable{p.RepositoryVar, "Repository path in " + p.Registry + " the image is pushed to (for Harbor <project>/<name>; left blank in the settings)."})
 		}
-		publish.Env = append(publish.Env, EnvVar{Name: "SF_REGISTRY", Value: p.RegistryHost, Var: p.RegistryHostVar})
+		publish.Env = append(publish.Env, EnvVar{Name: ev("REGISTRY"), Value: p.RegistryHost, Var: p.RegistryHostVar})
 		publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to " + p.Registry + " (robot account)", Kind: StepRegistryLogin,
 			With: map[string]string{"login": "basic", "host": p.RegistryHost, "host_var": p.RegistryHostVar, "username_var": userVar, "password_secret": passSecret}})
 		p.Warnings = append(p.Warnings, fmt.Sprintf("%s login uses a long-lived robot account token (CI secret %s), not OIDC: limit it to push on %s, set an expiry and rotate it.", p.Registry, passSecret, repo))
@@ -302,12 +302,12 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	publish.Steps = append(publish.Steps, []Step{
 		{ID: "push", Name: "Push image", Kind: StepRun, Run: strings.Join([]string{
 			`docker load --input image.tar`,
-			`ref="$SF_REGISTRY/$SF_REPOSITORY:$SF_COMMIT"`,
-			`docker tag "$SF_IMAGE:$SF_COMMIT" "$ref"`,
+			`ref="$` + ev("REGISTRY") + `/$` + ev("REPOSITORY") + `:$` + ev("COMMIT") + `"`,
+			`docker tag "$` + ev("IMAGE") + `:$` + ev("COMMIT") + `" "$ref"`,
 			`docker push "$ref"`,
 			`# Read the digest back from the registry: local image IDs can differ from what was pushed.`,
 			`digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')`,
-			`echo "$SF_REGISTRY/$SF_REPOSITORY@$digest" > image-ref.txt`,
+			`echo "$` + ev("REGISTRY") + `/$` + ev("REPOSITORY") + `@$digest" > image-ref.txt`,
 			`echo "Published $(cat image-ref.txt)"`,
 		}, "\n")},
 	}...)
@@ -524,6 +524,10 @@ func semgrepRule(min string) string {
 }
 
 // shellQuote quotes a value for POSIX sh if it contains anything unusual.
+// ev names an environment variable that the generated steps set and read,
+// with the brand prefix (CI variables the team sets use the same prefix).
+func ev(name string) string { return brand.VarPrefix + "_" + name }
+
 func shellQuote(s string) string {
 	safe := true
 	for _, r := range s {

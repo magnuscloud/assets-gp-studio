@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Form, { type IChangeEvent } from "@rjsf/core";
 import validator from "./validator";
 import type { IconButtonProps } from "@rjsf/utils";
-import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type Info, type Preview, type Problem, type Sample, type SavedProject, type Schema } from "./api";
+import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type FileView, type Info, type Preview, type Problem, type Sample, type SavedProject, type Schema } from "./api";
 import Architecture from "./Architecture";
 import Files from "./Files";
 import CodeView from "./CodeView";
@@ -43,6 +43,7 @@ export default function App() {
   const [preview, setPreview] = useState<Preview>();
   const [approved, setApproved] = useState(false);
   const [result, setResult] = useState<ApplyResult>();
+  const [overwriteEdited, setOverwriteEdited] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -133,6 +134,7 @@ export default function App() {
     setPreview(undefined);
     setApproved(false);
     setResult(undefined);
+    setOverwriteEdited(false);
   };
 
   const confirmDiscard = () => !dirty || window.confirm("You have unsaved changes. Discard them?");
@@ -340,7 +342,7 @@ export default function App() {
   });
 
   const runApply = () => run(async () => {
-    const r = await api.apply(config, current);
+    const r = await api.apply(config, current, overwriteEdited);
     if (!r.ok) {
       setProblems(r.problems ?? []);
       setPage(firstPageWithProblems(r.problems ?? []));
@@ -361,7 +363,9 @@ export default function App() {
   const pgData = useMemo(() => (pg ? Object.fromEntries(pg.keys.filter((k) => config[k] !== undefined).map((k) => [k, config[k]])) : {}), [pg, config]);
   const pgErrors = useMemo(() => (pg && checked.has(pg.id) ? toErrorSchema(problemsIn(problems, pg, page === 0)) : {}), [pg, checked, problems, page]);
   const full = useMemo(() => (schema ? withDefaults(schema, config) : {}), [schema, config]);
-  const pending = (preview?.files ?? []).filter((f) => f.status === "create" || f.status === "update").length;
+  const willChange = (f: FileView) => f.status === "create" || f.status === "update" || f.status === "remove" || (f.status === "edited" && overwriteEdited);
+  const pending = (preview?.files ?? []).filter(willChange).length;
+  const edited = (preview?.files ?? []).filter((f) => f.status === "edited");
   const canGo = (v: View) => v === "settings" || (v === "architecture" && !!preview?.ok) || ((v === "files" || v === "apply") && approved && !!preview?.ok);
 
   const d = info?.detection;
@@ -573,7 +577,7 @@ export default function App() {
             <Files files={preview.files} />
             <div className="actions">
               <button onClick={() => setView("architecture")}>Back to architecture</button>
-              <button className="primary" disabled={pending === 0} onClick={() => setView("apply")}>{pending ? `Review and apply ${pending} changes` : "Nothing to change"}</button>
+              <button className="primary" disabled={pending === 0 && edited.length === 0} onClick={() => setView("apply")}>{pending ? `Review and apply ${pending} changes` : edited.length ? "Review edited files" : "Nothing to change"}</button>
             </div>
           </>
         )}
@@ -590,15 +594,28 @@ export default function App() {
                   </p>
                 ) : (
                   <p>
-                    This writes <b>{pending}</b> files into <code>{preview.dir ?? d?.dir}</code>. Existing files you own (such as the exceptions list) are never overwritten.
+                    This changes <b>{pending}</b> files in <code>{preview.dir ?? d?.dir}</code>. Existing files you own (such as the exceptions list) are never overwritten.
                     Nothing is committed or pushed.
                   </p>
                 )}
                 <ul className="plain">
-                  {preview.files.filter((f) => f.status === "create" || f.status === "update").map((f) => (
-                    <li key={f.path}><span className={`mark st-${f.status}`}>{f.status === "create" ? "+" : "~"}</span> <code>{f.path}</code></li>
+                  {preview.files.filter(willChange).map((f) => (
+                    <li key={f.path}>
+                      <span className={`mark st-${f.status}`}>{f.status === "create" ? "+" : f.status === "remove" ? "-" : "~"}</span> <code>{f.path}</code>
+                      {f.status === "remove" && <span className="muted small"> deleted: no longer generated</span>}
+                    </li>
                   ))}
                 </ul>
+                {!BROWSER_EDITION && edited.length > 0 && (
+                  <div className="warnings">
+                    <p>
+                      {edited.length === 1 ? "One generated file was" : `${edited.length} generated files were`} changed by hand since the last apply
+                      and {edited.length === 1 ? "is" : "are"} kept as {edited.length === 1 ? "it is" : "they are"}: {edited.map((f, i) => <span key={f.path}>{i ? ", " : ""}<code>{f.path}</code></span>)}.
+                      The Files step shows what would change.
+                    </p>
+                    <label><input type="checkbox" checked={overwriteEdited} onChange={(e) => setOverwriteEdited(e.target.checked)} /> Overwrite {edited.length === 1 ? "it" : "them"} with the generated version</label>
+                  </div>
+                )}
                 <div className="actions">
                   <button onClick={() => setView("files")}>Back to files</button>
                   <button className="primary" disabled={busy} onClick={runApply}>{busy ? "Preparing…" : BROWSER_EDITION ? "Download ZIP" : "Write files"}</button>
@@ -606,8 +623,12 @@ export default function App() {
               </>
             ) : (
               <>
-                <div className="ok" role="status">{BROWSER_EDITION ? <>✔ Saved <code>{result.written[0]}</code> to {result.dir}. Unpack it into your repository root.</> : <>✔ Wrote {result.written.length} files to <code>{result.dir}</code>.</>}</div>
-                <ul className="plain">{result.written.map((w) => <li key={w}><code>{w}</code></li>)}</ul>
+                <div className="ok" role="status">{BROWSER_EDITION ? <>✔ Saved <code>{result.written[0]}</code> to {result.dir}. Unpack it into your repository root.</> : <>✔ Wrote {result.written.length} files to <code>{result.dir}</code>{result.removed?.length ? <>, removed {result.removed.length}</> : null}{result.kept?.length ? <>, kept {result.kept.length} edited by hand</> : null}.</>}</div>
+                <ul className="plain">
+                  {result.written.map((w) => <li key={w}><code>{w}</code></li>)}
+                  {(result.removed ?? []).map((w) => <li key={w}><span className="mark st-remove">-</span> <code>{w}</code></li>)}
+                  {(result.kept ?? []).map((w) => <li key={w}><span className="mark st-edited">!</span> <code>{w}</code> <span className="muted small">kept as you edited it</span></li>)}
+                </ul>
                 <h3>Next steps</h3>
                 <CodeView path="NEXT_STEPS.md" content={(preview.files.find((f) => f.path.endsWith("NEXT_STEPS.md"))?.content ?? "").replace(/^<!--[\s\S]*?-->\n/, "")} />
                 <div className="actions">

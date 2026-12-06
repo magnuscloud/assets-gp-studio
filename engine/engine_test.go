@@ -955,3 +955,39 @@ func TestConfigFileKeepsEverySection(t *testing.T) {
 		}
 	}
 }
+
+// Turning the deploy off removes the CD workflow and deploy scripts the last
+// run wrote, so a pipeline nobody asked for cannot keep deploying.
+func TestApplyRemovesFilesOfAModuleTurnedOff(t *testing.T) {
+	cfg, err := os.ReadFile(filepath.Join(casesDir, "gha-java-ecs", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	apply := func(cfgYAML string) engine.Applied {
+		files, err := generate(t, cfgYAML).WithSettings()
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := engine.Apply(root, files, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	apply(string(cfg))
+	off, _, _ := strings.Cut(string(cfg), "\ndeploy:")
+	off += "\ndeploy:\n  target: none\n"
+	a := apply(off)
+	want := []string{".github/workflows/gpstudio-cd.yml", ".gpstudio/deploy/ecs-deploy.sh", ".gpstudio/deploy/smoke-test.sh"}
+	sort.Strings(a.Removed)
+	if strings.Join(a.Removed, " ") != strings.Join(want, " ") {
+		t.Fatalf("removed %v, want %v", a.Removed, want)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".gpstudio", "deploy")); !os.IsNotExist(err) {
+		t.Errorf(".gpstudio/deploy left behind: %v", err)
+	}
+	if a := apply(off); len(a.Written)+len(a.Removed)+len(a.Kept) != 0 {
+		t.Errorf("second apply not a no-op: %+v", a)
+	}
+}

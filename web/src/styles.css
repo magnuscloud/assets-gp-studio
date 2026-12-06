@@ -156,6 +156,8 @@ section .error { margin: 0 0 12px; }
 .st-create { color: var(--accent); } .badge.st-create { background: var(--add); }
 .st-update { color: #1d4ed8; } .badge.st-update { background: #e3ecff; }
 .st-unchanged, .st-keep { color: var(--muted); }
+.st-edited, .st-stale { color: var(--warn); } .badge.st-edited, .badge.st-stale { background: var(--warn-bg); }
+.st-remove { color: var(--fail); } .badge.st-remove { background: var(--del); }
 .viewer { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
 .tabs { display: flex; gap: 4px; align-items: center; padding: 6px; border-bottom: 1px solid var(--line); background: #fafbfc; }
 .tabs button { padding: 4px 10px; }

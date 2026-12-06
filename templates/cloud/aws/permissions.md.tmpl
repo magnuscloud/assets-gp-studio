@@ -266,6 +266,13 @@ Permissions policy (one service; replace the cluster, service and role names):
       "Resource": "*"
     },
     {
+      "Sid": "TagNewRevisions",
+      "Effect": "Allow",
+      "Action": "ecs:TagResource",
+      "Resource": "arn:aws:ecs:[[ $root.Cloud.region ]]:[[ $acct ]]:task-definition/*",
+      "Condition": { "StringEquals": { "ecs:CreateAction": "RegisterTaskDefinition" } }
+    },
+    {
       "Sid": "PassOnlyTheServiceRoles",
       "Effect": "Allow",
       "Action": "iam:PassRole",
@@ -301,7 +308,9 @@ signature enforcement) is in `[[ .Brand.Dir ]]/kubernetes-setup.md`.
 
 `ecs:DescribeTaskDefinition` and `ecs:RegisterTaskDefinition` do not support
 resource-level permissions, so they need `"*"`. Registering a revision changes
-nothing until `UpdateService`, which is limited to the one service.
+nothing until `UpdateService`, which is limited to the one service. Each new
+revision copies the running revision's tags, which needs `ecs:TagResource`
+(allowed only while registering a task definition).
 
 The infrastructure code that owns each service must ignore changes to the
 service's task definition (for Terraform: `lifecycle { ignore_changes = [task_definition] }`

@@ -7,7 +7,7 @@
 # [[ .P.CD.GitOpsTitle ]] applies that branch in the environment's cluster; this script never
 # talks to a cluster. Writes the new commit's ID to deploy-commit.txt.
 #
-# Reads GITHUB_TOKEN (the run's own token, contents: write), SF_SOURCE_COMMIT
+# Reads GITHUB_TOKEN (the run's own token, contents: write), [[ .Brand.VarPrefix ]]_SOURCE_COMMIT
 # (the commit whose manifests are rendered) and the standard GitHub Actions
 # variables GITHUB_REPOSITORY, GITHUB_SERVER_URL and GITHUB_RUN_ID.
 set -eu
@@ -25,7 +25,7 @@ esac
 token="${GITHUB_TOKEN:?GITHUB_TOKEN is not set}"
 repository="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
 server="${GITHUB_SERVER_URL:-https://github.com}"
-source_commit="${SF_SOURCE_COMMIT:?SF_SOURCE_COMMIT is not set}"
+source_commit="${[[ .Brand.VarPrefix ]]_SOURCE_COMMIT:?[[ .Brand.VarPrefix ]]_SOURCE_COMMIT is not set}"
 manifests=[[ shq .P.CD.ManifestsDir ]]
 image_name=[[ shq .P.CD.ImageName ]]
 branch=[[ shq .P.CD.BranchPrefix ]]"$environment"

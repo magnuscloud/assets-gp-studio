@@ -49,6 +49,7 @@ type initOpts struct {
 	dryRun  bool
 	yes     bool
 	archOut string
+	force   bool
 }
 
 func newInit() *cobra.Command {
@@ -69,6 +70,7 @@ func newInit() *cobra.Command {
 	f.StringVarP(&o.dir, "dir", "d", "", "output directory to write into, created if missing (default "+brand.OutputDir+"/<project name>)")
 	f.BoolVar(&o.dryRun, "dry-run", false, "show architecture, file tree and diff; write nothing")
 	f.BoolVarP(&o.yes, "yes", "y", false, "do not ask for confirmation (non-interactive)")
+	f.BoolVar(&o.force, "overwrite-edited", false, "also overwrite generated files that were changed by hand since the last run")
 	f.StringVar(&o.archOut, "arch-out", "", "also write the architecture view to this file (.md = Mermaid, .drawio = draw.io, otherwise text)")
 	return cmd
 }
@@ -124,7 +126,7 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 	if err != nil {
 		return err
 	}
-	pending := printTree(out, changes)
+	pending := printTree(out, changes, o.force)
 	for _, n := range engine.LegacyNotes(o.dir) {
 		fmt.Fprintln(out, "Note: "+n)
 	}
@@ -145,11 +147,18 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 		fmt.Fprintln(out, "Stopped. Nothing was written.")
 		return nil
 	}
-	written, err := engine.Apply(o.dir, files)
+	applied, err := engine.Apply(o.dir, files, o.force)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "Wrote %d files. Next: read %s/NEXT_STEPS.md\n", len(written), brand.Dir)
+	msg := fmt.Sprintf("Wrote %d files", len(applied.Written))
+	if n := len(applied.Removed); n > 0 {
+		msg += fmt.Sprintf(", removed %d", n)
+	}
+	if n := len(applied.Kept); n > 0 {
+		msg += fmt.Sprintf(", kept %d edited by hand", n)
+	}
+	fmt.Fprintf(out, "%s. Next: read %s/NEXT_STEPS.md\n", msg, brand.Dir)
 	return nil
 }
 
@@ -168,16 +177,33 @@ func writeArch(res *engine.Result, path string) error {
 	return os.WriteFile(path, content, 0o644)
 }
 
-func printTree(out io.Writer, changes []engine.Change) int {
-	marks := map[string]string{engine.Create: "+", engine.Update: "~", engine.Unchanged: "=", engine.KeepSeed: "="}
-	notes := map[string]string{engine.Create: "create", engine.Update: "update", engine.Unchanged: "unchanged", engine.KeepSeed: "yours, kept"}
-	pending := 0
+func printTree(out io.Writer, changes []engine.Change, overwriteEdited bool) int {
+	marks := map[string]string{engine.Create: "+", engine.Update: "~", engine.Unchanged: "=", engine.KeepSeed: "=",
+		engine.Edited: "!", engine.Remove: "-", engine.Stale: "!"}
+	notes := map[string]string{engine.Create: "create", engine.Update: "update", engine.Unchanged: "unchanged", engine.KeepSeed: "yours, kept",
+		engine.Edited: "edited by hand, kept (--overwrite-edited replaces it)", engine.Remove: "remove (no longer generated)",
+		engine.Stale: "no longer generated, but edited by hand: kept, delete it if unused"}
+	if overwriteEdited {
+		marks[engine.Edited], notes[engine.Edited] = "~", "edited by hand, overwrite"
+	}
+	pending, edited := 0, 0
 	fmt.Fprintln(out, "Files:")
 	for _, c := range changes {
 		fmt.Fprintf(out, "  %s %-48s %s\n", marks[c.Status], c.Path, notes[c.Status])
-		if c.Status == engine.Create || c.Status == engine.Update {
+		if c.Pending(overwriteEdited) {
 			pending++
 		}
+		if c.Status == engine.Edited && !overwriteEdited {
+			edited++
+		}
+	}
+	if edited > 0 {
+		what := fmt.Sprintf("%d generated files were changed by hand since the last run and are", edited)
+		if edited == 1 {
+			what = "1 generated file was changed by hand since the last run and is"
+		}
+		fmt.Fprintf(out, "\n%s kept as is.\n"+
+			"Move the change into %s.yaml if a setting covers it, or re-run with --overwrite-edited.\n", what, brand.Command)
 	}
 	fmt.Fprintln(out)
 	return pending

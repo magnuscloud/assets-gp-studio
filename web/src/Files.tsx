@@ -2,8 +2,16 @@ import { useState } from "react";
 import type { FileView } from "./api";
 import CodeView, { DiffView } from "./CodeView";
 
-const LABEL: Record<FileView["status"], string> = { create: "new", update: "changed", unchanged: "unchanged", keep: "yours, kept" };
-const MARK: Record<FileView["status"], string> = { create: "+", update: "~", unchanged: "=", keep: "=" };
+const LABEL: Record<FileView["status"], string> = {
+  create: "new", update: "changed", unchanged: "unchanged", keep: "yours, kept",
+  edited: "edited by hand", remove: "removed", stale: "no longer generated",
+};
+const MARK: Record<FileView["status"], string> = { create: "+", update: "~", unchanged: "=", keep: "=", edited: "!", remove: "-", stale: "!" };
+const NOTE: Partial<Record<FileView["status"], string>> = {
+  edited: "Changed by hand since GP Studio last wrote it, so it is kept. The Apply step can overwrite it.",
+  remove: "No longer generated (a setting turned it off) and unchanged since, so applying deletes it.",
+  stale: "No longer generated, but changed by hand, so it is kept. Delete it if it is no longer used.",
+};
 
 export default function Files({ files }: { files: FileView[] }) {
   const [sel, setSel] = useState(files.find((f) => f.path.startsWith(".github/"))?.path ?? files[0]?.path);
@@ -16,7 +24,9 @@ export default function Files({ files }: { files: FileView[] }) {
     <section aria-label="Files">
       <h2>Files</h2>
       <p className="muted">
-        {counts.create ?? 0} new · {counts.update ?? 0} changed · {(counts.unchanged ?? 0) + (counts.keep ?? 0)} unchanged.
+        {counts.create ?? 0} new · {counts.update ?? 0} changed · {(counts.unchanged ?? 0) + (counts.keep ?? 0)} unchanged
+        {counts.remove ? ` · ${counts.remove} to remove` : ""}
+        {counts.edited || counts.stale ? ` · ${(counts.edited ?? 0) + (counts.stale ?? 0)} edited by hand, kept` : ""}.
         Nothing is written until you apply.
       </p>
       <div className="files">
@@ -38,8 +48,9 @@ export default function Files({ files }: { files: FileView[] }) {
               </button>
               <button onClick={() => navigator.clipboard.writeText(file.content).then(() => setCopied(file.path), () => setCopied(""))}>{copied === file.path ? "Copied" : "Copy"}</button>
               {file.seed && <span className="muted small">This file is yours: created once, never overwritten.</span>}
+              {NOTE[file.status] && <span className="muted small">{NOTE[file.status]}</span>}
             </div>
-            {tab === "diff" && file.diff ? <DiffView diff={file.diff} /> : <CodeView path={file.path} content={file.content} />}
+            {(tab === "diff" || !file.content) && file.diff ? <DiffView diff={file.diff} /> : <CodeView path={file.path} content={file.content} />}
           </div>
         )}
       </div>

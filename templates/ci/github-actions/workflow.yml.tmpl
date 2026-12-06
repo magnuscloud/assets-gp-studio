@@ -30,7 +30,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  SF_COMMIT: ${{ github.sha }}
+  [[ .Brand.VarPrefix ]]_COMMIT: ${{ github.sha }}
 [[- range .P.Env ]]
   [[ .Name ]]: [[ if .Var ]]${{ vars.[[ .Var ]] }}[[ else ]][[ quote .Value ]][[ end ]]
 [[- end ]]

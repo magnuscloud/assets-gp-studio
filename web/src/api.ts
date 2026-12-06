@@ -81,9 +81,11 @@ export interface Pipeline {
   Warnings: string[] | null;
 }
 
-export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep"; seed: boolean; content: string; diff?: string }
+/** edited: changed by hand since the last apply (kept unless overwritten). remove: no longer generated, deleted on apply.
+ * stale: no longer generated but edited by hand, so kept. */
+export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep" | "edited" | "remove" | "stale"; seed: boolean; content: string; diff?: string }
 export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; drawio?: string; pipeline?: Pipeline; dir?: string; files?: FileView[]; notes?: string[] }
-export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; dir: string }
+export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; removed?: string[]; kept?: string[]; dir: string }
 export interface SavedProject { name: string; dir: string; summary?: string; updated?: string; no_settings?: boolean }
 /** ok=false: nothing saved, problems say why. ok=true: saved; problems must still be fixed before generating. */
 export interface SaveResult { ok: boolean; problems: Problem[]; file?: string }
@@ -96,7 +98,9 @@ const serverApi = {
   schema: (config: Config) => call<Schema>("POST", "/api/schema", { config }),
   preview: (config: Config) => call<Preview>("POST", "/api/preview", { config }),
   /** original: the name the project was opened or last saved under; "" for a new project. */
-  apply: (config: Config, original: string) => call<ApplyResult>("POST", "/api/apply", { config, original, architecture_approved: true }),
+  /** overwriteEdited: also replace generated files that were changed by hand since the last apply. */
+  apply: (config: Config, original: string, overwriteEdited = false) =>
+    call<ApplyResult>("POST", "/api/apply", { config, original, architecture_approved: true, overwrite_edited: overwriteEdited }),
   projects: () => call<{ projects: SavedProject[] }>("GET", "/api/projects").then((r) => r.projects),
   /** recovered: the project had no settings file; modules were read from its lock file. */
   load: (name: string) => call<{ config: Config; recovered?: boolean }>("POST", "/api/load", { name }),
