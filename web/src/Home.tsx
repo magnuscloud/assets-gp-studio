@@ -34,11 +34,8 @@ const when = (iso?: string) => {
 
 /** Start page: new project, saved projects, starting settings. */
 export default function Home({ name, available, features, tips, steps, fill, comingNext, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
-  // The guide is open for first-time users (no projects yet) and folded once
-  // there are projects, until the user opens or closes it themselves.
-  const [aboutChoice, setAboutChoice] = useState<boolean | null>(null);
-  const aboutOpen = aboutChoice ?? projects.length === 0;
-  const setAboutOpen = (open: boolean) => { if (open !== aboutOpen) setAboutChoice(open); };
+  // The guide starts folded; the user opens it when they want it.
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   return (
     <section className="home" aria-label="Start">
