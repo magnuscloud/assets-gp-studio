@@ -1,0 +1,106 @@
+GP Studio architecture: billing-api                                        template set 0.15.0
+────────────────────────────────────────────────────────────────────────────
+CI   GitHub Actions · .NET (C#) · dotnet 8.0
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: contents:read, no cloud access
+   • Set up .NET 8.0
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: contents:read, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: contents:read, no cloud access
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 4 Push candidate  (after image)  [main only]
+   permissions: id-token:write, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Log in to Amazon ECR
+   • Push candidate image
+   │
+ 5 Deploy to DEV  (after push-candidate)  [main only]  [environment dev]
+   permissions: contents:write, statuses:read, no cloud access
+   • Render manifests and commit them to … kustomize v5.8.3
+   • Wait for Flux to report DEV healthy   jq 1.8.2          gate: not synced and healthy within 15 minutes = FAIL
+   • Smoke test DEV                                          gate: GET /health not 200 = FAIL
+   │
+ 6 Promote, sign and release  (after push-candidate, deploy-dev)  [main only]
+   permissions: contents:read, id-token:write, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Log in to Amazon ECR
+   • Copy candidate to release (same dige… crane v0.22.1
+   • Sign image (Cosign, AWS KMS key)      cosign v3.1.1
+   • Attest SBOM (Cosign)                  cosign v3.1.1
+
+CD   GP Studio CD, a separate workflow: after a successful CI run on a push to main, or by hand
+     deploys the released digest to INT, then PROD; never builds
+     GitOps: commits rendered manifests to gpstudio-deploy/<env>; Flux applies them. No cluster credentials in CI or CD.
+
+ 1 Release to deploy
+   permissions: actions:read, no cloud access
+   • Release reference
+   • Commit whose manifests are deployed
+   │
+ 2 Deploy to INT  (after release)  [environment int, approval]
+   permissions: contents:read, statuses:read, id-token:write, assumes deploy-int
+   • Log in to AWS as the INT deploy role…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… awscli 2.43.3
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Get a push token from the deploy Git…
+   • Render manifests and commit them to … kustomize v5.8.3
+   • Wait for Flux to report INT healthy   jq 1.8.2          gate: not synced and healthy within 15 minutes = FAIL
+   • Smoke test INT                                          gate: GET /health not 200 = FAIL
+   │
+ 3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
+   permissions: contents:read, statuses:read, id-token:write, assumes deploy-prod
+   • Log in to AWS as the PROD deploy rol…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… awscli 2.43.3
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Get a push token from the deploy Git…
+   • Render manifests and commit them to … kustomize v5.8.3
+   • Wait for Flux to report PROD healthy  jq 1.8.2          gate: not synced and healthy within 15 minutes = FAIL
+   • Smoke test PROD                                         gate: GET /health not 200 = FAIL
+
+Output
+   Candidate image  billing/api-candidate in Amazon ECR, deployed to DEV by digest; not signed
+   Release image    billing/api in Amazon ECR: the same digest, copied after DEV passed; deployed to INT and PROD by CD
+   SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
+   Deploy branches  gpstudio-deploy/dev, gpstudio-deploy/int, gpstudio-deploy/prod in this repository: the rendered manifests of each deploy, one commit each; Flux applies them
+   Signature        Cosign, key in AWS KMS (alias/gpstudio-cosign), no public transparency log
+
+Identities
+   ci-push (AWS IAM role), used by: push-candidate, promote
+     trust: OIDC: example-org/billing-api, branch main only
+     can:   ecr:GetAuthorizationToken; ECR push to repositories billing/api-candidate and billing/api; kms:Sign, kms:GetPublicKey on alias/gpstudio-cosign
+   deploy-int (AWS IAM role (INT account)), used by: deploy-int
+     trust: OIDC: example-org/billing-api, GitHub environment int only
+     can:   ECR pull from billing/api (release; cross-account if needed), to verify the signature; no cluster access: Flux deploys
+   deploy-prod (AWS IAM role (PROD account)), used by: deploy-prod
+     trust: OIDC: example-org/billing-api, GitHub environment prod only
+     can:   ECR pull from billing/api (release; cross-account if needed), to verify the signature; no cluster access: Flux deploys
+
+CI variables to set (not secrets)
+   GPSTUDIO_AWS_CI_ROLE_ARN
+
+Deploy environments (variables are set on each, not in the repository)
+   dev   CI, no approval, no cloud role, branch gpstudio-deploy/dev
+         GPSTUDIO_BASE_URL
+   int   CD, required reviewers, role deploy-int, branch gpstudio-deploy/int
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_BASE_URL, GPSTUDIO_DEPLOY_APP_CLIENT_ID
+   prod  CD, required reviewers, role deploy-prod, branch gpstudio-deploy/prod
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_BASE_URL, GPSTUDIO_DEPLOY_APP_CLIENT_ID
+────────────────────────────────────────────────────────────────────────────
+Files: 13 generated, 9 user-owned (created once, never overwritten)

@@ -1,0 +1,19 @@
+# Starter sample: an ASP.NET Core service (.NET 10) on a chiseled runtime
+# image, pushed to Amazon ECR, signed with a KMS key and deployed to ECS:
+# DEV from CI, then INT and PROD behind approvals. Fake data only.
+project:
+  name: invoicing-api
+ci:
+  system: github-actions
+  repository: example-org/invoicing-api
+language:
+  id: dotnet
+  project: src/Invoicing.Api/Invoicing.Api.csproj
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+deploy:
+  target: ecs
+  container: app

@@ -70,6 +70,8 @@ func Detect(dir string) (*Detection, error) {
 	switch {
 	case exists("pom.xml"):
 		d.Language = "java-maven"
+	case exists("build.gradle") || exists("build.gradle.kts"):
+		d.Language = "java-gradle"
 	case exists("package.json"):
 		d.Language = "node"
 	case exists("uv.lock"):
@@ -78,6 +80,8 @@ func Detect(dir string) (*Detection, error) {
 		d.Language = "python-pip"
 	case exists("go.mod"):
 		d.Language = "go"
+	case hasRootFile(abs, "*.sln", "*.slnx", "*.csproj"):
+		d.Language = "dotnet"
 	}
 	d.HasDockerfile = exists("Dockerfile")
 
@@ -309,4 +313,14 @@ func plainNumber(v any) any {
 
 func isSelector(k string) bool {
 	return k == "system" || k == "id" || k == "provider" || k == "type" || k == "name" || k == "target"
+}
+
+// hasRootFile reports whether dir holds a file matching any of the patterns.
+func hasRootFile(dir string, patterns ...string) bool {
+	for _, p := range patterns {
+		if m, _ := filepath.Glob(filepath.Join(dir, p)); len(m) > 0 {
+			return true
+		}
+	}
+	return false
 }

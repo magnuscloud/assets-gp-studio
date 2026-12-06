@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.14.0
+template_set: 0.15.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -11,10 +11,12 @@ modules:
     azure-devops: ci/azure-devops
   language:
     java-maven: lang/java-maven
+    java-gradle: lang/java-gradle
     node: lang/node
     go: lang/go
     python-pip: lang/python-pip
     python-uv: lang/python-uv
+    dotnet: lang/dotnet
   cloud:
     aws: cloud/aws
   registry:
@@ -159,12 +161,6 @@ roadmap:
     section: ci
     id: jenkins
   - text: "Python with Poetry"
-  - text: "Java with Gradle (Groovy or Kotlin DSL)"
-    section: language
-    id: java-gradle
-  - text: ".NET (C#)"
-    section: language
-    id: dotnet
   - text: "Kubernetes (GitOps) deploys from GitLab CI, Azure DevOps and Jenkins"
   - text: Deploy to AWS Lambda
     section: deploy
@@ -196,6 +192,12 @@ samples:
   - id: go-eks-argocd
     title: Go service to EKS with Argo CD
     text: "A static Go binary on distroless, signed in Amazon ECR, promoted through the environments by GitOps commits."
+  - id: dotnet-ecs
+    title: .NET service to Amazon ECS
+    text: "ASP.NET Core on a chiseled runtime image (no shell, non-root), every scan, signed image, DEV from CI, then INT and PROD."
+  - id: gradle-gitlab-ecs
+    title: Gradle on GitLab CI to Amazon ECS
+    text: "A Java service built with the Gradle wrapper on GitLab, signed in Amazon ECR, DEV from CI, then INT and PROD as manual jobs."
   - id: node-web-aws
     title: Node.js web app on AWS
     text: "Blocks only critical findings and runs the OWASP Top 10 rules: a common first gate for web apps."

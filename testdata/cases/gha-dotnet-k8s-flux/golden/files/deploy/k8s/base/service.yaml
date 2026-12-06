@@ -1,0 +1,16 @@
+# Starter Service, created once by GP Studio; yours to change.
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-api
+  namespace: billing-api
+  labels:
+    app.kubernetes.io/name: billing-api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: billing-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

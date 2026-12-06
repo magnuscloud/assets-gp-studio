@@ -403,10 +403,11 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 		"groovyGString": func(v string) string {
 			return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v) + `"`
 		},
-		"trim":    strings.TrimSpace,
-		"pathDir": path.Dir,
-		"fail":    func(msg string) (string, error) { return "", fmt.Errorf("%s", msg) },
-		"upper":   strings.ToUpper,
+		"trim":     strings.TrimSpace,
+		"pathDir":  path.Dir,
+		"pathBase": path.Base,
+		"fail":     func(msg string) (string, error) { return "", fmt.Errorf("%s", msg) },
+		"upper":    strings.ToUpper,
 		// quote renders a YAML double-quoted string.
 		"quote": func(v any) string { b, _ := json.Marshal(fmt.Sprint(v)); return string(b) },
 		"perm":  func(s string) string { k, v, _ := strings.Cut(s, ":"); return k + ": " + v },

@@ -1,0 +1,18 @@
+# .NET service on GitLab CI with an ECS deploy.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: billing-api
+ci:
+  system: gitlab-ci
+  repository: example-group/billing-api
+language:
+  id: dotnet
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: billing/api
+deploy:
+  target: ecs
+  container: api

@@ -1,0 +1,20 @@
+# Java service built with Gradle on GitHub Actions, with an ECS deploy.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: orders-api
+ci:
+  system: github-actions
+  repository: example-org/orders-api
+language:
+  id: java-gradle
+  java_version: 25
+  jar_path: build/libs/orders-api.jar
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: orders/api
+deploy:
+  target: ecs
+  container: api

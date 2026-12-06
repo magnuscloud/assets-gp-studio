@@ -1,0 +1,21 @@
+# No HEALTHCHECK: distroless images have no shell or curl to run one; the
+# orchestrator (ECS, Kubernetes) performs health checks instead.
+#checkov:skip=CKV_DOCKER_2:Health checks are done by the orchestrator.
+# Multi-stage build: the JDK and Gradle stay in the build stage, the runtime
+# image has only the JRE and the app. Base images are pinned by digest (see tools.yaml).
+FROM [[ baseImage "build" ]] AS build
+WORKDIR /src
+# The wrapper and build scripts first, so dependencies are cached as a layer.
+COPY gradlew settings.gradle* build.gradle* gradle.properties* ./
+COPY gradle ./gradle
+RUN ./gradlew --no-daemon dependencies > /dev/null
+COPY . .
+RUN ./gradlew --no-daemon assemble
+
+# Distroless: no shell or package manager, runs as non-root (uid 65532).
+FROM [[ baseImage "runtime" ]]
+WORKDIR /app
+COPY --from=build /src/[[ .Lang.jar_path ]] /app/app.jar
+USER nonroot
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]

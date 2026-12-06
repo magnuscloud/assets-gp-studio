@@ -1,0 +1,19 @@
+# Java service built with Gradle on Jenkins, with an ECS deploy.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: orders-api
+ci:
+  system: jenkins
+  repository: orders/orders-api
+  jenkins_url: https://jenkins.example.com
+language:
+  id: java-gradle
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: orders/api
+deploy:
+  target: ecs
+  container: api

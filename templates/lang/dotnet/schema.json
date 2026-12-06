@@ -1,0 +1,12 @@
+{
+  "properties": {
+    "dotnet_version": {"title": ".NET version", "description": "Long-term support releases.", "type": "string", "enum": ["8.0", "10.0"], "default": "10.0"},
+    "project": {
+      "title": "Project to publish",
+      "description": "The .csproj of the service, relative to the repo root. The image runs the DLL of the same name.",
+      "type": "string",
+      "default": "src/App/App.csproj",
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_./-]*\\.csproj$"
+    }
+  }
+}

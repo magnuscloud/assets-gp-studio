@@ -1,0 +1,38 @@
+id: java-gradle
+kind: language
+version: 0.1.0
+title: Java (Gradle)
+runtime: java
+toolchain:
+  label: Java
+  version: "{{language.java_version}}"
+  dependabot: gradle
+  check: [java -version, ./gradlew --version]
+  notes:
+    - "The Gradle wrapper (`gradlew`, `gradle/wrapper/`) committed at the repository root; the build runs `./gradlew build`. Set `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties` so the wrapper checks the Gradle it downloads, and review any change to `gradle-wrapper.jar` (on GitHub, `gradle/actions/wrapper-validation` checks it against Gradle's published checksums)."
+    - "One runnable JAR at the path in `language.jar_path` (default `build/libs/app.jar`): set `archiveFileName` on the `jar` or `bootJar` task so the name does not change with the version."
+    - "Gradle downloads its distribution from services.gradle.org unless `distributionUrl` points at your mirror; runners without internet access need that."
+  setup:
+    action: setup-java
+    with:
+      - {name: distribution, value: temurin}
+      - {name: java-version, value: "{{language.java_version}}"}
+      - {name: cache, value: gradle}
+  cache:
+    id: gradle
+    path: .gradle-home
+    env:
+      - {name: GRADLE_USER_HOME, value: "{dir}"}
+    key: [gradle/wrapper/gradle-wrapper.properties]
+    azure_key: 'gradle/wrapper/gradle-wrapper.properties | **/*.gradle*'
+build:
+  - ./gradlew build --no-daemon
+manifests: [build.gradle, build.gradle.kts]
+base_images:
+  build: "temurin-jdk-{{language.java_version}}"
+  runtime: "distroless-java{{language.java_version}}"
+files:
+  - path: "{{dockerfile}}"
+    template: Dockerfile.tmpl
+    comment: "#"
+    when: container.generate_dockerfile

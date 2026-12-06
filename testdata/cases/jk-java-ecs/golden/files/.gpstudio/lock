@@ -1,15 +1,15 @@
 {
   "config_sha256": "aaf14682537c18f5cf6bcd9495075f35ae6a4ced81e693afdfa3331b85f1cb99",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "cf3e775156188394d9fe46b7bc8be7681fc07224232cdbc48b44c531bf08046b",
-    ".gpstudio/architecture.md": "1e3e9817fa55a4c447e83cb90a425d230a20daa8710c6a0a1b9ec68fdf70c603",
-    ".gpstudio/aws-permissions.md": "f557a7de6e6af68d7e10ddb1099ffe7ce7f5c866fc963c8063bd0cd045d97990",
+    ".gpstudio/NEXT_STEPS.md": "bda2a331f53701f3de372ce1c7becff0761680c6d1a4ba6115feb65e40b26708",
+    ".gpstudio/architecture.md": "d00bf9641d3656455fc40d141ace87992f0fe7039f6fdaec43da9f0dbd1a0564",
+    ".gpstudio/aws-permissions.md": "e420f7592f0151ed4f287771a59e5d4173937a4968562f4ab58ec96ee6504601",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "934180c921246fa49cd690ecaecb218a350f4b7fc6f975ebec2541d5d669f2b6",
-    ".gpstudio/deploy/smoke-test.sh": "e14e4f3083275ff1840a2f3e35a98b5f9030314fd55d96a54d41a03f5cc6a5ab",
-    ".gpstudio/policy.yaml": "36bc55868b1c35247a76a7e792092212f848fd8403c2aa87839d2bf328084446",
-    ".jenkins/gpstudio.Jenkinsfile": "6010aad4d8b2b44802a7f720611b5b886740cd71829d7262afa1ad04dd847679",
-    "Dockerfile": "4751c9dafe5bfb162f108c22f74c169f6fbcb8f658fdff31d5ad60de5fd948b7"
+    ".gpstudio/deploy/ecs-deploy.sh": "bddd00dbbada12d78d920ba813a95030535f953865cf09f6492b23184ecc4364",
+    ".gpstudio/deploy/smoke-test.sh": "c84411d7ade74304c688d33ebe1d604388cb559f5a7f1bacad401f5460472aba",
+    ".gpstudio/policy.yaml": "d4d79a1bf2b752c7b968b2ed504e231dddc7787044b5ad6cf80de85abf882463",
+    ".jenkins/gpstudio.Jenkinsfile": "353b041c0211e601fc41930216c6e23ff5dd693285d54bdddab8c053df987677",
+    "Dockerfile": "5a6c2b069603a418da1352b4e3d1434bf0484b4b163e09eb21621faeb2ce202f"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "java-maven@0.1.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.14.0"
+  "template_set": "0.15.0"
 }

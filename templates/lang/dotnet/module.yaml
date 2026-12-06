@@ -1,0 +1,44 @@
+id: dotnet
+kind: language
+version: 0.1.0
+title: .NET (C#)
+runtime: dotnet
+toolchain:
+  label: .NET
+  version: "{{language.dotnet_version}}"
+  dependabot: nuget
+  check: [dotnet --version]
+  notes:
+    - "One solution (`.sln`/`.slnx`) or project file at the repository root, so `dotnet restore`, `dotnet build` and `dotnet test` find it; the image publishes `language.project`."
+    - "Turn on NuGet lock files (`<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>`) and commit `packages.lock.json`: Trivy reads them to check dependencies, and restores repeat exactly."
+    - "The image runs `dotnet <project name>.dll`; if the project sets a different `AssemblyName`, change the project path to match or bring your own Dockerfile."
+    - "The runtime image is ASP.NET Core chiseled (Ubuntu, no shell or package manager, non-root `app` user) and listens on port 8080."
+    - "Telemetry is off: every build sets `DOTNET_CLI_TELEMETRY_OPTOUT=1`."
+  setup:
+    action: setup-dotnet
+    with:
+      - {name: dotnet-version, value: "{{language.dotnet_version}}.x"}
+  cache:
+    id: nuget
+    path: .nuget
+    env:
+      - {name: NUGET_PACKAGES, value: "{dir}/packages"}
+      - {name: DOTNET_CLI_HOME, value: "{dir}/home"}
+      - {name: DOTNET_CLI_TELEMETRY_OPTOUT, value: "1"}
+      - {name: DOTNET_NOLOGO, value: "1"}
+    key: []
+    azure_key: '**/*.csproj | **/packages.lock.json'
+build:
+  - export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+  - dotnet restore
+  - dotnet build --no-restore -c Release
+  - dotnet test --no-build -c Release
+manifests: [packages.lock.json]
+base_images:
+  build: "dotnet-sdk-{{language.dotnet_version}}"
+  runtime: "aspnet-chiseled-{{language.dotnet_version}}"
+files:
+  - path: "{{dockerfile}}"
+    template: Dockerfile.tmpl
+    comment: "#"
+    when: container.generate_dockerfile

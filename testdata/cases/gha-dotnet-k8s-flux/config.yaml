@@ -1,0 +1,20 @@
+# .NET service on GitHub Actions, deployed to Kubernetes with Flux.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: billing-api
+ci:
+  system: github-actions
+  repository: example-org/billing-api
+language:
+  id: dotnet
+  dotnet_version: "8.0"
+  project: src/Billing.Api/Billing.Api.csproj
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: billing/api
+deploy:
+  target: kubernetes
+  gitops: flux

@@ -11,8 +11,8 @@ leaves your machine.
 > (section 1). Status: milestones A and B (GitHub Actions CI for Java/Maven
 > and Node.js on AWS; CD to Amazon ECS and to EKS with Argo CD or Flux) and
 > C: GitLab CI, Azure DevOps Pipelines and Jenkins, each with CD to Amazon
-> ECS. Milestone D in progress: Go and Python (pip or uv) builds on all four
-> CI systems.
+> ECS. Milestone D in progress: Go, Python (pip or uv), Java with Gradle and
+> .NET builds on all four CI systems; Lambda and EC2 deploys next.
 
 ## Get the code
 
@@ -118,7 +118,7 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   its CI system, language, cloud and registry from `.gpstudio/lock`.
 - **Starter samples:** folded by default (the page remembers if you open them). Ready-made projects with example values (Java
   service on AWS and on each CI system, Python service to ECS, Go service to
-  EKS with Argo CD, Node.js web app, Harbor without internet on runners,
+  EKS with Argo CD, .NET service to ECS, Gradle on GitLab CI, Node.js web app, Harbor without internet on runners,
   Artifactory without cloud access, onboarding an existing app). **Open
   sample** shows every setting and lets you preview the pipeline; nothing is
   saved until you press Save. From the CLI:
