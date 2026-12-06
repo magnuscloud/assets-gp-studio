@@ -1,0 +1,11 @@
+level: 0
+opaque: 1
+unresolved: 1
+results:
+  GP-PI-01: pass      # the called workflow takes its caller's permissions
+  GP-PI-04: pass
+  GP-PI-05: pass
+  GP-CS-01: pass      # from the local reusable workflow
+  GP-CS-02: unknown   # the remote template or the unknown action may do it
+  GP-CS-03: unknown
+  GP-QG-01: pass

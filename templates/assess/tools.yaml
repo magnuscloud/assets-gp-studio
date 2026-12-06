@@ -1,0 +1,433 @@
+# Tool recognition for `gpstudio assess`: how a step in someone else's
+# pipeline is recognised as a scanner, an SBOM generator, a signer, a deploy.
+#
+# A tool has one or more `match` entries. Each entry is one of:
+#   action:  an action/task reference (prefix, without @ref), e.g. aquasecurity/trivy-action
+#   binary:  a command name, as run directly or as a container image (.../trivy:tag@digest),
+#            optionally with `sub`: sub-command -> roles
+#   pattern: a regular expression over one logical shell line
+# plus `roles` (when no `sub` decides), `with_roles` (action input value -> extra roles),
+# `flags` (regex on the same line -> extra roles) and an optional `gate` override.
+#
+# Roles: secrets, sast, sca, iac, image-scan, sbom, sbom-attest, sign, attest, verify,
+#        image-build, push, promote, deploy, smoke.
+#
+# gate.mode:
+#   default:  the tool fails the build on findings unless a `soft` pattern matches
+#   flag:     it fails only when a `fail` pattern matches (e.g. --exit-code 1)
+#   settings: pass or fail is decided in the tool's server or the CI settings,
+#             unless a `fail` pattern matches; Assess cannot tell from the files
+#   (absent): not a gate (SBOM, signing, build, deploy)
+# gate.threshold: regex whose first group is the severity threshold.
+#
+# `golden: true` marks GP Studio's own tool choices. Recognised equivalents
+# satisfy a control as "equivalent" (owner decision 2026-12-06: full credit).
+
+# Actions that do not need recognising (setup, checkout, caches, artifacts,
+# cloud logins). Any other action no tool matches is reported as opaque.
+known_actions:
+  - actions/
+  - github/
+  - docker/
+  - aws-actions/
+  - azure/
+  - google-github-actions/
+  - hashicorp/setup-
+  - sigstore/cosign-installer
+  - anchore/scan-action
+  - anchore/sbom-action
+  - oracle-actions/
+  - gradle/
+  - pnpm/action-setup
+  - ruby/setup-ruby
+  - dtolnay/rust-toolchain
+  - jdx/mise-action
+  - softprops/action-gh-release
+  - peter-evans/
+  - dorny/paths-filter
+  - tj-actions/changed-files
+  - codecov/codecov-action
+  - extractions/setup-just
+  - imjasonh/setup-crane
+  - fluxcd/flux2
+  - azure/setup-helm
+  - azure/setup-kubectl
+
+tools:
+  # ---- secrets ----
+  - id: gitleaks
+    title: Gitleaks
+    golden: true
+    gate: { mode: default, soft: ['--exit-code[= ]+0\b'] }
+    match:
+      - binary: gitleaks
+        sub: { git: [secrets], dir: [secrets], directory: [secrets], detect: [secrets], protect: [secrets] }
+      - action: gitleaks/gitleaks-action
+        roles: [secrets]
+  - id: trufflehog
+    title: TruffleHog
+    gate: { mode: flag, fail: ['--fail\b'] }
+    match:
+      - binary: trufflehog
+        sub: { git: [secrets], filesystem: [secrets], github: [secrets] }
+      - action: trufflesecurity/trufflehog
+        roles: [secrets]
+  - id: ggshield
+    title: GitGuardian ggshield
+    gate: { mode: default }
+    match:
+      - pattern: '\bggshield\s+secret\s+scan\b'
+        roles: [secrets]
+      - action: GitGuardian/ggshield-action
+        roles: [secrets]
+  - id: detect-secrets
+    title: detect-secrets
+    gate: { mode: default }
+    match:
+      - pattern: '\bdetect-secrets(-hook)?\b'
+        roles: [secrets]
+
+  # ---- SAST ----
+  - id: semgrep
+    title: Semgrep
+    golden: true
+    gate: { mode: flag, fail: ['--error\b'] }
+    match:
+      - binary: semgrep
+        sub: { scan: [sast] }
+      - pattern: '(?:^|[\s/])semgrep(?:[:@]\S*)?\s+ci\b'
+        roles: [sast]
+        gate: { mode: default }
+      - pattern: '(?:^|[\s/])semgrep(?:[:@]\S*)?\s+--config\b'
+        roles: [sast]
+      - action: semgrep/semgrep-action
+        roles: [sast]
+        gate: { mode: default }
+      - action: returntocorp/semgrep-action
+        roles: [sast]
+        gate: { mode: default }
+  - id: codeql
+    title: CodeQL
+    gate: { mode: settings }
+    match:
+      - action: github/codeql-action/analyze
+        roles: [sast]
+  - id: sonarqube
+    title: SonarQube / SonarCloud
+    gate: { mode: settings, fail: ['sonar\.qualitygate\.wait[= ]+true'] }
+    match:
+      - action: SonarSource/sonarqube-scan-action
+        roles: [sast]
+      - action: SonarSource/sonarcloud-github-action
+        roles: [sast]
+      - pattern: '\bsonar-scanner\b|\bsonar:sonar\b|\bgradlew?\s+sonar(qube)?\b'
+        roles: [sast]
+  - id: snyk-code
+    title: Snyk Code
+    gate: { mode: default, threshold: '--severity-threshold[= ]+(\w+)' }
+    match:
+      - pattern: '\bsnyk\s+code\s+test\b'
+        roles: [sast]
+  - id: bandit
+    title: Bandit
+    gate: { mode: default }
+    match:
+      - binary: bandit
+        roles: [sast]
+  - id: gosec
+    title: gosec
+    gate: { mode: default }
+    match:
+      - binary: gosec
+        roles: [sast]
+      - action: securego/gosec
+        roles: [sast]
+
+  # ---- dependencies (SCA) and image scanning ----
+  - id: trivy
+    title: Trivy
+    golden: true
+    gate:
+      mode: flag
+      fail: ['--exit-code[= ]+[1-9]', 'exit-code: *[''"]?[1-9]']
+      threshold: '(?:--severity[= ]+|severity: *[''"]?)([A-Za-z,]+)'
+    match:
+      - binary: trivy
+        sub: { image: [image-scan], i: [image-scan], fs: [sca], filesystem: [sca], repo: [sca], rootfs: [sca], config: [iac], sbom: [sca] }
+        flags: { '--format[= ]+(spdx|spdx-json|cyclonedx)': [sbom], '--scanners[= ]+\S*misconfig': [iac] }
+      - action: aquasecurity/trivy-action
+        roles: []
+        with_roles: { scan-type: { image: [image-scan], fs: [sca], repo: [sca], rootfs: [sca], config: [iac], '': [image-scan] } }
+        flags: { 'format: *[''"]?(spdx|cyclonedx)': [sbom] }
+  - id: grype
+    title: Grype
+    gate: { mode: flag, fail: ['--fail-on[= ]+\w+', '-f[= ]+\w+\b'], threshold: '--fail-on[= ]+(\w+)' }
+    match:
+      - binary: grype
+        roles: [image-scan]
+        flags: { '\b(dir|sbom|file):': [sca] }
+      - action: anchore/scan-action
+        roles: [image-scan]
+        gate: { mode: default, soft: ['fail-build: *[''"]?false'], threshold: 'severity-cutoff: *[''"]?(\w+)' }
+  - id: snyk
+    title: Snyk
+    gate: { mode: default, threshold: '--severity-threshold[= ]+(\w+)' }
+    match:
+      - pattern: '\bsnyk\s+test\b'
+        roles: [sca]
+      - pattern: '\bsnyk\s+container\s+test\b'
+        roles: [image-scan]
+      - pattern: '\bsnyk\s+iac\s+test\b'
+        roles: [iac]
+      - action: snyk/actions
+        roles: [sca]
+  - id: dependency-review
+    title: GitHub dependency review
+    gate: { mode: default, threshold: 'fail-on-severity: *[''"]?(\w+)' }
+    match:
+      - action: actions/dependency-review-action
+        roles: [sca]
+  - id: npm-audit
+    title: npm/yarn/pnpm audit
+    gate: { mode: default, threshold: '--audit-level[= ]+(\w+)' }
+    match:
+      - pattern: '\b(npm|pnpm|yarn)\s+audit\b'
+        roles: [sca]
+  - id: pip-audit
+    title: pip-audit
+    gate: { mode: default }
+    match:
+      - binary: pip-audit
+        roles: [sca]
+  - id: govulncheck
+    title: govulncheck
+    gate: { mode: default }
+    match:
+      - binary: govulncheck
+        roles: [sca]
+  - id: osv-scanner
+    title: OSV-Scanner
+    gate: { mode: default }
+    match:
+      - binary: osv-scanner
+        roles: [sca]
+      - action: google/osv-scanner-action
+        roles: [sca]
+  - id: dependency-check
+    title: OWASP Dependency-Check
+    gate: { mode: flag, fail: ['failBuildOnCVSS', '--failOnCVSS'] }
+    match:
+      - pattern: '\bdependency-check(\.sh)?\b|dependency-check-maven|dependencyCheckAnalyze'
+        roles: [sca]
+      - action: dependency-check/Dependency-Check_Action
+        roles: [sca]
+  - id: docker-scout
+    title: Docker Scout
+    gate: { mode: flag, fail: ['--exit-code\b', 'exit-code: *[''"]?true'] }
+    match:
+      - pattern: '\bdocker\s+scout\s+cves\b'
+        roles: [image-scan]
+      - action: docker/scout-action
+        roles: [image-scan]
+  - id: prisma
+    title: Prisma Cloud (twistcli)
+    gate: { mode: settings }
+    match:
+      - pattern: '\btwistcli\s+images\s+scan\b'
+        roles: [image-scan]
+
+  # ---- IaC ----
+  - id: checkov
+    title: Checkov
+    golden: true
+    gate: { mode: default, soft: ['--soft-fail\b', 'soft_fail: *[''"]?true'] }
+    match:
+      - binary: checkov
+        roles: [iac]
+      - action: bridgecrewio/checkov-action
+        roles: [iac]
+  - id: tfsec
+    title: tfsec
+    gate: { mode: default, soft: ['--soft-fail\b', 'soft_fail: *[''"]?true'] }
+    match:
+      - binary: tfsec
+        roles: [iac]
+      - action: aquasecurity/tfsec-action
+        roles: [iac]
+  - id: kics
+    title: KICS
+    gate: { mode: default }
+    match:
+      - binary: kics
+        sub: { scan: [iac] }
+      - action: checkmarx/kics-github-action
+        roles: [iac]
+  - id: terrascan
+    title: Terrascan
+    gate: { mode: default }
+    match:
+      - binary: terrascan
+        sub: { scan: [iac] }
+
+  # ---- SBOM ----
+  - id: syft
+    title: Syft
+    golden: true
+    match:
+      - binary: syft
+        roles: [sbom]
+      - action: anchore/sbom-action
+        roles: [sbom]
+  - id: cdxgen
+    title: cdxgen
+    match:
+      - binary: cdxgen
+        roles: [sbom]
+  - id: buildx-sbom
+    title: BuildKit SBOM attestation
+    match:
+      - pattern: '--sbom(=true)?\b|sbom: *[''"]?true'
+        roles: [sbom, sbom-attest]
+
+  # ---- signing, attestation, verification ----
+  - id: cosign
+    title: Cosign
+    golden: true
+    match:
+      - binary: cosign
+        sub: { sign: [sign], sign-blob: [sign], attest: [attest], attest-blob: [attest], verify: [verify], verify-attestation: [verify], verify-blob: [verify] }
+        flags: { '\battest\b.*--type[= ]+(spdx|spdxjson|cyclonedx)': [sbom-attest] }
+  - id: notation
+    title: Notation
+    match:
+      - binary: notation
+        sub: { sign: [sign], verify: [verify] }
+  - id: github-attestations
+    title: GitHub artifact attestations
+    match:
+      - action: actions/attest-build-provenance
+        roles: [attest, sign]
+      - action: actions/attest-sbom
+        roles: [attest, sbom-attest, sign]
+      - action: actions/attest
+        roles: [attest, sign]
+      - pattern: '\bgh\s+attestation\s+verify\b'
+        roles: [verify]
+
+  # ---- build, push, promote ----
+  - id: docker
+    title: Docker
+    match:
+      - pattern: '\b(docker|podman)\s+(buildx\s+)?build\b'
+        roles: [image-build]
+      - pattern: '\b(docker|podman)\s+push\b'
+        roles: [push]
+      - pattern: '\bdocker\s+buildx\s+imagetools\s+create\b'
+        roles: [promote]
+      - action: docker/build-push-action
+        roles: [image-build]
+        with_roles: { push: { 'true': [push] } }
+  - id: buildah
+    title: Buildah
+    match:
+      - binary: buildah
+        sub: { bud: [image-build], build: [image-build], push: [push] }
+  - id: kaniko
+    title: kaniko
+    match:
+      - pattern: '/kaniko/executor\b|\bkaniko\b'
+        roles: [image-build, push]
+  - id: jib
+    title: Jib
+    match:
+      - pattern: '\bjib:build\b|\bjib\b.*--target|\bgradlew?\s+jib\b'
+        roles: [image-build, push]
+      - pattern: '\bjib:dockerBuild\b|\bjibDockerBuild\b'
+        roles: [image-build]
+  - id: crane
+    title: crane
+    golden: true
+    match:
+      - binary: crane
+        sub: { copy: [promote, push], cp: [promote, push], push: [push], append: [push] }
+  - id: skopeo
+    title: skopeo
+    match:
+      - binary: skopeo
+        sub: { copy: [promote, push] }
+  - id: oras
+    title: ORAS
+    match:
+      - binary: oras
+        sub: { copy: [promote, push], cp: [promote, push], push: [push] }
+
+  # ---- deploy and smoke test ----
+  - id: ecs
+    title: Amazon ECS deploy
+    match:
+      - pattern: '\baws\s+ecs\s+(update-service|register-task-definition|create-service)\b'
+        roles: [deploy]
+      - action: aws-actions/amazon-ecs-deploy-task-definition
+        roles: [deploy]
+  - id: lambda
+    title: AWS Lambda deploy
+    match:
+      - pattern: '\baws\s+lambda\s+(update-function-code|update-alias|publish-version)\b'
+        roles: [deploy]
+  - id: codedeploy
+    title: AWS CodeDeploy
+    match:
+      - pattern: '\baws\s+deploy\s+create-deployment\b'
+        roles: [deploy]
+  - id: kubectl
+    title: kubectl
+    match:
+      - pattern: '\bkubectl\s+(apply|set\s+image|rollout|replace|create)\b'
+        roles: [deploy]
+      - action: azure/k8s-deploy
+        roles: [deploy]
+  - id: helm
+    title: Helm
+    match:
+      - pattern: '\bhelm\s+(upgrade|install)\b'
+        roles: [deploy]
+  - id: gitops
+    title: GitOps commit
+    golden: true
+    match:
+      - pattern: '\bkustomize\s+edit\s+set\s+image\b'
+        roles: [deploy]
+      - pattern: '\bargocd\s+app\s+(sync|set)\b'
+        roles: [deploy]
+      - pattern: '\bflux\s+reconcile\b'
+        roles: [deploy]
+  - id: azure-deploy
+    title: Azure deploy
+    match:
+      - action: azure/webapps-deploy
+        roles: [deploy]
+      - action: azure/functions-action
+        roles: [deploy]
+      - pattern: '\baz\s+(webapp|functionapp|containerapp)\s+(deploy|update|up)\b'
+        roles: [deploy]
+  - id: gcloud-deploy
+    title: Google Cloud deploy
+    match:
+      - pattern: '\bgcloud\s+(run|functions|app)\s+deploy\b'
+        roles: [deploy]
+      - action: google-github-actions/deploy-
+        roles: [deploy]
+  - id: deploy-script
+    title: Deploy script
+    match:
+      - pattern: '(?:^|[\s/])[\w.-]*deploy[\w.-]*\.(sh|ps1|py)\b'
+        roles: [deploy]
+  - id: smoke
+    title: Smoke test
+    match:
+      - pattern: '(?:^|[\s/])[\w.-]*(smoke|health)[\w.-]*\.(sh|ps1|py)\b'
+        roles: [smoke]
+      - pattern: '^(curl|wget)\b.*https?://|^(curl|wget)\b.*\$\{?\w*(URL|HOST)'
+        roles: [smoke]
+      - pattern: '\bnewman\s+run\b|\bk6\s+run\b|\bplaywright\s+test\b'
+        roles: [smoke]

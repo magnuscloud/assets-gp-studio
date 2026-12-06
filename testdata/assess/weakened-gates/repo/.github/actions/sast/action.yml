@@ -1,0 +1,7 @@
+name: SAST
+description: Team SAST step
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: semgrep scan --config p/default .

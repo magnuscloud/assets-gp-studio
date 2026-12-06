@@ -1,0 +1,9 @@
+level: 0
+results:
+  GP-DP-01: fail      # dev and prod deploy independently
+  GP-DP-02: unknown   # environments exist: confirm reviewers by hand
+  GP-DP-03: partial   # prod has no smoke test
+  GP-DP-04: partial   # only prod is serialised
+  GP-DP-05: fail      # kubeconfig in secrets
+  GP-CS-04: fail      # Helm chart, no IaC scan
+  GP-SC-06: unknown   # tag from the commit SHA: neither digest nor :latest

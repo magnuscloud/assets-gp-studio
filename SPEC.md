@@ -49,7 +49,7 @@ Delivered in milestones (see section 8); each milestone works end to end with go
 ```
 gpstudio (single binary)
 ├── engine/      template rendering, JSON-Schema validation, policy checks, diff
-├── cli/         init, validate, upgrade, report, ui
+├── cli/         init, validate, upgrade, assess, report, ui
 ├── server/      HTTP server bound to 127.0.0.1 (started by `gpstudio ui`)
 ├── web/         built frontend, embedded in the binary
 └── templates/   versioned template set + schemas (separate dir, versioned)
@@ -69,6 +69,7 @@ Commands
 - `gpstudio init --overwrite-edited`: also replace generated files changed by hand since the last run (kept by default; see the 2026-12-06 safe apply entry).
 - `gpstudio validate`: check an existing pipeline against the standard.
 - `gpstudio upgrade`: move to a newer template version, showing a diff.
+- `gpstudio assess`: analyse an existing pipeline that GP Studio did not generate and report gaps against the golden path (design: `docs/design/assess.md`).
 - `gpstudio report`: produce an HTML summary of findings.
 - `gpstudio ui`: start the local web UI and open the browser.
 
@@ -394,3 +395,11 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Shared changes: CI modules carry `terms` (platform, environment, approval, how CD runs, what a change is called) used by the docs, the architecture views and the UI; `checkov_framework`, `runner_images`, `build_image`, OIDC `environment_trust` and `repository_placeholder`. `smoke-test.sh` falls back to BusyBox `wget` where curl is missing. `validate` checks hand-edited GitLab pipeline files too (new marker `allow_failure: true`). Repo detection recognises GitLab remotes (gitlab.com and self-managed hosts with "gitlab" in the name). New starter sample `gitlab-java-ecs`.
 - Template set 0.11.0 (gitlab-ci 0.1.0, ecs 0.4.0, kubernetes 0.5.0). GitHub Actions output is unchanged apart from versions, the smoke-test fallback, the deploy temp folder and one warning's wording. Golden cases `gl-java-ecs`, `gl-java-harbor-mirror` (self-managed GitLab, runner tags, Harbor publish and mirror login), `gl-node-ecs-custom` (blank project, custom environments, warn mode). Tests: `TestGitLabSchema` (every GitLab file against GitLab's own CI schema, vendored in `testdata/schemas/gitlab-ci.json`), `TestGitLabPipeline` (stages and needs; which jobs run for merge requests, pushes, pushes to other branches, runs by hand and rollbacks; no ID token in merge request pipelines; manual deploys block; resource groups), `TestGitLabScriptsParse`, `TestGitLabRefusesGitOps`, `TestDetectGitLab`, `TestValidateGitLabPipeline`. UI checked with a screenshot.
 - **To verify on a real GitLab:** a full run on GitLab.com hosted runners (Docker-in-Docker volume sharing for `$HOME/.docker` and the deploy temp folder), the ID token sign-in to AWS, prefilled `GPSTUDIO_RELEASE_IMAGE` in Run pipeline from an included file, and Checkov's `gitlab_ci` checks on the generated file.
+
+### 2026-12-06: Assess, phase 1 (GitHub Actions)
+
+- **DECIDED 2026-12-06 (owner, recommendations adopted):** roadmap Generate → Assess → Modernize → Migrate. Assess design in `docs/design/assess.md`; its section 12 records the six decisions: offline only (settings such as required reviewers are listed to confirm by hand); weighted score + coverage + three levels (Baseline, Hardened, Golden path), not mapped to SLSA or a maturity model; recognised equivalent tools (CodeQL, Snyk, SonarQube, ...) get full credit; portfolio mode later; a new `assess` command (`validate` stays the drift check for GP Studio projects); client profiles are YAML files outside this repository.
+- `gpstudio assess [--dir] [--platform] [--profile] [--exceptions] [--format text|json] [--out] [--fail-under] [--strict] [--no-snippets] [--all]` reads files only: nothing is run or sent, the repository is not changed, links are not followed.
+- `engine/assess/`: a CI-neutral observed model; one reader package per platform registering itself (`github/` built; GitLab, Azure DevOps and Jenkins readers follow milestone C's renderers); platform-neutral shell analysis and tool recognition (`templates/assess/tools.yaml`, about 45 tools, gate modes default/flag/settings); 35 controls in `templates/assess/controls.yaml`, each with a Go check keyed by id.
+- The generated golden cases assess at Level 3 with 100% coverage, apart from gaps their own settings create (listed in `TestGeneratedPipelinesAssessClean`). Fixtures in `testdata/assess/`.
+- Not yet: HTML/Markdown/SARIF reports, UI screen and `/api/assess`, suggested settings, `validate` using the catalogue (phase 2); other platforms (phase 3); Modernize (phase 4).

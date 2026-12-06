@@ -1,0 +1,16 @@
+level: 0
+results:
+  GP-PI-01: pass
+  GP-PI-03: fail      # pull_request_target with the PR head checked out
+  GP-PI-04: pass
+  GP-PI-06: fail      # PR title in run text
+  GP-PI-07: pass
+  GP-CR-04: fail      # echoes a secret
+  GP-CS-01: pass      # Gitleaks, full history (gate checked by GP-QG-01)
+  GP-CS-02: pass      # Semgrep inside a local composite action
+  GP-CS-03: pass
+  GP-CS-04: n/a       # no IaC or Dockerfile in the repository
+  GP-QG-01: fail      # || true, no --error, continue-on-error
+  GP-CT-01: n/a
+  GP-SC-01: n/a
+  GP-DP-02: n/a

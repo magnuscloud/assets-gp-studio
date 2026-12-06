@@ -1,0 +1,7 @@
+// Package readers registers every platform reader of Assess. Front ends
+// import it once; a new platform adds its reader package here.
+package readers
+
+import (
+	_ "github.com/magnuscloud/assets-gp-studio/engine/assess/github" // GitHub Actions
+)

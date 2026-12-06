@@ -1,0 +1,31 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  dev:
+    runs-on: ubuntu-24.04
+    environment: dev
+    steps:
+      - uses: actions/checkout@0000000000000000000000000000000000000001 # v4.2.0
+        with:
+          persist-credentials: false
+      - run: |
+          echo "$KUBECONFIG_DATA" > kubeconfig
+          helm upgrade --install api deploy/chart --set image.tag=${{ github.sha }} --kubeconfig kubeconfig
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
+      - run: curl --fail https://dev.example.invalid/health
+  prod:
+    runs-on: ubuntu-24.04
+    environment: prod
+    concurrency: deploy-prod
+    steps:
+      - uses: actions/checkout@0000000000000000000000000000000000000001 # v4.2.0
+        with:
+          persist-credentials: false
+      - run: helm upgrade --install api deploy/chart --set image.tag=${{ github.sha }}
+        env:
+          KUBECONFIG_DATA: ${{ secrets.PROD_KUBECONFIG }}

@@ -1,0 +1,330 @@
+# Control catalogue for `gpstudio assess`: what the golden path requires of
+# an application pipeline. Each control's check is Go code in
+# engine/assess/controls.go, keyed by id; everything a reader of the report
+# sees (title, why, weight, level, the GP Studio setting that closes the gap,
+# the fix hint for Modernize) is here.
+#
+# severity: critical (weight 10), high (5), medium (2), low (1); a client
+#           profile can change it.
+# level:    1 Baseline, 2 Hardened, 3 Golden path.
+# evidence: files (decided from the repository) or settings (lives in the CI
+#           system's settings: reported as "confirm manually" offline).
+# golden:   what closes the gap in GP Studio.
+# fix:      kind for Modernize: pin, set, add-step, replace-credential,
+#           adopt-module, manual.
+# refs:     pointers only; the report claims no SLSA or Scorecard compliance.
+
+categories:
+  - { id: integrity, title: Pipeline integrity }
+  - { id: credentials, title: Credentials }
+  - { id: code, title: Code security }
+  - { id: gates, title: Quality gates }
+  - { id: container, title: Container }
+  - { id: supply-chain, title: Supply chain }
+  - { id: deploy, title: Deploy }
+  - { id: maintenance, title: Maintenance }
+
+controls:
+  # ---- pipeline integrity ----
+  - id: GP-PI-01
+    title: "Token permissions are set and read-only by default"
+    category: integrity
+    severity: critical
+    level: 1
+    why: "Without a top-level permissions block every job gets the repository's default token, often with write access."
+    golden: "every generated workflow starts with `permissions: {}`"
+    fix: { kind: set, text: "Add `permissions: {}` (or `contents: read`) at the top of the workflow and grant scopes per job." }
+    refs: [OpenSSF-Scorecard:Token-Permissions]
+  - id: GP-PI-02
+    title: "Write and OIDC scopes only in jobs that do not run on pull requests"
+    category: integrity
+    severity: high
+    level: 2
+    why: "A job that runs for pull requests runs code the change author controls; it should not hold a write token or a cloud identity."
+    golden: "publish and deploy jobs run only on the default branch or behind an environment"
+    fix: { kind: set, text: "Move write and id-token scopes to jobs restricted to the default branch (if: github.event_name == 'push')." }
+  - id: GP-PI-03
+    title: "No pull_request_target workflows"
+    category: integrity
+    severity: critical
+    level: 1
+    why: "pull_request_target runs with secrets and a write token; checking out the pull request's code there lets a fork run anything with them."
+    golden: "generated workflows use pull_request only"
+    fix: { kind: manual, text: "Use pull_request, or split privileged work into a workflow_run workflow that never runs the pull request's code." }
+    refs: [OpenSSF-Scorecard:Dangerous-Workflow]
+  - id: GP-PI-04
+    title: "Third-party actions pinned to a commit SHA"
+    category: integrity
+    severity: high
+    level: 1
+    why: "A tag can be moved to malicious code; a full commit SHA cannot."
+    golden: "tools.yaml pins every action by SHA with the tag as a comment"
+    fix: { kind: pin, text: "Replace each tag with its 40-character commit SHA and keep the tag as a comment (`@<sha> # v4.4.0`)." }
+    refs: [OpenSSF-Scorecard:Pinned-Dependencies]
+  - id: GP-PI-05
+    title: "Tool and job images pinned by digest"
+    category: integrity
+    severity: high
+    level: 2
+    why: "An image tag can change under the pipeline; a digest cannot."
+    golden: "every scanner and tool image runs as image@sha256 (tools.yaml)"
+    fix: { kind: pin, text: "Pin each image as name:tag@sha256:<digest>." }
+    refs: [OpenSSF-Scorecard:Pinned-Dependencies]
+  - id: GP-PI-06
+    title: "No untrusted event data expanded into scripts"
+    category: integrity
+    severity: critical
+    level: 1
+    why: "Titles, branch names and commit messages are attacker-controlled; expanding them with ${{ }} inside run text lets them inject shell commands."
+    golden: "generated steps pass values through environment variables only"
+    fix: { kind: set, text: "Pass the value through env: and use \"$VAR\" in the script." }
+  - id: GP-PI-07
+    title: "Checkout does not keep the token on disk"
+    category: integrity
+    severity: medium
+    level: 2
+    why: "With persist-credentials left on, every later step (and every tool it runs) can read the repository token from .git/config."
+    golden: "every checkout sets `persist-credentials: false`"
+    fix: { kind: set, text: "Set `persist-credentials: false` on actions/checkout." }
+  - id: GP-PI-08
+    title: "Pull requests build and scan but never publish or deploy"
+    category: integrity
+    severity: high
+    level: 2
+    why: "Publishing or deploying from a pull request ships unreviewed code."
+    golden: "push, sign and deploy jobs run only on pushes to the default branch"
+    fix: { kind: set, text: "Restrict publish and deploy jobs with if: github.event_name == 'push' && github.ref == 'refs/heads/<default>'." }
+
+  # ---- credentials ----
+  - id: GP-CR-01
+    title: "Cloud access by OIDC, no long-lived cloud keys"
+    category: credentials
+    severity: critical
+    level: 1
+    why: "Stored access keys do not expire and leak through logs, forks and copies; OIDC gives short-lived credentials bound to this repository."
+    golden: "OIDC role per job, trust policy in .gpstudio/aws-permissions.md"
+    fix: { kind: replace-credential, text: "Replace the key secrets with an OIDC login (role-to-assume); GP Studio lists the trust policy the owning IaC must create." }
+    refs: [SLSA]
+  - id: GP-CR-02
+    title: "Cloud identity only on the default branch or a deploy environment"
+    category: credentials
+    severity: high
+    level: 2
+    why: "A cloud login in a job that runs for pull requests hands cloud access to unreviewed code."
+    golden: "only default-branch publish jobs and environment deploy jobs log in"
+    fix: { kind: set, text: "Restrict cloud logins to default-branch jobs or jobs with an environment, and trust only that subject in the role." }
+  - id: GP-CR-03
+    title: "Separate deploy identity per environment"
+    category: credentials
+    severity: high
+    level: 3
+    why: "One role for every environment lets a DEV deploy reach PROD."
+    golden: "deploy role per environment, trusting only `environment:<name>`"
+    fix: { kind: adopt-module, text: "Use a role per environment, set as an environment variable (deploy.environments)." }
+  - id: GP-CR-04
+    title: "Secrets are not printed"
+    category: credentials
+    severity: medium
+    level: 2
+    why: "Masking misses transformed values; echoing a secret is the common way it ends up in logs."
+    golden: "generated steps never echo secrets"
+    fix: { kind: manual, text: "Remove the echo; pass secrets through env: or files with restricted permissions." }
+
+  # ---- code security ----
+  - id: GP-CS-01
+    title: "Secret scanning on full history"
+    category: code
+    severity: high
+    level: 1
+    why: "Committed credentials stay in history after they are deleted from the tree."
+    golden: "Gitleaks with fetch-depth 0 (security.secrets_scan)"
+    fix: { kind: add-step, text: "Add a secret scan (Gitleaks) with a full-history checkout." }
+  - id: GP-CS-02
+    title: "Static analysis (SAST)"
+    category: code
+    severity: high
+    level: 1
+    why: "Finds injection and other code flaws before merge."
+    golden: "Semgrep (security.sast)"
+    fix: { kind: add-step, text: "Add a SAST step (Semgrep)." }
+  - id: GP-CS-03
+    title: "Dependency scanning (SCA)"
+    category: code
+    severity: high
+    level: 1
+    why: "Most vulnerabilities shipped are in third-party packages."
+    golden: "Trivy filesystem scan (security.sca)"
+    fix: { kind: add-step, text: "Add a dependency scan (Trivy fs)." }
+  - id: GP-CS-04
+    title: "IaC, manifest and Dockerfile scanning"
+    category: code
+    severity: medium
+    level: 2
+    why: "Misconfigured Dockerfiles, manifests and Terraform are a common way into production."
+    golden: "Checkov (security.iac_scan)"
+    fix: { kind: add-step, text: "Add an IaC scan (Checkov)." }
+
+  # ---- quality gates ----
+  - id: GP-QG-01
+    title: "Scanners fail the build"
+    category: gates
+    severity: critical
+    level: 1
+    why: "A scan that cannot fail the build is a report nobody has to read."
+    golden: "security.mode enforce"
+    fix: { kind: set, text: "Remove continue-on-error / || true / soft-fail and set the scanner's exit code (e.g. --exit-code 1)." }
+  - id: GP-QG-02
+    title: "Gate threshold at or below the standard"
+    category: gates
+    severity: medium
+    level: 2
+    why: "Gating only on CRITICAL lets HIGH findings ship."
+    golden: "security.fail_on (default high)"
+    fix: { kind: set, text: "Gate at HIGH and above (fixable findings only, with security.ignore_unfixed)." }
+  - id: GP-QG-03
+    title: "Accepted findings recorded in an exceptions file"
+    category: gates
+    severity: low
+    level: 3
+    why: "Without a place to accept a finding with a reason and expiry, teams switch the gate off instead."
+    golden: ".gpstudio/trivyignore.yaml with reason and expiry per entry"
+    fix: { kind: add-step, text: "Add an exceptions file (e.g. trivyignore.yaml) and pass it to the scanner." }
+  - id: GP-QG-04
+    title: "Scans run before anything is published or deployed"
+    category: gates
+    severity: high
+    level: 2
+    why: "A publish job that does not depend on the scans can ship an image that failed them."
+    golden: "push needs build, code scan and image scan"
+    fix: { kind: set, text: "Make publish and deploy jobs depend (needs:) on the scan jobs." }
+
+  # ---- container ----
+  - id: GP-CT-01
+    title: "Built image is scanned"
+    category: container
+    severity: high
+    level: 2
+    why: "Base image and OS packages carry vulnerabilities the code scans do not see."
+    golden: "Trivy image scan of the exact image that is pushed"
+    fix: { kind: add-step, text: "Scan the built image (Trivy image) before pushing it." }
+  - id: GP-CT-02
+    title: "Dockerfile base images pinned by digest"
+    category: container
+    severity: medium
+    level: 2
+    why: "A base image tag changes under the build; a digest makes builds reproducible and reviewable."
+    golden: "generated Dockerfiles pin every FROM by digest"
+    fix: { kind: pin, text: "Pin each FROM as image:tag@sha256:<digest> and let Dependabot or Renovate update it." }
+  - id: GP-CT-03
+    title: "Container runs as a non-root user"
+    category: container
+    severity: medium
+    level: 2
+    why: "Root in the container makes an escape or a write to the image's files easier."
+    golden: "distroless nonroot runtime images"
+    fix: { kind: set, text: "Add USER with a non-root user to the final stage." }
+
+  # ---- supply chain ----
+  - id: GP-SC-01
+    title: "SBOM generated for the release"
+    category: supply-chain
+    severity: high
+    level: 2
+    why: "Without an SBOM nobody can answer \"are we affected?\" when the next library vulnerability is announced."
+    golden: "Syft SPDX SBOM (security.sbom)"
+    fix: { kind: add-step, text: "Generate an SPDX SBOM (Syft) of the image." }
+    refs: [SLSA]
+  - id: GP-SC-02
+    title: "SBOM attached to the image as a signed attestation"
+    category: supply-chain
+    severity: medium
+    level: 3
+    why: "An SBOM kept only as a build artifact expires and cannot be tied to the deployed digest."
+    golden: "cosign attest --type spdxjson"
+    fix: { kind: add-step, text: "Attest the SBOM to the image digest (cosign attest)." }
+  - id: GP-SC-03
+    title: "Release artifact signed"
+    category: supply-chain
+    severity: high
+    level: 2
+    why: "A signature proves the image came from this pipeline and was not swapped in the registry."
+    golden: "Cosign with a KMS key (security.sign)"
+    fix: { kind: add-step, text: "Sign the released image by digest (Cosign, KMS key)." }
+    refs: [SLSA, OpenSSF-Scorecard:Signed-Releases]
+  - id: GP-SC-04
+    title: "Signature verified before each deploy of a signed release"
+    category: supply-chain
+    severity: high
+    level: 3
+    why: "Signing helps only if deploys refuse what is not signed."
+    golden: "each CD deploy job runs cosign verify and verify-attestation"
+    fix: { kind: add-step, text: "Verify the signature (cosign verify) in each deploy job before deploying, or enforce it in the cluster (Kyverno)." }
+  - id: GP-SC-05
+    title: "Build once, promote the same artifact"
+    category: supply-chain
+    severity: high
+    level: 3
+    why: "Rebuilding per environment means PROD runs something that was never tested."
+    golden: "one build, candidate copied to release by digest, every environment runs that digest"
+    fix: { kind: adopt-module, text: "Build once in CI and promote the digest (deploy.environments)." }
+  - id: GP-SC-06
+    title: "Deploys reference the image by digest"
+    category: supply-chain
+    severity: high
+    level: 3
+    why: "A tag can point at a different image between test and deploy."
+    golden: "deploy scripts refuse anything not pinned by digest"
+    fix: { kind: set, text: "Deploy image@sha256:<digest>, not a tag." }
+
+  # ---- deploy ----
+  - id: GP-DP-01
+    title: "Environments deployed in order"
+    category: deploy
+    severity: medium
+    level: 3
+    why: "Parallel or unordered environment deploys let a change reach PROD before it passed the earlier ones."
+    golden: "deploy.environments, each deploy job needs the one before"
+    fix: { kind: set, text: "Make each environment's deploy job depend on the previous environment's." }
+  - id: GP-DP-02
+    title: "Later environments need approval"
+    category: deploy
+    severity: high
+    level: 3
+    evidence: settings
+    why: "Approval is the human check before production."
+    golden: "required reviewers on every environment after the first (deploy.environments[].approval)"
+    fix: { kind: manual, text: "Set required reviewers on the environments in the CI system's settings." }
+  - id: GP-DP-03
+    title: "Smoke test after each deploy"
+    category: deploy
+    severity: medium
+    level: 3
+    why: "A deploy that reports success while the service is down promotes a broken release."
+    golden: "deploy.smoke_path / deploy.smoke_command"
+    fix: { kind: add-step, text: "Add a health-check request after each deploy." }
+  - id: GP-DP-04
+    title: "Deploys serialised per environment"
+    category: deploy
+    severity: low
+    level: 3
+    why: "Two deploys racing on one environment can leave it running the older release."
+    golden: "concurrency group per environment, never cancelled"
+    fix: { kind: set, text: "Add concurrency: deploy-<env> with cancel-in-progress: false." }
+  - id: GP-DP-05
+    title: "Kubernetes deploys hold no long-lived cluster credentials"
+    category: deploy
+    severity: high
+    level: 2
+    why: "A kubeconfig in CI secrets is cluster-admin for anyone who can change the pipeline."
+    golden: "GitOps (Argo CD or Flux) pulls; the pipeline holds no cluster credentials"
+    fix: { kind: adopt-module, text: "Deploy through GitOps (deploy.target kubernetes), or obtain short-lived cluster access through OIDC." }
+
+  # ---- maintenance ----
+  - id: GP-MT-01
+    title: "Dependabot or Renovate keeps pins up to date"
+    category: maintenance
+    severity: medium
+    level: 3
+    why: "Pinned versions go stale and collect known vulnerabilities unless something proposes updates."
+    golden: "ci.dependabot"
+    fix: { kind: add-step, text: "Add .github/dependabot.yml for github-actions, docker and the build's ecosystem." }

@@ -1,0 +1,27 @@
+level: 0
+results:
+  GP-PI-01: fail      # no permissions block
+  GP-PI-02: pass      # no job is granted write scopes explicitly
+  GP-PI-04: fail      # tags, not SHAs
+  GP-PI-05: n/a
+  GP-PI-07: fail
+  GP-PI-08: fail      # docker push runs for pull requests
+  GP-CR-01: fail      # static AWS keys
+  GP-CR-02: fail      # cloud login in a job that runs for pull requests
+  GP-CS-01: fail      # no secret scanning
+  GP-CS-02: equivalent  # CodeQL
+  GP-CS-03: equivalent  # Snyk
+  GP-CS-04: fail      # Dockerfile, no IaC scan
+  GP-QG-01: partial   # Snyk gates, Trivy action has no exit-code
+  GP-QG-02: n/a       # no enforcing gate with a threshold
+  GP-QG-03: fail      # Snyk gates, no exceptions file
+  GP-QG-04: pass      # push and deploy come after the scans (gating is GP-QG-01's concern)
+  GP-CT-01: pass      # Trivy (as an action)
+  GP-CT-02: fail
+  GP-CT-03: fail
+  GP-SC-01: fail
+  GP-SC-03: fail
+  GP-SC-06: unknown   # force-new-deployment: the image comes from the task definition
+  GP-DP-02: fail      # deploy job has no environment
+  GP-DP-03: fail
+  GP-MT-01: fail

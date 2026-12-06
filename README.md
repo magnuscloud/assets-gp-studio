@@ -63,6 +63,30 @@ every workflow actions not pinned by commit SHA, missing `permissions:` and
 `pull_request_target`. It exits with status 1 on errors (`--strict`: on
 warnings too) and prints JSON with `--json`, so it can run in CI.
 
+### Assess a pipeline GP Studio did not generate
+
+```bash
+gpstudio assess --dir ../orders-api
+```
+
+`assess` reads an existing repository's pipelines (GitHub Actions today) and
+reports, control by control, how far they are from the golden path: 35
+controls in eight groups (pipeline integrity, credentials, code security,
+quality gates, container, supply chain, deploy, maintenance). Each control is
+pass, equivalent (met with another recognised tool, such as CodeQL or Snyk),
+partial, fail, unknown (cannot be told from the files) or n/a, with the file
+and line and the GP Studio setting that closes the gap. The summary gives a
+score out of 100, a coverage figure (how much could be checked) and a level:
+1 Baseline, 2 Hardened, 3 Golden path. Settings that live in GitHub, such as
+required reviewers, are listed to confirm by hand.
+
+It reads files only: nothing is run, nothing is sent anywhere, the repository
+is not changed. `--format json --out report.json` writes the machine-readable
+report; `--exceptions <file>` accepts gaps with a reason and an expiry;
+`--profile <file>` adjusts severities for a client; `--fail-under <score>` and
+`--strict` make it exit with status 1, so it can run in CI. The design is in
+`docs/design/assess.md`.
+
 Or use the local web UI (same engine, same output):
 
 ```bash
@@ -193,12 +217,14 @@ See `testdata/cases/gha-java-harbor-mirror` for the full generated output.
 | Path | Purpose |
 |---|---|
 | `engine/` | Schema validation, pipeline model, rendering, diff, guarded writes |
-| `cli/` | Thin command-line front end (`init`, `upgrade`, `validate`, `ui`) |
+| `cli/` | Thin command-line front end (`init`, `upgrade`, `validate`, `assess`, `ui`) |
+| `engine/assess/` | Assess: observed pipeline model, control checks, scoring; one reader package per CI platform |
 | `cmd/gpstudio-node/`, `gpstudio.cjs` | Same code as WebAssembly under Node.js, for machines that block unsigned programs |
 | `server/` | Local HTTP server for the UI: 127.0.0.1 only, token, same-origin, guarded writes |
 | `web/` | React UI source; built output in `web/dist` is embedded in the binary |
-| `templates/` | Versioned template set: modules (`ci/`, `lang/`, `cloud/`, `registry/`), schemas, pinned tools |
+| `templates/` | Versioned template set: modules (`ci/`, `lang/`, `cloud/`, `registry/`), schemas, pinned tools; `assess/` holds the control catalogue and tool recognition |
 | `testdata/cases/` | Example configs (fake data) with golden output |
+| `testdata/assess/` | Fake repositories with expected Assess results |
 
 ## Tests
 

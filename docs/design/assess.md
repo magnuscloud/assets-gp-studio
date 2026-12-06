@@ -1,13 +1,13 @@
 # Design: Assess
 
-Status: **proposal, not built** (2026-12-06). Open questions for the owner are in section 12.
+Status: **phase 1 built** (2026-12-06): GitHub Actions reader, the full control catalogue, scoring and levels, `gpstudio assess` with text and JSON. The owner's decisions are in section 12; section 13 lists where the build differs from the first draft of this design.
 
 GP Studio's roadmap has four modules:
 
 | Module | Purpose | Status |
 |---|---|---|
 | Generate | Generate standardized CI/CD pipelines | Built (`init`, `ui`, `upgrade`, `validate`) |
-| **Assess** | Analyse existing pipelines and identify gaps | This document |
+| **Assess** | Analyse existing pipelines and identify gaps | Phase 1 built (`assess`); this document |
 | Modernize | Improve existing pipelines with missing controls | After Assess; uses its findings |
 | Migrate | Convert supported pipelines between CI/CD platforms | Later; reuses Assess's readers |
 
@@ -19,7 +19,7 @@ It is read-only, offline and static:
 
 - It reads files in the chosen folder only. It never runs the pipeline, the build, or any code from the repository, and it does not call the CI system, the cloud or the network.
 - Nothing leaves the machine (same rule as the rest of the tool). Reports are written under `output/` (git-ignored) or a path the user gives.
-- It never asks for or reads credentials. Controls that live in platform settings rather than files (branch protection, environment reviewers) are reported as *unknown*, with a manual check (see question 1 in section 12).
+- It never asks for or reads credentials. Controls that live in platform settings rather than files (branch protection, environment reviewers) are reported as *unknown*, with a manual check (decision 1 in section 12).
 - It assesses the **application pipeline only** (build, test, package, deploy). It does not inspect or score cloud accounts, clusters, IAM, VPCs, registries or KMS. Where the pipeline *uses* infrastructure (an assumed role, a registry push) it checks how the pipeline uses it, for example OIDC versus stored keys, never the infrastructure itself.
 
 ### How it differs from `validate`
@@ -31,44 +31,63 @@ It is read-only, offline and static:
 | Reference | The files GP Studio would generate now | The control catalogue (section 5) |
 | Platforms | GitHub Actions | GitHub Actions first; GitLab, Azure DevOps, Jenkins via readers |
 
-They share code: `validate`'s rules that apply to *any* workflow (actions pinned by SHA, top-level `permissions:`, no `pull_request_target`, in `engine/validate.go` `checkWorkflows`) move into the control catalogue, and `validate` runs those catalogue controls instead of its own copies. `validate`'s drift checks (missing, edited, out-of-date files; weakened gates against the generated file) stay in `validate`.
+They share code: `validate`'s rules that apply to *any* workflow (actions pinned by SHA, top-level `permissions:`, no `pull_request_target`, in `engine/validate.go` `checkWorkflows`) are also catalogue controls (GP-PI-01, GP-PI-03, GP-PI-04); in phase 2 `validate` runs those catalogue checks instead of its own copies. `validate`'s drift checks (missing, edited, out-of-date files; weakened gates against the generated file) stay in `validate`.
 
 ## 2. Inputs
 
 ```
-gpstudio assess [--dir <repo>] [--platform auto|github-actions|gitlab-ci|azure-pipelines|jenkins]
-                [--profile <name|file>] [--exceptions <file>]
-                [--format text|json|sarif|html|md] [--out <file>]
+gpstudio assess [--dir <repo>] [--platform auto|github-actions]
+                [--profile <file>] [--exceptions <file>]
+                [--format text|json] [--out <file>] [--all]
                 [--fail-under <score>] [--strict] [--no-snippets]
 ```
 
-- `--dir`: the repository to assess (default: the current folder). Same path rules as elsewhere: `SafeJoin`, no following symlinks out of the folder.
-- `--platform`: default `auto`, which runs every reader whose files are present (a repo can have both GitHub Actions and a Jenkinsfile; each is assessed and reported).
-- `--profile`: which controls apply and at what weight. `standard` (default) is the golden path as GP Studio generates it. A client profile (a YAML file, like a local policy pack) can raise or lower weights, turn controls off, or require a specific tool. Profiles live outside the binary, so client rules never enter this repo.
-- `--exceptions`: accepted gaps, each with a reason, owner and expiry (same shape as `.gpstudio/trivyignore.yaml`). An expired exception counts as a failure again.
-- What it reads (per reader, see section 4): pipeline files and the local files they include (composite actions, reusable workflows, templates, shared scripts in the repo), plus a few supporting files: `Dockerfile*`, `.github/dependabot.yml` / `renovate.json`, Kubernetes manifests and Kustomize overlays, `CODEOWNERS`, the build file (`pom.xml`, `package.json`) to detect the language. It reuses `engine.Detect` for language and CI.
+Built in phase 1 as shown. Later phases add the platforms `gitlab-ci`, `azure-pipelines` and `jenkins` and the formats `sarif`, `html` and `md`.
 
-Scope of one run is one repository. Assessing many repositories (a client's portfolio) is a later option (question 4).
+- `--dir`: the repository to assess (default: the current folder). Files are read through `assess.Repository`, which refuses any path that passes through a symbolic link, files over 2 MiB, and anything outside the folder; the walk skips `.git`, dependency and build folders and stops at 20,000 files.
+- `--platform`: default `auto`, which runs every reader whose files are present (a repo can have both GitHub Actions and a Jenkinsfile; each is assessed and reported).
+- `--profile`: which controls apply and at what weight. `standard` (default) is the golden path as GP Studio generates it. A client profile is a YAML file kept outside this repository (decision 6), so client rules never enter it:
+
+  ```yaml
+  name: client-x
+  fail_on: high                 # threshold for GP-QG-02
+  controls:
+    GP-CS-01: { disabled: true, reason: secret scanning runs centrally }
+    GP-MT-01: { severity: low }
+  ```
+  Requiring a specific tool is not in phase 1.
+- `--exceptions`: accepted gaps. An expired exception counts as a failure again (the report says it expired):
+
+  ```yaml
+  exceptions:
+    - { control: GP-MT-01, reason: Renovate runs from the platform repo, owner: platform-team, expires: "2027-03-31" }
+  ```
+- What it reads (per reader, see section 4): pipeline files and the local files they include (composite actions, reusable workflows, templates, and the repository scripts a `run:` calls, such as `sh scripts/deploy.sh`), plus a few supporting files: `Dockerfile*`, `.github/dependabot.yml` / `renovate.json`, Kubernetes manifests, Kustomize and Helm files, Terraform, scanner exception files (`.trivyignore*`, `.gitleaksignore`, ...), and build files (`pom.xml`, `package.json`, `go.mod`, ...) to know which Dependabot ecosystems apply.
+
+Scope of one run is one repository. Assessing many repositories (a client's portfolio) comes later, after phase 2 (decision 4).
 
 ## 3. Architecture
 
 ```
 engine/assess/
-  reader.go        Reader interface and registry
+  reader.go        Reader interface, registry, read-only Repository
   observed.go      the observed-pipeline model (CI-neutral)
-  github/          GitHub Actions reader         (phase 1)
-  gitlab/          GitLab CI reader              (phase 3)
-  azure/           Azure Pipelines reader        (phase 3)
-  jenkins/         Jenkinsfile reader            (phase 3, best effort)
-  tools.go         tool recognition (data in templates/assess/tools.yaml)
-  controls.go      control evaluation (data in templates/assess/controls.yaml)
-  score.go         scoring and levels
-  report.go        text, JSON, SARIF, Markdown, HTML
+  yamltree.go      YAML to a tree with line numbers (for every YAML-based reader)
+  github/          GitHub Actions reader                     (phase 1, built)
+  gitlab/          GitLab CI reader                          (phase 3)
+  azure/           Azure Pipelines reader                    (phase 3)
+  jenkins/         Jenkinsfile reader                        (phase 3, best effort)
+  readers/         imports every reader package; front ends import this
+  tools.go         tool recognition, shell lines, scripts, docker run images (data: templates/assess/tools.yaml)
+  catalogue.go     loads and checks templates/assess/controls.yaml
+  checks.go        one check per control, keyed by id
+  assess.go        Assess(): readers, repository facts, profile, exceptions, scoring, Report
+  text.go          terminal report (JSON is the Report struct itself)
 cli/assess.go      thin front end
-server/            POST /api/assess (thin front end)
+server/            POST /api/assess (phase 2)
 ```
 
-Same rules as the rest of GP Studio: one engine, thin front ends; catalogue and tool signatures are data files under `templates/`, versioned with the template set, so adding a control or a recognised tool needs no Go change in the common case.
+Same rules as the rest of GP Studio: one engine, thin front ends. Tool recognition is data (`templates/assess/tools.yaml`), so recognising a new scanner needs no Go change. Everything a reader of the report sees about a control (title, why, severity, level, golden-path setting, fix hint) is data in `templates/assess/controls.yaml`; each control's check is a Go function keyed by its id, because the checks walk job graphs, triggers and conditions in ways a small rule language would make harder to read and test. Loading fails if a control has no check or a check has no control.
 
 Flow:
 
@@ -87,17 +106,20 @@ repo files ──Reader──▶ Observed model ──Recognise tools──▶ O
 ```go
 // Reader turns one CI platform's files into the observed model.
 type Reader interface {
-    Platform() string                       // "github-actions", "gitlab-ci", ...
-    Files(repo fs.FS) []string              // the entry files it owns; empty: not present
-    Read(repo fs.FS, files []string) (*Observed, error)
+    Platform() string                            // "github-actions", "gitlab-ci", ...
+    Title() string                               // "GitHub Actions"
+    Files(repo *Repository) []string             // the entry files it owns; empty: not present
+    Read(repo *Repository, files []string, o *Observed) error // adds its pipelines to o
 }
 
-func Register(r Reader) // each reader package registers itself; assess runs all with files present
+func Register(r Reader) // each reader package registers itself in init(); readers/ imports them all
 ```
 
-Readers receive an `fs.FS` rooted at the repo (read-only by construction; no path escapes). A reader resolves what it can inside the repo (local includes, composite actions, local templates) and records what it cannot (remote includes, actions from other repositories, Jenkins shared libraries, Azure templates from another repo) as `Unresolved` references. Those make the controls that depend on them *unknown*, not *fail*.
+Readers receive a `*Repository` (read-only, no links followed, no path escapes) and add to a shared `Observed`, so a repository with two platforms gives one report. Readers only parse: shell analysis (logical lines, called scripts, `docker run` images) and tool recognition are platform-neutral and run afterwards on every step, so a new reader gets them for free. A reader resolves what it can inside the repo (local includes, composite actions, local templates) and records what it cannot (remote includes, actions from other repositories, Jenkins shared libraries, Azure templates from another repo) as `Unresolved` references. Those make the controls that depend on them *unknown*, not *fail*.
 
 Milestone C (another thread) adds GitLab, Azure DevOps and Jenkins **renderers** (model to file). Readers are the reverse direction and separate code, but share each platform's constants (job keywords, context variable names, the way secrets and environments are referenced). Section 10 has the dependency.
+
+Writing a reader for a new platform: a package under `engine/assess/<platform>/` that registers itself, a blank import in `engine/assess/readers`, and fixtures under `testdata/assess/`. What it must fill: pipelines with triggers (map the platform's merge-request event to `pull_request` semantics through `prEvents` in `checks.go`), permissions where the platform has them, jobs with needs, conditions, environment and concurrency, and steps with `Uses` (task, template or include reference), `Run`, `With`, `Env` and positions. What it cannot see goes into `Unresolved` or `Opaque`. Controls whose wording is GitHub-specific (GP-PI-03, GP-PI-07) return n/a when nothing matches, so they stay correct on other platforms until a platform-specific variant is added.
 
 ### 3.2 The observed model
 
@@ -149,24 +171,34 @@ YAML readers keep node positions (`goccy/go-yaml` exposes them through its AST),
 
 `templates/assess/tools.yaml` maps evidence to roles. Evidence kinds: action/task/orb reference (`aquasecurity/trivy-action`, `github/codeql-action/analyze`, GitLab `Security/SAST.gitlab-ci.yml` template, ADO task names), container image (`aquasec/trivy`, `semgrep/semgrep`), and a command pattern in shell text (`\btrivy (image|fs)\b`, `\bsnyk test\b`, `\bcosign sign\b`).
 
+As built (an excerpt):
+
 ```yaml
 tools:
-  trivy:
-    roles: [image-scan, sca, iac]          # role chosen by sub-command
-    evidence:
+  - id: trivy
+    title: Trivy
+    golden: true                               # GP Studio's own choice
+    gate:
+      mode: flag                               # fails only with --exit-code 1
+      fail: ['--exit-code[= ]+[1-9]', 'exit-code: *[''"]?[1-9]']
+      threshold: '(?:--severity[= ]+|severity: *[''"]?)([A-Za-z,]+)'
+    match:
+      - binary: trivy                          # as typed, or as an image .../trivy:tag@digest
+        sub: { image: [image-scan], fs: [sca], config: [iac] }
+        flags: { '--format[= ]+(spdx|cyclonedx)': [sbom] }
       - action: aquasecurity/trivy-action
-      - image: aquasec/trivy
-      - command: '\btrivy\s+(image|fs|config|repo)\b'
-    gate: { fails_with: ['--exit-code 1', 'exit-code: 1'], threshold: '--severity' }
-  snyk:
-    roles: [sca, image-scan]
-    golden: false                          # recognised equivalent, not GP Studio's default
-    evidence:
-      - action: snyk/actions
-      - command: '\bsnyk\s+(test|container test)\b'
+        with_roles: { scan-type: { image: [image-scan], fs: [sca], config: [iac], '': [image-scan] } }
+  - id: snyk
+    title: Snyk                                # recognised equivalent
+    gate: { mode: default, threshold: '--severity-threshold[= ]+(\w+)' }
+    match:
+      - pattern: '\bsnyk\s+test\b'
+        roles: [sca]
 ```
 
-GP Studio's own tools (Gitleaks, Semgrep, Trivy, Checkov, Syft, Cosign, crane) are listed first. Common equivalents (CodeQL, SonarQube, Snyk, Grype, TruffleHog, tfsec, KICS, Prisma/Twistlock, Mend, Black Duck, Notation) are recognised and satisfy a control as **equivalent** (question 3). An unrecognised script that *might* do the job (for example `./scripts/scan.sh`) does not pass a control; the control is *unknown* with a pointer to the script, unless the script is in the repo and its contents match a tool pattern.
+Gate modes: `default` (fails on findings unless a `soft` pattern such as `--soft-fail` matches), `flag` (fails only when a `fail` pattern matches), `settings` (decided in the tool's server or code-scanning settings, e.g. CodeQL, SonarQube without `qualitygate.wait`). `continue-on-error: true` and a trailing `|| true` make any gate "no". A `known_actions` list names actions that need no recognising (checkout, setup, cloud logins); any other unrecognised action is reported as **opaque**.
+
+GP Studio's own tools (Gitleaks, Semgrep, Trivy, Checkov, Syft, Cosign, crane) are listed first. Common equivalents (CodeQL, SonarQube, Snyk, Grype, TruffleHog, tfsec, KICS, Prisma/Twistlock, Mend, Black Duck, Notation) are recognised and satisfy a control as **equivalent**, with full credit (decision 3). Phase 1 recognises about 45 tools. An unrecognised script that *might* do the job (for example `./scripts/scan.sh`) does not pass a control; the control is *unknown* with a pointer to the script, unless the script is in the repo and its contents match a tool pattern.
 
 ## 4. Platforms
 
@@ -181,24 +213,22 @@ Jenkins is Groovy, not YAML. The reader parses the declarative skeleton (`pipeli
 
 ## 5. Control catalogue
 
-`templates/assess/controls.yaml`, one entry per control:
+`templates/assess/controls.yaml`, one entry per control (as built):
 
 ```yaml
 - id: GP-SC-03
-  title: Container image is signed
+  title: "Release artifact signed"
   category: supply-chain
-  severity: high                  # critical | high | medium | low -> weight
+  severity: high                  # critical 10 | high 5 | medium 2 | low 1
   level: 2                        # golden path level (section 6)
-  applies_if: builds_image        # condition on the observed model; else "n/a"
-  check: role_present             # evaluator name + params
-  params: { role: sign, on: default-branch }
-  evidence: settings              # files | settings: settings-only controls are "unknown" offline
-  golden: { setting: security.sign, value: true }   # what closes it in GP Studio
-  fix: { kind: add-step, template: sign-image }     # for Modernize (section 8)
+  evidence: files                 # or settings: lives in the CI settings, "confirm by hand" offline
+  why: "A signature proves the image came from this pipeline and was not swapped in the registry."
+  golden: "Cosign with a KMS key (security.sign)"    # what closes it in GP Studio
+  fix: { kind: add-step, text: "Sign the released image by digest (Cosign, KMS key)." }   # for Modernize (section 8)
   refs: [SLSA, OpenSSF-Scorecard:Signed-Releases]
 ```
 
-Evaluators are a small fixed set in Go (`role_present`, `role_gates`, `all_pinned`, `permissions_minimal`, `no_trigger`, `no_static_cloud_keys`, `pattern_absent`, `ordering`, ...); controls are data. Initial catalogue (about 35 controls), grouped by category:
+The check itself is `checks["GP-SC-03"]` in `engine/assess/checks.go`; applicability (n/a when nothing is published) is part of the check. The catalogue as built has 35 controls:
 
 **Pipeline integrity (least privilege, injection, pinning)**
 - GP-PI-01 Top-level `permissions:` set, read-only by default (critical). *Existing validate rule.*
@@ -232,7 +262,6 @@ Evaluators are a small fixed set in Go (`role_present`, `role_gates`, `all_pinne
 - GP-CT-01 Built image is scanned before it is pushed to a release location (high).
 - GP-CT-02 Dockerfile base images pinned by digest (medium).
 - GP-CT-03 Dockerfile runs as a non-root `USER` (medium).
-- GP-CT-04 Base images and tools pulled through the client's mirror when the profile requires one (low; profile-driven).
 
 **Supply chain**
 - GP-SC-01 SBOM generated for the release artifact (high).
@@ -251,9 +280,8 @@ Evaluators are a small fixed set in Go (`role_present`, `role_gates`, `all_pinne
 
 **Maintenance**
 - GP-MT-01 Dependabot or Renovate covers actions/CI includes, base images and the language's dependencies (medium).
-- GP-MT-02 `CODEOWNERS` covers pipeline files (low).
 
-Every control the generated GitHub Actions pipeline meets today is in the catalogue, and the catalogue holds nothing the golden path cannot generate, so a gap always has a GP Studio answer. Controls with `refs` show the matching SLSA requirement or OpenSSF Scorecard check as a reference only; the report does not claim SLSA or Scorecard compliance (question 2).
+Every control the generated GitHub Actions pipeline meets today is in the catalogue, and the catalogue holds nothing the golden path cannot generate, so a gap always has a GP Studio answer. For that reason two draft controls were left out: mirror use (GP-CT-04, belongs in a client profile once profiles can require settings) and `CODEOWNERS` for pipeline files (GP-MT-02, until Generate writes one). Controls with `refs` show the matching SLSA requirement or OpenSSF Scorecard check as a pointer only; the report does not claim SLSA or Scorecard compliance (decision 2).
 
 ## 6. Results and scoring
 
@@ -277,33 +305,47 @@ Weights: critical 10, high 5, medium 2, low 1 (overridable in a profile).
   - Level 1 *Baseline*: every level-1 control passes (permissions, pinning, no static cloud keys, no injection, secrets scan, SAST, SCA, gates enforce).
   - Level 2 *Hardened*: plus image scan before push, SBOM, signing, PRs never deploy, OIDC per environment.
   - Level 3 *Golden path*: plus verify before deploy, build once/promote by digest, ordered environments with approvals, smoke tests, Dependabot/Renovate.
-  - A level is reached only when all its controls are pass/equivalent/accepted; `unknown` blocks the level and is listed as "confirm manually to reach Level N".
+  - A level is reached only when all its controls (and all lower levels') are pass, equivalent, accepted or n/a. An `unknown` caused by the files (an opaque action, an unresolved reusable workflow, a script that cannot be read) blocks the level. An `unknown` that lives in the CI system's settings (required reviewers, code-scanning merge rules) does not block it: it is listed under "Confirm by hand to hold this level", because offline no pipeline could ever pass it (decision 1).
 
-Exit status: 0 by default; 1 with `--fail-under <score>` when below it, or with `--strict` when any critical control fails; 2 on errors. This lets a client run `assess` in their own CI as a ratchet.
+Exit status: 0 by default; 1 with `--fail-under <score>` when below it, or with `--strict` when any critical control fails. Errors also exit with 1, as the other commands do. This lets a client run `assess` in their own CI as a ratchet.
 
-A built-in consistency test anchors the scoring: **every golden case GP Studio generates must assess at Level 3 with score 100 and no `fail`** (settings-only controls aside). Generate and Assess then cannot drift apart: a new generated control without a catalogue entry, or a catalogue rule the generator does not meet, breaks the build.
+A built-in consistency test anchors the scoring: **every golden case GP Studio generates must assess at Level 3 with score 100 and 100% coverage** (settings-only controls aside), except for gaps that case's own settings create, which the test lists (for example `security.mode: warn` fails GP-QG-01, `sign: false` fails GP-SC-03, a mirror leaves Dependabot without the docker ecosystem). This held for all 12 golden cases when phase 1 was built. Generate and Assess then cannot drift apart: a new generated control without a catalogue entry, or a catalogue rule the generator does not meet, breaks the build.
 
 ## 7. Report formats
 
 All formats come from one `Report` struct in the engine; front ends only render it.
 
-**CLI (text, default).** Header (repo, platforms, files read, unresolved refs), level, score and coverage, a per-category table, then the gaps ordered by severity with file:line, a one-line why, and the GP Studio fix (`setting security.sign: true` or `module deploy: ecs`). `unknown` items follow as a "confirm manually" checklist.
+**CLI (text, default).** Header (repo, platforms, profile), level, score and coverage, settings to confirm by hand, a per-category table, then the gaps ordered by result and severity with file:line evidence and the golden-path setting that closes each. `--all` lists passing and n/a controls too. References the tool could not look into are listed at the end. Real output on the `typical-team` fixture:
 
 ```
-GP Studio assess  repo: orders-api  platform: GitHub Actions (3 workflows)
-Level 1 Baseline (Level 2 blocked by 3 gaps)   Score 62/100   Coverage 88%
+GP Studio assess  testdata/assess/typical-team/repo
+Platforms: GitHub Actions (1 pipeline)   Profile: standard
 
-Category            Score  Pass  Partial  Fail  Unknown
-Pipeline integrity    80     5        1     1        0
-Credentials           40     1        0     2        1
-...
-FAIL  critical GP-CR-01  .github/workflows/deploy.yml:41  AWS_SECRET_ACCESS_KEY from secrets
-      fix: OIDC role per environment (deploy.environments, cloud: aws)
-PARTIAL high  GP-QG-01   .github/workflows/ci.yml:58  trivy runs without --exit-code 1
+Level 0 Below baseline (Level 1 blocked by 5 controls)   Score 41/100   Coverage 96%
+
+  Category             Score  Pass  Partial  Fail  Unknown
+  Pipeline integrity      53     3        0     4        0
+  Credentials             12     1        0     2        0
+  Code security           59     2        0     2        0
+  Quality gates           63     1        1     1        0
+  Container               56     1        0     2        0
+  Supply chain             0     0        0     3        1
+  Deploy                   0     0        0     2        0
+  Maintenance              0     0        0     1        0
+
+FAIL       critical GP-CR-01  Cloud access by OIDC, no long-lived cloud keys
+           long-lived cloud keys stored as CI secrets
+           .github/workflows/build.yml:30  aws-actions/configure-aws-credentials: aws-secret-access-key
+           .github/workflows/build.yml:43  aws-actions/configure-aws-credentials: aws-secret-access-key
+           golden path: OIDC role per job, trust policy in .gpstudio/aws-permissions.md
+
+FAIL       critical GP-PI-01  Token permissions are set and read-only by default
+           1 of 1 pipelines leave the token at the repository default or write-all
+           .github/workflows/build.yml:1  no top-level permissions
 ...
 ```
 
-**JSON (`--format json`).** Stable, versioned (`"schema": "gpstudio.assess/v1"`): repo, tool and catalogue versions, platforms, unresolved refs, score, coverage, level, per-category scores, findings (control id, result, severity, file, line, job, step, evidence, message, golden setting, fix hint), and the suggested settings (section 8). This is the contract Modernize and the UI consume, and what a client's tooling can ingest. A JSON Schema for it ships in `templates/assess/report.schema.json`.
+**JSON (`--format json`).** Stable, versioned (`"schema": "gpstudio.assess/v1"`): repo, platforms, profile, files read, unresolved and opaque references, score, coverage, level, what blocks the next level, settings to confirm, per-category scores, and findings (control id, title, category, severity and effective severity, level, why, golden setting, fix hint, result, message, evidence with file and line, exception). This is the contract Modernize and the UI consume, and what a client's tooling can ingest. Phase 2 adds the suggested settings (section 8) and a JSON Schema in `templates/assess/report.schema.json`.
 
 **SARIF 2.1.0 (`--format sarif`).** Fail and partial findings as results with locations, so a client can upload them to GitHub code scanning or Azure DevOps and see gaps inline on the pipeline files. Optional; cheap once JSON exists.
 
@@ -334,36 +376,48 @@ Migrate later reuses the readers and the observed model: read platform A, map th
 
 ## 9. Testing
 
-- **Fixture repos** under `testdata/assess/<case>/repo/` with `expected.json` golden reports: a bare minimum pipeline (mostly fail), a typical good-not-golden pipeline (CodeQL + Snyk + static AWS keys), weakened gates (`|| true`, `continue-on-error`, `--soft-fail`), `pull_request_target` with PR-head checkout, script injection, composite and reusable workflows, unresolved remote actions, a Jenkins declarative pipeline, a GitLab file with includes. All fake names and placeholders (SPEC section 9).
-- **Generated pipelines assess clean** (section 6): every golden case under `engine/testdata` is assessed and must reach Level 3 with no `fail`.
-- **Catalogue tests**: unique ids, known evaluators and roles, every control has `golden` and `fix`, every tool in `templates/tools.yaml` is recognised by `templates/assess/tools.yaml`, unknown YAML fields rejected (as for the catalog).
-- **Reader tests** per platform, including positions (line numbers) for findings.
-- **Security tests**: symlinks out of the folder are not followed; large or binary files are skipped; `/api/assess` needs the token and writes nothing.
-- `validate` tests keep passing after its generic workflow rules move into the catalogue.
+As built in phase 1 (`engine/assess/assess_test.go`, `engine/assess/github/github_test.go`, `cli/assess_test.go`):
+
+- **Fixture repos** under `testdata/assess/<case>/repo/`, each with an `expect.yaml` (level and the results of the controls that case is about): `typical-team` (CodeQL, Snyk, tags, static AWS keys, push on pull requests, `:latest`), `weakened-gates` (`|| true`, `continue-on-error`, Semgrep without `--error`, `pull_request_target` with the head checked out, script injection, an echoed secret, Semgrep inside a local composite action), `opaque-reusable` (a local reusable workflow, a remote one and an unknown action, so some controls are unknown and coverage drops), `k8s-kubeconfig` (Helm with a kubeconfig secret, parallel environments). All fake names and placeholders (SPEC section 9). GitLab and Jenkins fixtures come with their readers.
+- **Generated pipelines assess clean** (section 6): every golden case under `testdata/cases` is assessed; anything other than pass, n/a or a setting to confirm must be a gap that case's settings explain, listed in the test.
+- **Catalogue tests**: loading rejects unknown YAML fields, bad ids, unknown categories, severities, levels and fix kinds, and any control without a check (or check without a control). GP Studio's own tools are recognised as golden, and every action in `templates/tools.yaml` is known (never reported as opaque).
+- **Reader tests**: positions (line numbers), environments, needs, composite actions inlined, local reusable workflows linked and given their callers' triggers, `docker run` images, subfolders of `.github/workflows` ignored.
+- **Security tests**: workflows and scripts behind symbolic links are not read.
+- **Scoring tests**: exceptions (accepted, expired), profiles (disabled control, changed severity), `--no-snippets`, coverage and levels, CLI text and JSON, `--fail-under` and `--strict`.
+- Phase 2 adds: `/api/assess` needs the token and writes nothing; `validate` keeps passing once its generic workflow rules use the catalogue.
 
 ## 10. Build plan
 
 | Phase | Delivers | Depends on |
 |---|---|---|
-| 1 | Observed model, GitHub Actions reader, tool recognition, catalogue (all controls with GitHub evaluators), scoring and levels, `assess` CLI with text and JSON, fixtures, the generated-assess-clean test; `validate` uses the catalogue for its generic rules | nothing new |
-| 2 | HTML and Markdown reports (first `gpstudio report`), SARIF, UI Assess screen and `/api/assess`, suggested settings and "Start golden path project from this" | phase 1 |
+| 1 **(built 2026-12-06)** | Observed model, GitHub Actions reader, tool recognition, catalogue (35 controls), scoring and levels, `assess` CLI with text and JSON, profiles and exceptions, fixtures, the generated-assess-clean test | nothing new |
+| 2 | HTML and Markdown reports (first `gpstudio report`), SARIF, UI Assess screen and `/api/assess`, suggested settings and "Start golden path project from this"; `validate` uses the catalogue for its generic workflow rules (moved here from phase 1 so `validate`'s messages and tests change in one reviewed step) | phase 1 |
 | 3 | GitLab CI and Azure Pipelines readers, then Jenkins (best effort); platform-specific controls | phase 1; shares platform constants with milestone C's renderers, so start each reader after that platform's renderer lands |
 | 4 | Modernize: patch generation for `pin`, `set`, `add-step`, with diff and confirmation | phase 1 locations and fix hints |
 
-Phase 1 is roughly the size of the `validate`/`upgrade` change; phases 2 and 3 can overlap milestone C.
+Phases 2 and 3 can overlap milestone C.
 
 ## 11. Non-goals
 
-- No scanning of the client's code for vulnerabilities (that is what the generated pipeline does), no running of their pipelines, no API calls to their CI or cloud (unless question 1 is answered otherwise).
+- No scanning of the client's code for vulnerabilities (that is what the generated pipeline does), no running of their pipelines, no API calls to their CI or cloud (decision 1).
 - No assessment of infrastructure: cloud accounts, IAM policies, clusters, registries, KMS. Only how the pipeline uses them.
 - No compliance certification. SLSA/Scorecard/regulatory references are pointers, not attestations.
 - No automatic changes. Assess writes only its report.
 
-## 12. Open questions for the owner
+## 12. Decisions (owner, 2026-12-06: recommendations adopted)
 
-1. **Platform settings.** Approvals, branch protection and environment rules live in GitHub/GitLab/ADO settings, not files. Recommended: stay offline and report them as *unknown* with a manual checklist. Alternative: an opt-in `--online` that reads them with the user's existing `gh`/`glab`/`az` login (no credentials stored or asked for by GP Studio). This touches the "nothing leaves the machine" rule, so it is the owner's call.
-2. **Scoring.** Recommended: weighted score + coverage + three golden path levels as above. Should levels also be mapped to SLSA build levels or an internal Deloitte maturity model for RFP use?
-3. **Equivalent tools.** Recommended: CodeQL, SonarQube, Snyk, Grype, TruffleHog and similar count as `equivalent` (full credit), since clients often have licensed tools. Alternative: half credit, to push toward the standard toolset.
-4. **Portfolio mode.** Assess many repositories at once (a folder of clones) with one summary for an engagement? Recommended later, after phase 2.
-5. **Command name.** Recommended: a new `assess` command, keeping `validate` for GP Studio projects. Alternative: `validate --dir` on a non-GP-Studio repo switches to assessment automatically.
-6. **Client profiles.** Profiles are YAML files kept outside this repo (like local policy packs). Is that the right home for client-specific weights and required tools?
+1. **Platform settings: offline.** Approvals, branch protection and environment rules live in the CI system's settings, not in files. Assess stays offline and reports them as settings to confirm by hand; they do not block a level. No `--online` mode.
+2. **Scoring: weighted score, coverage and three levels** (Baseline, Hardened, Golden path), as in section 6. The levels are GP Studio's own and are not mapped to SLSA build levels or an internal maturity model; SLSA and OpenSSF Scorecard appear only as `refs` pointers. (No recommendation was stated in the proposal; this is the default taken.)
+3. **Equivalent tools get full credit.** CodeQL, SonarQube, Snyk, Grype, TruffleHog and the other recognised tools count as `equivalent`, scored like `pass`, and are shown as equivalent in the report.
+4. **Portfolio mode later**, after phase 2.
+5. **A new `assess` command.** `validate` stays the drift check for GP Studio projects.
+6. **Client profiles are YAML files kept outside this repository**, passed with `--profile`, like local policy packs. (No recommendation was stated; this is the default taken.)
+
+## 13. How the build differs from the first draft
+
+- Checks are Go functions keyed by control id rather than a small set of generic evaluators with parameters; everything a report reader sees stays in `controls.yaml` (section 3).
+- The `Reader` interface takes a read-only `*Repository` and adds to a shared `Observed` (section 3.1); shell analysis and tool recognition are platform-neutral and run after every reader.
+- Settings-only unknowns do not block a level; file-based unknowns do (section 6).
+- GP-CT-04 (mirror) and GP-MT-02 (`CODEOWNERS`) were left out so every control has a GP Studio answer; 35 controls remain (section 5).
+- Errors exit with 1, not 2, like the other commands.
+- `validate` keeps its own generic workflow rules until phase 2 (section 10).
