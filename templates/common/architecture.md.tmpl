@@ -1,28 +1,18 @@
 # Pipeline architecture: [[ .P.Project ]]
 
-[[ .P.CI.Title ]] · [[ .P.Language.Title ]] · [[ .P.Cloud.Title ]]. Pull requests run every job up to the image scan; only pushes to `[[ .P.DefaultBranch ]]` publish and sign.
+[[ .P.CI.Title ]] · [[ .P.Language.Title ]] · [[ .P.Cloud.Title ]]. Pull requests run every job up to the image scan; only pushes to `[[ .P.DefaultBranch ]]` publish[[ if .P.Signs ]] and sign[[ end ]].
+
+[[ if .P.CloudJobs -]]
+[[ .Brand.Name ]], which generated this pipeline, needs no cloud access. The diagram shows what the pipeline uses when it runs: only [[ range $i, $n := .P.CloudJobs ]][[ if $i ]] and [[ end ]]"[[ $n ]]"[[ end ]] uses [[ .P.Cloud.Title ]], through OIDC with no stored keys, and only on pushes to `[[ .P.DefaultBranch ]]`.
+[[- else -]]
+[[ .Brand.Name ]], which generated this pipeline, needs no cloud access, and the pipeline does not use [[ .P.Cloud.Title ]] either.
+[[- end ]]
 
 ```mermaid
-flowchart LR
-  subgraph ci["[[ .P.CI.Title ]]"]
-[[- range .P.Jobs ]]
-    [[ mermaidID .ID ]]["[[ .Name ]][[ range .Tools ]]<br/>[[ . ]][[ end ]]"]
-[[- end ]]
-  end
-[[- range .P.Jobs ]][[ $j := . ]]
-[[- range .Needs ]]
-  [[ mermaidID . ]] --> [[ mermaidID $j.ID ]]
-[[- end ]]
-[[- end ]]
-  publish -- "push by digest" --> registry[("[[ .P.Registry ]][[ if .P.RegistryHost ]]<br/>[[ .P.RegistryHost ]][[ else if .P.RegistryHostVar ]]<br/>host in [[ .P.RegistryHostVar ]][[ end ]]")]
-[[- if .P.Identities ]]
-  publish -. "OIDC, [[ .P.DefaultBranch ]] only" .-> role["IAM role: ci-push"]
-[[- end ]]
-[[- if .P.Mirrors ]]
-  mirror[("Image mirror")] -. "scanner and base images" .-> ci
-[[- end ]]
-  registry -. "milestone B" .-> cd["CD: verify signature, deploy"]
+[[ .P.ArchitectureMermaid -]]
 ```
+
+Solid arrows: job order and hand-over. Dashed arrows: credentials and trust. Blue: uses [[ .P.Cloud.Title ]] at run time. Amber group: runs only on pushes to `[[ .P.DefaultBranch ]]`.
 
 ## Quality gates
 
