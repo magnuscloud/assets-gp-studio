@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Form, { type IChangeEvent } from "@rjsf/core";
 import validator from "./validator";
-import type { IconButtonProps } from "@rjsf/utils";
 import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type FileView, type Info, type LoadedFile, type Preview, type Problem, type Repo, type Sample, type SavedProject, type Schema } from "./api";
 import Architecture from "./Architecture";
 import ReviewApply from "./ReviewApply";
-import CodeView from "./CodeView";
 import Home from "./Home";
 import About from "./About";
 import Supported from "./Supported";
@@ -14,60 +12,15 @@ import AssessView from "./AssessView";
 import ModernizeView from "./ModernizeView";
 import { ModuleTabs, type Module } from "./Modules";
 import MigrateView from "./MigrateView";
-import Wordmark from "./Wordmark";
 import Review from "./Review";
+import TopBar from "./TopBar";
+import GenerateDone from "./GenerateDone";
+import { FORM_TEMPLATES } from "./formTemplates";
+import { isList, NAME_RE, parseRoute, routeFor, STEPS, type Page, type View } from "./routes";
 import { loadEngine } from "./wasm";
 import {
   fingerprint, pageSchema, pageUiSchema, problemsIn, prune, sectionsFor, selectionKey, SELECTORS, toErrorSchema, withDefaults, withoutProjectValues,
 } from "./settings";
-
-/**
- * "home", "supported", "prefs" (the Settings page, #/settings), "guide" and
- * "assess", "modernize" and "migrate" (one repository's screens, #/assess/<id>,
- * #/modernize/<id>, #/migrate/<id>) are top-level pages; the rest are the Generate steps of an open project, whose
- * first step is also called "settings".
- */
-type Page = "home" | "supported" | "prefs" | "guide" | "assess" | "modernize" | "migrate" | ListPage;
-/** A module's own page: #/generate, #/assess, #/modernize, #/migrate. */
-type ListPage = `list-${Module}`;
-const isList = (v: string): v is ListPage => v.startsWith("list-");
-type View = Page | "settings" | "architecture" | "files" | "apply";
-const STEPS: { view: View; label: string }[] = [
-  { view: "settings", label: "Settings" },
-  { view: "architecture", label: "Architecture" },
-  { view: "files", label: "Review and apply" },
-  { view: "apply", label: "Done" },
-];
-const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
-
-/**
- * Hash routes for the top-level pages, so Back, Forward and reload work:
- * #/ start page, #/supported, #/settings, #/guide, #/p/<name> a saved project (opens on Generate),
- * #/new an unsaved one (reload goes to the start page).
- */
-const routeFor = (view: View, current: string, assessId = "") =>
-  isList(view) ? `#/${view.slice(5)}` : view === "assess" || view === "modernize" || view === "migrate" ? `#/${view}/${encodeURIComponent(assessId)}` : view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "prefs" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
-type RepoPage = "assess" | "modernize" | "migrate";
-const parseRoute = (hash: string): { to: Exclude<Page, RepoPage> } | { to: "project"; name: string } | { to: RepoPage; id: string } => {
-  const a = hash.match(/^#\/(assess|modernize|migrate)\/([^/]+)$/);
-  if (a) return { to: a[1] as RepoPage, id: decodeURIComponent(a[2]) };
-  const l = hash.match(/^#\/(generate|assess|modernize|migrate)$/);
-  if (l) return { to: `list-${l[1] as Module}` };
-  const m = hash.match(/^#\/p\/([^/]+)$/);
-  if (m) return { to: "project", name: decodeURIComponent(m[1]) };
-  return { to: hash === "#/guide" ? "guide" : hash === "#/supported" ? "supported" : hash === "#/settings" ? "prefs" : "home" };
-};
-
-/** rjsf's default add/remove buttons use an icon font this page does not load; use text. */
-const textButton = (label: string) => (props: IconButtonProps) => (
-  <button type="button" className="link" onClick={props.onClick} disabled={props.disabled} title={label}>{label}</button>
-);
-const FORM_TEMPLATES = {
-  ButtonTemplates: {
-    AddButton: textButton("+ Add"), RemoveButton: textButton("Remove"),
-    MoveUpButton: textButton("↑ Up"), MoveDownButton: textButton("↓ Down"),
-  },
-};
 
 const errText = (e: any) => String(e?.message ?? e);
 
@@ -555,21 +508,7 @@ export default function App() {
   const title = current || config.project?.name || "New project";
   return (
     <div className="app">
-      <header className="top">
-        <button className="brand" onClick={goHome} title="Back to the start page"><Wordmark name={info?.name ?? "GP Studio"} /></button>
-        {info?.tagline && <span className="tagline">{info.tagline}</span>}
-        <span className="ver">v{info?.version} · templates {info?.template_set}</span>
-        <nav className="gnav" aria-label="Main">
-          <button disabled={!routed} className={view === "home" || isList(view) || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || isList(view) || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "page" : undefined}>Home</button>
-          <button disabled={!routed} className={view === "supported" ? "cur" : ""} onClick={() => (inProject ? leaveTo("supported") : setView("supported"))} aria-current={view === "supported" ? "page" : undefined}>Supported</button>
-          <button disabled={!routed} className={view === "prefs" ? "cur" : ""} onClick={() => (inProject ? leaveTo("prefs") : setView("prefs"))} aria-current={view === "prefs" ? "page" : undefined}>Settings</button>
-          <button disabled={!routed} className={view === "guide" ? "cur" : ""} onClick={() => (inProject ? goGuide() : setView("guide"))} aria-current={view === "guide" ? "page" : undefined}>Guide</button>
-        </nav>
-        {inProject && <span className="crumb">› {title}</span>}
-        <span className="grow" />
-        {BROWSER_EDITION ? <div className="repo">Browser edition: files are downloaded as a ZIP</div> : <div className="repo" title={d?.dir}>Output: <code>{d?.dir}{info?.per_project ? "/<project>" : ""}</code></div>}
-        <div className="local" title={info?.privacy}>🔒 {BROWSER_EDITION ? "Runs in this tab" : "Local only"} · no telemetry</div>
-      </header>
+      <TopBar info={info} view={view} routed={routed} inProject={inProject} title={title} dir={d?.dir} goHome={goHome} setView={setView} leaveTo={leaveTo} goGuide={goGuide} />
 
       {inProject && <ModuleTabs current={module} onSelect={setModule} onHome={goHome} disabled={busy} />}
       {inProject && module === "generate" && (
@@ -823,29 +762,7 @@ export default function App() {
         )}
 
         {module === "generate" && view === "apply" && preview?.files && (
-          <section aria-label="Apply">
-            <h2>Apply</h2>
-            {!result ? (
-              <>
-                <p className="muted">{busy ? (BROWSER_EDITION ? "Preparing the ZIP…" : "Writing files…") : "The files were not written."}</p>
-                {!busy && <div className="actions"><button onClick={() => setView("files")}>Back to review</button></div>}
-              </>
-            ) : (
-              <>
-                <div className="ok" role="status">{BROWSER_EDITION ? <>✔ Saved <code>{result.written[0]}</code> to {result.dir}. Unpack it into your repository root.</> : <>✔ Wrote {result.written.length} files to <code>{result.dir}</code>{result.removed?.length ? <>, removed {result.removed.length}</> : null}{result.kept?.length ? <>, kept {result.kept.length} edited by hand</> : null}.</>}</div>
-                <ul className="plain">
-                  {result.written.map((w) => <li key={w}><code>{w}</code></li>)}
-                  {(result.removed ?? []).map((w) => <li key={w}><span className="mark st-remove">-</span> <code>{w}</code></li>)}
-                  {(result.kept ?? []).map((w) => <li key={w}><span className="mark st-edited">!</span> <code>{w}</code> <span className="muted small">kept as you edited it</span></li>)}
-                </ul>
-                <h3>Next steps</h3>
-                <CodeView path="NEXT_STEPS.md" content={(preview.files.find((f) => f.path.endsWith("NEXT_STEPS.md"))?.content ?? "").replace(/^<!--[\s\S]*?-->\n/, "")} />
-                <div className="actions">
-                  <button onClick={goHome}>Back to all pipelines</button>
-                </div>
-              </>
-            )}
-          </section>
+          <GenerateDone files={preview.files} result={result} busy={busy} onBack={() => setView("files")} onHome={goHome} />
         )}
       </main>
     </div>
