@@ -1,4 +1,4 @@
-GP Studio architecture: checkout-web                                       template set 0.22.0
+GP Studio architecture: checkout-web                                       template set 0.23.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitLab CI · Node.js (pnpm) · node 24
      runs on: merge requests and pushes to main; publishes only from main
@@ -101,4 +101,4 @@ Deploy environments (variables are set on each, not in the repository)
 
 ! GitLab ID tokens cannot name the deploy environment, so every deploy role trusts any job on main: the separation between environments rests on protected environments, environment-scoped protected variables and who can change the pipeline on main. Protect main and require Code Owner approval for .gitlab/.
 ────────────────────────────────────────────────────────────────────────────
-Files: 10 generated, 2 user-owned (created once, never overwritten)
+Files: 10 generated, 3 user-owned (created once, never overwritten)

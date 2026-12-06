@@ -1,4 +1,4 @@
-GP Studio architecture: report-worker                                      template set 0.22.0
+GP Studio architecture: report-worker                                      template set 0.23.0
 ────────────────────────────────────────────────────────────────────────────
 CI   Azure DevOps Pipelines · Python (pip) · python 3.13
      runs on: pull requests and pushes to main; publishes only from main
@@ -121,4 +121,4 @@ Deploy environments (variables are set on each, not in the repository)
    prod  CD, approval check on the environment, role deploy-prod
          GPSTUDIO_LAUNCH_TEMPLATE, GPSTUDIO_ASG_NAME, GPSTUDIO_BASE_URL
 ────────────────────────────────────────────────────────────────────────────
-Files: 12 generated, 1 user-owned (created once, never overwritten)
+Files: 12 generated, 2 user-owned (created once, never overwritten)

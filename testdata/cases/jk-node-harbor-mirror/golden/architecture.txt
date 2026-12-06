@@ -1,4 +1,4 @@
-GP Studio architecture: claims-web                                         template set 0.22.0
+GP Studio architecture: claims-web                                         template set 0.23.0
 ────────────────────────────────────────────────────────────────────────────
 CI   Jenkins · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -62,4 +62,4 @@ CD   none: no deploy target chosen. With one, CD verifies the signature by diges
 ! Semgrep downloads the rule set p/default from semgrep.dev at run time; without internet access, set security.semgrep_config to rules kept in the repository.
 ! Jenkins multibranch job (folder/name) not set: the role's trust policy in .gpstudio/aws-permissions.md shows <folder>/<job> to fill in. Set it in the settings to fill it in for you.
 ────────────────────────────────────────────────────────────────────────────
-Files: 8 generated, 1 user-owned (created once, never overwritten)
+Files: 8 generated, 2 user-owned (created once, never overwritten)

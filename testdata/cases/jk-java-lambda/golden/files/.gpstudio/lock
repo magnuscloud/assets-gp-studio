@@ -1,22 +1,22 @@
 {
-  "config_sha256": "fddbe3e3a7d6c374f7774496d5cf920db75d92ae308a5d467335c2ba2a5e2cf8",
+  "config_sha256": "fb1199630a7fe681bb046155381f743cde2c2518131b1fbfed50c6860c7f8571",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "8d39871fe7ef9b2576f83cf99ff803a8efe8a20a2af7ad43a2349a779c0620c7",
-    ".gpstudio/architecture.md": "e201bb81c8eb23ae9255d070706570b840f0e0986dce79158e86a666199c3477",
-    ".gpstudio/aws-permissions.md": "b1dbc7db1d0c2746f78f6526103e5e49d5c3006a8ee198c006ddea446ae19265",
+    ".gpstudio/NEXT_STEPS.md": "0e666b351da3f1f0d3eba6dc218db02d3a06b51d1dcc4168ed2a6bedda7b38a2",
+    ".gpstudio/architecture.md": "fc27d7579b453a71bfb6f50f3002e7d04a38535f32524e2ce3031e915d72c44b",
+    ".gpstudio/aws-permissions.md": "5234f407e60819d08d965095e6eb7f075619a74876564d71e67135d3c75589c9",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-deploy.sh": "97fe711edb231cf7e52a187ddac2fa305d2b7db84ca91ccaf7cd52abdcb80f76",
-    ".gpstudio/deploy/smoke-test.sh": "3d96a9af01a226f57030eb803632f628a11fd652742a40df3efcff587729ed56",
-    ".gpstudio/policy.yaml": "9dab459cd98710a57c137a5023bdd238a480dc287b68ee6bdb28a11a1d1c3548",
-    ".jenkins/gpstudio.Jenkinsfile": "1c265a2b66de2da1968630a0d2f6113ea648a274de7de3e32485fb3093aa6916"
+    ".gpstudio/deploy/lambda-deploy.sh": "30864cee227783b06dfad0e552bfff63d1ff8c70d808639c48259d32d3480fb3",
+    ".gpstudio/deploy/smoke-test.sh": "56c88e1bff9ab2d82928240dbc9172fa34162fb97abdc7eee206595980c1e369",
+    ".gpstudio/policy.yaml": "390dbd48ab26e1caf5feb88e37df163e4fc2054e10a4bb1e13ef15553a9e0ea1",
+    ".jenkins/gpstudio.Jenkinsfile": "8a47b75a493e3f6002647d63b84f84aa5dea52c10bb1d6c9bfc84d5c2256ccbd"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "jenkins@0.7.0",
+    "ci": "jenkins@0.8.0",
     "cloud": "aws@0.12.0",
     "deploy": "lambda@0.1.1",
     "language": "java-maven@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.22.0"
+  "template_set": "0.23.0"
 }

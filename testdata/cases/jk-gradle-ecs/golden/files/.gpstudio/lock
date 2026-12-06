@@ -1,23 +1,23 @@
 {
-  "config_sha256": "f46390aeb8c12cb3aa122122f0f62ac45413094b044e2b92a856c1ad17e16b8d",
+  "config_sha256": "b5524e6e219336316fe645621281b2eb9b0188fb98d3ab5ff20963a183e32ab6",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "b908e26eb4214e5a9c01b8ce0dbcf617359d9616098d07063b6ccca630645e14",
-    ".gpstudio/architecture.md": "56db48f2c9b6f04abaf349e8d673650bcc5aca4f2d5a6a092f6c5078b6427898",
-    ".gpstudio/aws-permissions.md": "39c9cc8279382ba848662aee2d32ac316e531c6222515dcd89870f0054e53e48",
+    ".gpstudio/NEXT_STEPS.md": "40201670355c75b9111751f8be609c597e63a8bff8a87548d39dab89f307c86c",
+    ".gpstudio/architecture.md": "a8f95d3681a48d847b6bbfdb14d91a49536602e900835836c4584b4fb1a96a40",
+    ".gpstudio/aws-permissions.md": "700a5909d833ded99081f2feb0f365784ce319b1f1489c3c50353290f6e59079",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "ff0d0327eda9171f6001a5a9266ee6baa899b03c2533be85671066f4aa011268",
-    ".gpstudio/deploy/smoke-test.sh": "37da33a11247b560378f8f09023aef0bbbe6c87046b5a6204dd5fd42a94f83a1",
-    ".gpstudio/policy.yaml": "6a69b1d9a68e44252fa3f252c32dd89fb6b000ac00fff91c8c843481340d4912",
-    ".jenkins/gpstudio.Jenkinsfile": "91542fd62525748926016657656d510c5bfd71f448be9089632e3215ecf05432",
-    "Dockerfile": "717b995fb352f01a7df18c932406177e65f11eb616014ebed492e5ebdebf65a4"
+    ".gpstudio/deploy/ecs-deploy.sh": "3de9b17c790e88222a9c7d7158f5b0a8c51d84c35e728f6961e0a7b329310887",
+    ".gpstudio/deploy/smoke-test.sh": "8f76ab12264a9a2a69e6e06b98eab906db62122aabdbe6c0b01cef606bbc9b3e",
+    ".gpstudio/policy.yaml": "9f71f9ebdc44b9d3b9e214625e5a6c961e037e2ccaeae039a7842b9f6d08aaa2",
+    ".jenkins/gpstudio.Jenkinsfile": "12f18365ee5c3c8c13a70433c639d7272065063c5023056afdf084ca4baf7e70",
+    "Dockerfile": "d0b1fc7533b38ccd1c6af17e0a194fc99dd56e20b0326e99e5352f12ea3296ca"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "jenkins@0.7.0",
+    "ci": "jenkins@0.8.0",
     "cloud": "aws@0.12.0",
     "deploy": "ecs@0.4.1",
     "language": "java-gradle@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.22.0"
+  "template_set": "0.23.0"
 }

@@ -1,23 +1,23 @@
 {
-  "config_sha256": "14902c7740c3c0eb0c3dfda04d441f418847a5052b6f4e660b332e201888e32b",
+  "config_sha256": "365a7d14c966041b9c9dcbc791dfcaa978e2f115c0fd376988cb588bd712c652",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "35075b94ed45a5e471e57ff92fd506d242b5957ab6f8b9610e5a7cc6b9ad6326",
-    ".gpstudio/NEXT_STEPS.md": "bc91adbb0e670af8f9bd98ba0c2550c61bc6cba6612b3bf1d51eb3c2965e4124",
-    ".gpstudio/architecture.md": "8ba7195069472620c4d4ec1ce8912a94222f73e569adb2b3dcb05d7cf61861f4",
-    ".gpstudio/aws-permissions.md": "5a9c3f262ada979a1ba166b4689173c1616b764d72e43a4d686f469a20b404c1",
+    ".azure-pipelines/gpstudio-ci.yml": "06f92970efb69e8b5f5545cf72b142b22868e45b3f0e5c8487d640c231f5c443",
+    ".gpstudio/NEXT_STEPS.md": "b51ca894ee5c27597cd618bae47ba2cf20f89ee2dc4cbf886392b5cd0866741c",
+    ".gpstudio/architecture.md": "59828b8fdf7bb172576e4b16f0528f0d42af14ed9c0c29a52f72f9c3f44945a0",
+    ".gpstudio/aws-permissions.md": "19f1bcde8039e53742eea61d2b222f26eb6e0451c6c9e6b6952ec621cae9a7b4",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-image-deploy.sh": "0f77ebae116152970f36aed68aacd1a7e2e81dc6cf2a7d95a6787710db785f72",
-    ".gpstudio/deploy/smoke-test.sh": "a79648c2be6c52d018b8973891bae8e75c443bc1f7a28cce47d76f547a7d5ff8",
-    ".gpstudio/policy.yaml": "55405ebe3e9578b6815fe2267179557fc831d7659cb9483415929dddd08333f2",
-    "Dockerfile": "0ac3b9ea94a7593407d8106402d9634b89cae918254a33e62a8e58b1c4ba9540"
+    ".gpstudio/deploy/lambda-image-deploy.sh": "586d5232444388409130f82fc9a47a5744ad49a42cbc6471175f5e5636ea9a4d",
+    ".gpstudio/deploy/smoke-test.sh": "18aa1ea5e561abc32bc9bbc89d9e91a73964d76af41dbdefe2521e62053857a6",
+    ".gpstudio/policy.yaml": "3ba5b5b51bfcce8f9f03bc63898403ee9ac760bead940255a5de9ebcf9c7d8a7",
+    "Dockerfile": "531999bd99169cee69f6510e9f34e92c6956819ad349b3db959b0618c3d229b0"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "azure-devops@0.7.0",
+    "ci": "azure-devops@0.8.0",
     "cloud": "aws@0.12.0",
     "deploy": "lambda-image@0.1.0",
     "language": "dotnet@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.22.0"
+  "template_set": "0.23.0"
 }

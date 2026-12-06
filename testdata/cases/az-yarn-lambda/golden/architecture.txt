@@ -1,4 +1,4 @@
-GP Studio architecture: webhook-fn                                         template set 0.22.0
+GP Studio architecture: webhook-fn                                         template set 0.23.0
 ────────────────────────────────────────────────────────────────────────────
 CI   Azure DevOps Pipelines · Node.js (Yarn) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -100,4 +100,4 @@ Deploy environments (variables are set on each, not in the repository)
    prod  CD, approval check on the environment, role deploy-prod
          GPSTUDIO_LAMBDA_FUNCTION, GPSTUDIO_BASE_URL
 ────────────────────────────────────────────────────────────────────────────
-Files: 9 generated, 1 user-owned (created once, never overwritten)
+Files: 9 generated, 2 user-owned (created once, never overwritten)

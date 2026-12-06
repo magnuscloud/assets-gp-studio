@@ -1,4 +1,4 @@
-GP Studio architecture: catalog-web                                        template set 0.22.0
+GP Studio architecture: catalog-web                                        template set 0.23.0
 ────────────────────────────────────────────────────────────────────────────
 CI   Jenkins · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -102,4 +102,4 @@ Deploy environments (variables are set on each, not in the repository)
 ! Jenkins id tokens name the job, not the deploy environment, so every deploy role trusts any build of main: the separation between environments rests on who can change the Jenkinsfile on main, the credentials scoped to this job's folder and the input steps' submitter groups. Protect main and require review for .jenkins/.
 ! Gate mode is warn: findings are reported but do not fail the build.
 ────────────────────────────────────────────────────────────────────────────
-Files: 10 generated, 1 user-owned (created once, never overwritten)
+Files: 10 generated, 2 user-owned (created once, never overwritten)

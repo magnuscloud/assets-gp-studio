@@ -1,8 +1,14 @@
 id: gitlab-ci
 kind: ci
-version: 0.7.0
+version: 0.8.0
 title: GitLab CI
 files:
+  # Renovate for base images, CI images and dependencies; the team's file.
+  - path: "renovate.json5"
+    template: ../common/renovate.json5.tmpl
+    seed: true
+    when: ci.renovate
+    comment: "//"
   # The whole pipeline, CI and CD, generated.
   - path: ".gitlab/{{command}}-ci.yml"
     template: pipeline.yml.tmpl

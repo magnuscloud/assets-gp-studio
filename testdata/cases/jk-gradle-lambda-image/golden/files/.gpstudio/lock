@@ -1,23 +1,23 @@
 {
-  "config_sha256": "b7ac5c2c9706f659a61362a4534ea8bb90d492ef19f68706c0aa81a9714053db",
+  "config_sha256": "9e94fa40c1cea0425dff0fd9e1f63aec3c8c3a649789546f18c34e41560a6b58",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "f1448840a81bf5d29a0bfe1763298abcfa3c19498e3410df96694bb085f7a127",
-    ".gpstudio/architecture.md": "1e4715e93055db1513b6862c20703c78531f373dc9a5418aaf1b09d17fa6b10e",
-    ".gpstudio/aws-permissions.md": "0b3d1cb1b5907b573d6732ad69f82d6798717642a051ee9edc061723eca46d67",
+    ".gpstudio/NEXT_STEPS.md": "e055fc7a5e44f3dc1965d243d1e701ebba8a17882495ba58575b2708950fb4fd",
+    ".gpstudio/architecture.md": "268c15a5f382ee2df5ea35683b4168171c6c48045682dccd924d72e866c29713",
+    ".gpstudio/aws-permissions.md": "d9a571c5b0d4ac5dc4e987350be719082a0f9062b165e91d85c0408aa733fbc5",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-image-deploy.sh": "1b416b19874b3eac88987621b4674dfd61dee9de216d8ba588b2d1fd312c3e3c",
-    ".gpstudio/deploy/smoke-test.sh": "8cb08916a2c475d0d0030c1fb9d7a4a2fb9e85d4aa4152e2603f882b72f1789b",
-    ".gpstudio/policy.yaml": "32c4a88f8d07437d2de14ef696c826f3d0b85f8b672c6e68785adff4f9347225",
-    ".jenkins/gpstudio.Jenkinsfile": "d7a4b804594e43a4bf9c491442f4ad47a26ec7435b8a9123a6cc6070c7e5cd7a",
-    "Dockerfile": "a4a66cd2921854e0e9c1c688111e88a7b0b96ab4d8901c08830b992c2453c520"
+    ".gpstudio/deploy/lambda-image-deploy.sh": "07767c257320087fdba9ecfeaa8bc6f716c27a15882c7352c118a94fb0516f03",
+    ".gpstudio/deploy/smoke-test.sh": "26397d362654a13dde98b988281b367f6b9161257d593326eabb0d0dca6e5116",
+    ".gpstudio/policy.yaml": "1d07ca951de4acbad19867c0f9e64eda351860b06397dc0b4e24ffab516a91f0",
+    ".jenkins/gpstudio.Jenkinsfile": "bec46ebbbad12a584f9077e8ba02c7dfacda435132b3e45b9a64856d01fac0d4",
+    "Dockerfile": "653b26d054f8e301acdcec5f1e03d913b5fd0061e5aa7c9a45884a841de9cf59"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "jenkins@0.7.0",
+    "ci": "jenkins@0.8.0",
     "cloud": "aws@0.12.0",
     "deploy": "lambda-image@0.1.0",
     "language": "java-gradle@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.22.0"
+  "template_set": "0.23.0"
 }

@@ -1,4 +1,4 @@
-GP Studio architecture: catalog-web                                        template set 0.22.0
+GP Studio architecture: catalog-web                                        template set 0.23.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitLab CI · Node.js (npm) · node 24
      runs on: merge requests and pushes to main; publishes only from main
@@ -103,4 +103,4 @@ Deploy environments (variables are set on each, not in the repository)
 ! GitLab project (group/project) not set: the role's trust policy in .gpstudio/aws-permissions.md shows <group>/<project> to fill in. Set it in the settings to fill it in for you.
 ! Gate mode is warn: findings are reported but do not fail the build.
 ────────────────────────────────────────────────────────────────────────────
-Files: 10 generated, 2 user-owned (created once, never overwritten)
+Files: 10 generated, 3 user-owned (created once, never overwritten)

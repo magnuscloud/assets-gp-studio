@@ -525,3 +525,8 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - New command `gpstudio modernize --dir <repo>`: turns Assess findings into a reviewable change set (unified diffs) on the team's own files; `--apply` writes after confirmation. Offline: pins come from `templates/tools.yaml`. Design `docs/design/assess.md` section 8.1.
 - Fixes on GitHub Actions workflows and Dockerfiles: permissions, SHA pins (same major), image digests, checkout settings, weakened gates, pull-request guards, deploy concurrency, a scan job for missing scans. Other platforms and structural gaps are listed as skipped with the fix hint. Files GP Studio generated are never edited.
 - UI API: `POST /api/modernize` (preview) and `/api/modernize/apply` (needs `approved`, a matching id, and a writable folder; `--assess`/`--add` folders are read-only). `/api/assess` takes `profile` and `exceptions` YAML.
+
+### 2026-12-06: Renovate for GitLab CI, Azure DevOps and Jenkins projects (template set 0.23.0)
+
+- New setting `ci.renovate` (default on) for the three CI systems without Dependabot: a seed file `renovate.json5` (created once, then the team's) with weekly updates, minor and patch dependency updates grouped, and container images kept pinned by digest in one group. Azure DevOps turns on Renovate's opt-in `azure-pipelines` manager. With a mirror, image lookups are off, with a comment on adding `hostRules`. The team runs Renovate (hosted app or self-hosted); GP Studio does not.
+- Assess GP-MT-01 passes for every generated pipeline on every CI system; the test's platform-gap allowance is gone.

@@ -112,14 +112,10 @@ var allowedGaps = map[string][]string{
 	"jk-go-ec2":                   {"GP-DP-02"},                                                 // qa deploys without approval (Jenkins approvals are in the file)
 }
 
-// platformGaps are gaps every generated case of a CI system has: GP Studio
-// writes a Dependabot configuration for GitHub only; GitLab, Azure DevOps
-// and Jenkins projects need Renovate, which GP Studio does not generate yet.
-var platformGaps = map[string][]string{
-	"gl-": {"GP-MT-01"},
-	"az-": {"GP-MT-01"},
-	"jk-": {"GP-MT-01"},
-}
+// platformGaps are gaps every generated case of a CI system has, by case
+// name prefix. None today: GitLab, Azure DevOps and Jenkins projects get
+// Renovate (GP-MT-01) as GitHub ones get Dependabot.
+var platformGaps = map[string][]string{}
 
 func TestGeneratedPipelinesAssessClean(t *testing.T) {
 	cases, _ := filepath.Glob("../../testdata/cases/*/golden/files")

@@ -1,23 +1,23 @@
 {
-  "config_sha256": "fca99b59727e22e81515a7ba283478eab3d4e57c7b0e15ecd7f3df130d5db7c1",
+  "config_sha256": "55d25a958aefadfc5649115b650b58010c5fef5fc4ab3fdbef75eb13cc5200d6",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "e2834635ca36f7f84b8e4e9b780b935452578f70487c424ec2c63b2e4b262daa",
-    ".gpstudio/NEXT_STEPS.md": "be5b384a68919b7c388ea7f408ec34f7809822757f5ceceee60e56fd5ae159fb",
-    ".gpstudio/architecture.md": "ad5e58defd19d25192396b16de0e7b122d43502c14f0bb165de0e2842f765377",
-    ".gpstudio/aws-permissions.md": "1cdf980bc47a60dbf9b8f909064d7300220995238ae5839f3a550956b47c9b26",
+    ".gitlab/gpstudio-ci.yml": "18431138e5d5941e95e74a9ef8518e4bcdff7bf15d33a3e700d758defacf4a5f",
+    ".gpstudio/NEXT_STEPS.md": "f384a48455544f79cbbfabebcc171e55b5e995e388775399360efe36f22f227f",
+    ".gpstudio/architecture.md": "2dc3196e871fa110c8c4057aae46f5901663da57ff2eafa00081f833f9fbc6c0",
+    ".gpstudio/aws-permissions.md": "c8016c84eaaac6d2b1dd079737bca38c684b91097c89fa13ccd3c681dfce4f81",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-image-deploy.sh": "4fef82e48aad328ddd81c1634a881cacfeee2c58e446606ee58138be598ce77f",
-    ".gpstudio/deploy/smoke-test.sh": "6d1a0d3dbff8ee8502889df639e1eb024acb2e5100c67a1605a1545b218b6fe3",
-    ".gpstudio/policy.yaml": "88b9db0bd5dfa3f111baea7714174b8013d4c92a498fc23ba901fe63d65c794f",
-    "Dockerfile": "d283c1a6aa37fc508466f63b562bd7fb51751aea7f29061cac901c63e8047118"
+    ".gpstudio/deploy/lambda-image-deploy.sh": "4a8ea7dc0193d5de157f2e28c391da657370ec742e23ca87f21e9b1491bc5576",
+    ".gpstudio/deploy/smoke-test.sh": "3965ab176cfa0541f635eafd18695535a90c53fc7fae0b577a7949c5d7850f0d",
+    ".gpstudio/policy.yaml": "616dfe112887caf9a8fa59060611cf05e94e3ca41a0402e2eaa65ea303edbe42",
+    "Dockerfile": "a6eabb4978ebf1a5b40ba94e2d1b98d7269cd49127fc436070388b40ed1d5fd9"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "gitlab-ci@0.7.0",
+    "ci": "gitlab-ci@0.8.0",
     "cloud": "aws@0.12.0",
     "deploy": "lambda-image@0.1.0",
     "language": "go@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.22.0"
+  "template_set": "0.23.0"
 }

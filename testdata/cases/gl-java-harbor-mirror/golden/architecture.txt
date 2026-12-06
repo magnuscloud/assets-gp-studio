@@ -1,4 +1,4 @@
-GP Studio architecture: claims-api                                         template set 0.22.0
+GP Studio architecture: claims-api                                         template set 0.23.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitLab CI · Java (Maven) · java 21
      runs on: merge requests and pushes to main; publishes only from main
@@ -61,4 +61,4 @@ CD   none: no deploy target chosen. With one, CD verifies the signature by diges
 ! Mirror login needs CI secrets, which merge requests from forks do not get: they cannot pull through the mirror.
 ! Semgrep downloads the rule set p/default from semgrep.dev at run time; without internet access, set security.semgrep_config to rules kept in the repository.
 ────────────────────────────────────────────────────────────────────────────
-Files: 8 generated, 2 user-owned (created once, never overwritten)
+Files: 8 generated, 3 user-owned (created once, never overwritten)

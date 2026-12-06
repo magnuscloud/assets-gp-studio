@@ -1,4 +1,4 @@
-GP Studio architecture: catalog-web                                        template set 0.22.0
+GP Studio architecture: catalog-web                                        template set 0.23.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitLab CI · Node.js (npm) · node 24
      runs on: merge requests and pushes to main; publishes only from main
@@ -103,4 +103,4 @@ Deploy environments (variables are set on each, not in the repository)
 ! deploy.lock_branches is off: anyone with write access to the repository can push a deploy branch and skip the approvals.
 ! deploy.sync_status is off: the pipeline does not wait for Argo CD to apply a release, so the smoke test may test the previous one and a failed rollout still promotes.
 ────────────────────────────────────────────────────────────────────────────
-Files: 12 generated, 9 user-owned (created once, never overwritten)
+Files: 12 generated, 10 user-owned (created once, never overwritten)

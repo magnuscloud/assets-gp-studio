@@ -25,6 +25,12 @@
         "type": "string",
         "pattern": "^[A-Za-z0-9_.:-]+$"
       }
+    },
+    "renovate": {
+      "title": "Renovate updates",
+      "description": "Adds renovate.json5 for weekly update requests to the pinned base images, CI images and dependencies (run Renovate for the repository). Created once, then yours to edit.",
+      "type": "boolean",
+      "default": true
     }
   }
 }

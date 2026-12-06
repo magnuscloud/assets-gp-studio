@@ -1,4 +1,4 @@
-GP Studio architecture: claims-api                                         template set 0.22.0
+GP Studio architecture: claims-api                                         template set 0.23.0
 ────────────────────────────────────────────────────────────────────────────
 CI   Azure DevOps Pipelines · .NET (C#) · dotnet 10.0
      runs on: pull requests and pushes to main; publishes only from main
@@ -100,4 +100,4 @@ Deploy environments (variables are set on each, not in the repository)
    prod  CD, approval check on the environment, role deploy-prod
          GPSTUDIO_EC2_TARGET_TAG, GPSTUDIO_BASE_URL
 ────────────────────────────────────────────────────────────────────────────
-Files: 11 generated, 1 user-owned (created once, never overwritten)
+Files: 11 generated, 2 user-owned (created once, never overwritten)
