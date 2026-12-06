@@ -55,6 +55,8 @@ type Server struct {
 	demoMu   sync.Mutex
 	// summaries remembers the last Assess numbers per folder (user cache).
 	summaries summaryStore
+	// applyMu makes every apply (Generate, Modernize, Migrate) run one at a time (apply.go).
+	applyMu sync.Mutex
 }
 
 // WritePerProject makes the server write each project into its own
@@ -469,11 +471,20 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, applyResponse{OK: false, Problems: p})
 		return
 	}
-	if err := s.rename(req.Original, res.Pipeline.Project); err != nil {
-		writeErr(w, http.StatusConflict, err.Error())
+	var applied engine.Applied
+	var renameErr error
+	err = s.applying(func() error {
+		if renameErr = s.rename(req.Original, res.Pipeline.Project); renameErr != nil {
+			return renameErr
+		}
+		var err error
+		applied, err = engine.Apply(dir, files, req.OverwriteEdited)
+		return err
+	})
+	if renameErr != nil {
+		writeErr(w, http.StatusConflict, renameErr.Error())
 		return
 	}
-	applied, err := engine.Apply(dir, files, req.OverwriteEdited)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
