@@ -1,0 +1,49 @@
+id: azure-devops
+kind: ci
+version: 0.1.0
+title: Azure DevOps Pipelines
+files:
+  # The whole pipeline, CI and CD, as one multi-stage YAML pipeline.
+  - path: ".azure-pipelines/{{command}}-ci.yml"
+    template: pipeline.yml.tmpl
+    comment: "#"
+# Checkov checks the pipeline file with its Azure Pipelines rules.
+checkov_framework: azure_pipelines
+# Each AWS role sits in its own AWS service connection (AWS Toolkit for Azure
+# DevOps, "Use OIDC"): the pipeline names the connection, no role ARN
+# variable is needed.
+cloud_connections: true
+# Jobs run on the agent (Docker preinstalled on Microsoft-hosted agents) and
+# start their tools as pinned containers. The AWS CLI runs as a pinned image
+# too. The build job runs in the language's build image (a container job).
+runner_images:
+  aws: awscli
+build_image: true
+# Kubernetes (GitOps) deploys push deploy branches and wait for commit
+# statuses through GitHub; their Azure DevOps version is still to come.
+deploy_targets: [none, ecs]
+# Azure DevOps workload identity federation, through the AWS service
+# connection. The subject names the service connection, so every role trusts
+# one connection, and each deploy role's connection is usable only by the
+# stages its Azure DevOps checks allow.
+oidc:
+  issuer: "https://vstoken.dev.azure.com/{{ci.organization_id}}"
+  audience: api://AzureADTokenExchange
+  subject: "sc://{{ci.repository}}/{{command}}-aws-ci"
+  environment_subject: "sc://{{ci.repository}}/{{command}}-aws-deploy-{{environment}}"
+  environment_trust: "service connection {{command}}-aws-deploy-{{environment}} only"
+  repository_key: repository
+  repository_hint: "Azure DevOps organization and project (organization/project)"
+  repository_placeholder: "<organization>/<project>"
+terms:
+  platform: Azure DevOps
+  environment: Azure DevOps environment
+  approval: "approval check on the environment"
+  change: pull request
+  job_token: pipeline job access token (scoped to this project)
+  cd_run: "the later stages of the same pipeline: after promote on a push to {{branch}}, or in a run started by hand with a release image"
+
+# Start-page feature card items (see catalog.yaml features).
+features:
+  - {card: Least privilege, text: "Azure DevOps: one AWS service connection (OIDC) per role, each limited by its own checks"}
+  - {card: Reviewable and repeatable, text: "Azure DevOps: the AWS CLI runs as a pinned image", tool: awscli}

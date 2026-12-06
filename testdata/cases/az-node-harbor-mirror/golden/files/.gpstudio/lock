@@ -1,0 +1,21 @@
+{
+  "config_sha256": "5e27246170567400f26b6cff5398ea63ff67906f57916c4b9edbab01b3065372",
+  "files": {
+    ".azure-pipelines/gpstudio-ci.yml": "89f2d87f84551736d747c7331632d53b9fd975aa6b8492f48832f694c7c1c9e8",
+    ".gpstudio/NEXT_STEPS.md": "6089659d610019a9bf3a34274d94f64f78fa46afd1208134edacda8a0b38cfba",
+    ".gpstudio/architecture.md": "f8658b537f31481f4ab6e33399abbaa128930a1aa2312c54c68b1417270d3d9c",
+    ".gpstudio/aws-permissions.md": "4723829e84628327d32e647ccfd76d94f18201d736a952417db0a53c04542c5e",
+    ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
+    ".gpstudio/policy.yaml": "603989d9a2b2e610f3184d52d7bcaecf41a52c94efbc7e5da4f6e3535e329b14",
+    "Dockerfile": "c15697438970cca35dab3921d9078d7997e525c09b44848751fe416713de28a1"
+  },
+  "generator": "GP Studio",
+  "modules": {
+    "ci": "azure-devops@0.1.0",
+    "cloud": "aws@0.7.1",
+    "deploy": "none@0.1.0",
+    "language": "node@0.1.0",
+    "registry": "harbor@0.1.0"
+  },
+  "template_set": "0.12.0"
+}

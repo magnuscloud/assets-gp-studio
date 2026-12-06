@@ -84,3 +84,28 @@ func TestDetectGitLab(t *testing.T) {
 		}
 	}
 }
+
+func TestDetectAzureDevOps(t *testing.T) {
+	for url, want := range map[string]string{
+		"https://dev.azure.com/example-org/Payments/_git/orders":                 "example-org/Payments",
+		"https://example-org@dev.azure.com/example-org/My%20Project/_git/orders": "example-org/My Project",
+		"git@ssh.dev.azure.com:v3/example-org/Payments/orders":                   "example-org/Payments",
+		"https://example-org.visualstudio.com/DefaultCollection/Payments/_git/x": "example-org/Payments",
+		"https://example-org.visualstudio.com/Payments/_git/orders":              "example-org/Payments",
+	} {
+		dir := filepath.Join(t.TempDir(), "orders")
+		os.MkdirAll(filepath.Join(dir, ".git"), 0o755)
+		os.WriteFile(filepath.Join(dir, "pom.xml"), []byte("<project/>"), 0o644)
+		os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("[remote \"origin\"]\n\turl = "+url+"\n"), 0o644)
+		d, err := Detect(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.CI != "azure-devops" || d.Repository != want {
+			t.Errorf("%s: detected %s %q, want %q", url, d.CI, d.Repository, want)
+		}
+		if got := lookup(d.Suggested, "ci.system"); got != "azure-devops" {
+			t.Errorf("%s: suggested ci.system %v", url, got)
+		}
+	}
+}

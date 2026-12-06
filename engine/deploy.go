@@ -200,7 +200,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				loginName = "Log in to AWS as the " + title + " deploy role (OIDC; release pull only, to verify the signature)"
 			}
 			j.Steps = append(j.Steps, Step{ID: "cloud-login", Name: loginName, Kind: StepCloudLogin,
-				With: map[string]string{"role_var": roleVar, "region": region, "environment": env}})
+				With: map[string]string{"role_var": roleVar, "region": region, "environment": env, "connection": CloudConnection(env)}})
 		}
 		if !gitops {
 			j.Env = append(j.Env, EnvVar{Name: clusterVar, Var: clusterVar}, EnvVar{Name: serviceVar, Var: serviceVar})
@@ -392,7 +392,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	for i, e := range envs {
 		verify := e.pipeline == "CD"
 		var vars []Variable
-		if needsRole(verify) {
+		if needsRole(verify) && !sel.CI.CloudConnections {
 			vars = append(vars, Variable{roleVar, "ARN of the " + e.title + " deploy role (see " + brand.Dir + "/aws-permissions.md)."})
 		}
 		if !gitops {
@@ -453,6 +453,15 @@ func envTrust(cfg map[string]any, o *OIDCSpec, env string) string {
 	sub := deepCopy(cfg).(map[string]any)
 	sub["environment"] = env
 	return expandConfigRefs(t, sub)
+}
+
+// CloudConnection names the CI system's connection that holds a cloud role
+// (Azure DevOps service connections): CI's, or env's deploy role.
+func CloudConnection(env string) string {
+	if env == "" {
+		return brand.Command + "-aws-ci"
+	}
+	return brand.Command + "-aws-deploy-" + env
 }
 
 func smokeRule(cd *CD) string {

@@ -1,0 +1,163 @@
+[[- /* One step of an Azure DevOps job, at indent 0; pipeline.yml.tmpl
+     indents it under the job. Called with (azStep $root $stage $step). */ -]]
+[[- define "azEnv" -]]
+[[- if .Var ]]$([[ .Var ]])[[ else if .Context ]][[ fail (printf "step env context %q" .Context) ]][[ else ]][[ quote .Value ]][[ end -]]
+[[- end -]]
+
+[[- define "azShell" -]]
+[[- /* A shell step: in an AWSShellScript task after the job's cloud login, else bash. */ -]]
+[[- $root := .Root ]][[ $st := .Stage ]][[ $s := .Step ]]
+[[- if $s.WithRole ]]
+- task: AWSShellScript@1
+  displayName: [[ quote $s.Step.Name ]]
+[[- else ]]
+- bash: |
+[[ indent 4 (include "azBody" .) ]]
+  displayName: [[ quote $s.Step.Name ]]
+[[- end ]]
+[[- if $s.Step.Output ]]
+  name: [[ $s.Name ]]
+[[- end ]]
+[[- if $s.Step.Always ]]
+  condition: succeededOrFailed()
+[[- end ]]
+[[- if $s.Step.Env ]]
+  env:
+[[- range $s.Step.Env ]]
+    [[ .Name ]]: [[ template "azEnv" . ]]
+[[- end ]]
+[[- end ]]
+[[- if $s.WithRole ]]
+  inputs:
+    awsCredentials: [[ $st.Connection ]]
+    regionName: [[ $st.Region ]]
+    scriptType: inline
+    inlineScript: |
+[[ indent 6 (include "azBody" .) ]]
+[[- end ]]
+[[- end -]]
+
+[[- define "azBody" -]]
+[[- /* The body of a shell step: strict mode, the step, its output. */ -]]
+set -eo pipefail
+[[- if .Step.Gate ]]
+# Gate: [[ .Step.Gate.Rule ]] -> [[ if .Step.Gate.Enforce ]]fail the [[ if .Stage.Environment ]]deploy[[ else ]]build[[ end ]][[ else ]]warn only[[ end ]]
+[[- end ]]
+[[ .Step.Run ]]
+[[- if .Step.Output ]]
+echo "##vso[task.setvariable variable=[[ .Step.OutputName ]];isOutput=true]$(cat [[ .Step.Output ]])"
+[[- end ]]
+[[- end -]]
+
+[[- define "azStep" -]]
+[[- $root := .Root ]][[ $st := .Stage ]][[ $s := .Step ]][[ $vp := $root.Brand.VarPrefix ]]
+[[- $aws := runnerImage "aws" ]]
+[[- $awsEnv := "-e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN" ]]
+[[- if eq $s.Kind "checkout" ]]
+- checkout: self
+  displayName: [[ quote $s.Step.Name ]]
+  fetchDepth: [[ $st.FetchDepth ]][[ if eq $st.FetchDepth 0 ]] # full history for secret scanning[[ end ]]
+  fetchTags: false
+  persistCredentials: false # do not leave the job access token in .git/config
+[[- else if eq $s.Kind "setup-runtime" ]]
+[[- if eq $root.P.Runtime.Name "java" ]]
+- task: Cache@2
+  displayName: Cache Maven packages
+  inputs:
+    key: 'maven | "$(Agent.OS)" | **/pom.xml'
+    path: $(Pipeline.Workspace)/.m2/repository
+- bash: |
+    java -version
+    mvn -v
+  displayName: [[ quote (printf "%s: the job container (%s build image, pinned by digest)" $s.Step.Name $root.P.Language.Title) ]]
+[[- else ]]
+- task: Cache@2
+  displayName: Cache npm packages
+  inputs:
+    key: 'npm | "$(Agent.OS)" | package-lock.json'
+    path: $(Pipeline.Workspace)/.npm
+- bash: |
+    node --version
+    npm --version
+  displayName: [[ quote (printf "%s: the job container (%s build image, pinned by digest)" $s.Step.Name $root.P.Language.Title) ]]
+[[- end ]]
+[[- else if eq $s.Kind "cloud-login" ]]
+- task: AWSShellScript@1
+  displayName: [[ quote $s.Step.Name ]]
+  # Short-lived credentials from the AWS service connection [[ $st.Connection ]]
+  # (AWS Toolkit, Use OIDC); the role trusts that connection only. Its checks
+  # (branch control: [[ $root.P.DefaultBranch ]] only[[ if $st.Environment ]], plus the environment's approvals if it has any[[ end ]]) decide
+  # which runs may use it. Every task after this one that needs AWS names it too.
+  inputs:
+    awsCredentials: [[ $st.Connection ]]
+    regionName: [[ $st.Region ]]
+    scriptType: inline
+    inlineScript: |
+      set -eo pipefail
+      docker run --rm [[ $awsEnv ]] \
+        [[ $aws ]] sts get-caller-identity --query Arn --output text
+[[- else if eq $s.Kind "registry-login" ]]
+[[- if eq (index $s.With "login") "ecr" ]]
+- task: AWSShellScript@1
+  displayName: [[ quote $s.Step.Name ]]
+  inputs:
+    awsCredentials: [[ $st.Connection ]]
+    regionName: [[ $st.Region ]]
+    scriptType: inline
+    inlineScript: |
+      set -eo pipefail
+      # The registry of the role's account.
+      account=$(docker run --rm [[ $awsEnv ]] \
+        [[ $aws ]] sts get-caller-identity --query Account --output text)
+      registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+      docker run --rm [[ $awsEnv ]] \
+        [[ $aws ]] ecr get-login-password \
+        | docker login --username AWS --password-stdin "$registry"
+      echo "##vso[task.setvariable variable=[[ $vp ]]_REGISTRY]$registry"
+[[- else ]]
+- bash: |
+    set -eo pipefail
+    # Robot account: name in a pipeline variable, token in a secret pipeline
+    # variable, given to this step only.
+    printf '%s' "$REGISTRY_PASSWORD" \
+      | docker login --username "$[[ index $s.With "username_var" ]]" --password-stdin [[ if index $s.With "host_var" ]]"$[[ index $s.With "host_var" ]]"[[ else ]][[ shq (index $s.With "host") ]][[ end ]]
+  displayName: [[ quote $s.Step.Name ]]
+  env:
+    REGISTRY_PASSWORD: $([[ index $s.With "password_secret" ]])
+[[- end ]]
+[[- else if eq $s.Kind "upload" ]]
+- bash: |
+    set -eo pipefail
+    mkdir -p "$(Build.ArtifactStagingDirectory)/[[ $s.Artifact ]]"
+    cp -R --parents[[ range $s.Paths ]] [[ . ]][[ end ]] "$(Build.ArtifactStagingDirectory)/[[ $s.Artifact ]]/"
+  displayName: [[ quote (printf "Collect %s" $s.Artifact) ]]
+[[- if $s.PublishOnly ]]
+  condition: and(succeeded(), [[ template "azPublishCond" $root ]])
+[[- end ]]
+- publish: $(Build.ArtifactStagingDirectory)/[[ $s.Artifact ]]
+  artifact: [[ $s.Artifact ]]
+  displayName: [[ quote $s.Step.Name ]]
+[[- if $s.PublishOnly ]]
+  condition: and(succeeded(), [[ template "azPublishCond" $root ]])
+[[- end ]]
+[[- else if eq $s.Kind "download" ]]
+- task: DownloadPipelineArtifact@2
+  displayName: [[ quote $s.Step.Name ]]
+[[- if $s.Trigger ]]
+  # From CI's promote stage (not in a run started by hand).
+  condition: and(succeeded(), eq(variables['[[ $vp ]]_BY_HAND'], 'False'))
+[[- end ]]
+  inputs:
+    buildType: current
+    artifactName: [[ $s.Artifact ]]
+    targetPath: $(System.DefaultWorkingDirectory)
+[[- else if eq $s.Kind "run" ]]
+[[- template "azShell" . ]]
+[[- else ]]
+[[- fail (printf "Azure DevOps: step kind %q" $s.Kind) ]]
+[[- end ]]
+[[- end -]]
+
+[[- define "azPublishCond" -]]
+in(variables['Build.Reason'], 'IndividualCI', 'BatchedCI'), eq(variables['Build.SourceBranch'], 'refs/heads/[[ .P.DefaultBranch ]]')
+[[- end -]]

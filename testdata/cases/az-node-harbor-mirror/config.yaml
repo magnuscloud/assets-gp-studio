@@ -1,0 +1,25 @@
+# Azure DevOps on a self-hosted agent pool: Harbor as both the publish
+# registry and the image mirror (proxy cache projects), for agents without
+# internet access. The project and organization ID are left blank. No deploy
+# target. Fake data only.
+project:
+  name: claims-web
+ci:
+  system: azure-devops
+  pool: linux-docker
+language:
+  id: node
+cloud:
+  provider: aws
+  region: ap-south-1
+registry:
+  type: harbor
+  host: harbor.example.com
+  repository: claims/claims-web
+mirror:
+  registries:
+    docker.io: harbor.example.com/dockerhub-proxy
+    ghcr.io: harbor.example.com/ghcr-proxy
+    gcr.io: harbor.example.com/gcr-proxy
+  login: basic
+  required: true

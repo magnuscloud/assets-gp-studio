@@ -10,7 +10,8 @@ leaves your machine.
 > tool lists the old files to move or delete. Name and checks: `SPEC.md`
 > (section 1). Status: milestones A and B (GitHub Actions CI for Java/Maven
 > and Node.js on AWS; CD to Amazon ECS and to EKS with Argo CD or Flux) and
-> the first part of C: GitLab CI, with CD to Amazon ECS.
+> the first parts of C: GitLab CI and Azure DevOps Pipelines, each with CD to
+> Amazon ECS.
 
 ## Get the code
 
@@ -187,6 +188,21 @@ pipeline: INT and PROD are manual jobs in protected environments, and a pipeline
 run by hand with `GPSTUDIO_RELEASE_IMAGE` rolls back. GitLab ID tokens cannot
 name the environment, so the deploy roles trust the default branch; NEXT_STEPS
 says how to protect it. Kubernetes (GitOps) deploys are GitHub-only for now.
+
+### Azure DevOps Pipelines
+
+With `ci.system: azure-devops` the same stages are generated into
+`.azure-pipelines/gpstudio-ci.yml`, one multi-stage pipeline with a stage per
+job. Jobs run on Microsoft-hosted `ubuntu-24.04` agents (or `ci.pool`, a
+self-hosted Linux pool with Docker), the build runs in the language's pinned
+build image as a container job, and AWS access comes from an AWS service
+connection per role (AWS Toolkit for Azure DevOps, *Use OIDC*): the role trusts
+that one connection, and the connection's checks (branch control, approvals)
+decide which runs may use it. With a deploy target, INT and PROD are later
+stages that deploy to Azure DevOps environments behind approval checks, and a
+run started by hand with the `releaseImage` parameter rolls back. Set
+`ci.organization_id` (the organization's GUID) to fill in the OIDC issuer.
+Kubernetes (GitOps) deploys are GitHub-only for now.
 
 ## Your own registry and image mirror
 

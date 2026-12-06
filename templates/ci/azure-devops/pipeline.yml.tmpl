@@ -1,0 +1,157 @@
+#
+[[- $br := .P.DefaultBranch ]]
+[[- $vp := .Brand.VarPrefix ]]
+[[- $root := . ]]
+[[- $hand := printf "eq(variables['%s_BY_HAND'], 'True')" $vp ]]
+[[- $ci := printf "eq(variables['%s_BY_HAND'], 'False')" $vp ]]
+[[- if .P.CD ]]
+# [[ .Brand.Name ]] pipeline for [[ .P.Project ]].
+#   CI: build -> scan -> build image -> scan image -> push candidate
+#       -> deploy to [[ .P.CD.First.Title ]] and smoke test -> promote, sign, release.
+#   CD: release -> [[ .P.CD.LaterChain " -> " ]], deploying the image CI released.
+# Pull requests to [[ $br ]] run the build and all security gates. Only pushes to
+# [[ $br ]] push, deploy and release. To roll back, run the pipeline on [[ $br ]] by
+# hand (Run pipeline) with releaseImage set to an earlier release image by
+# digest: only the CD stages run, with the same checks and approvals.
+[[- else ]]
+# [[ .Brand.Name ]] pipeline for [[ .P.Project ]]: build -> scan -> build image -> scan image -> publish, sign.
+# Pull requests to [[ $br ]] run the build and all security gates. Only pushes to
+# [[ $br ]] publish and sign the image, and only that stage can reach the cloud.
+[[- end ]]
+# Pull requests from Azure Repos run through a build validation branch
+# policy on [[ $br ]] (see [[ .Brand.Dir ]]/NEXT_STEPS.md); the pr trigger below is for
+# GitHub and Bitbucket repositories.
+
+trigger:
+  batch: false
+  branches:
+    include:
+      - [[ $br ]]
+pr:
+  autoCancel: true
+  branches:
+    include:
+      - [[ $br ]]
+[[- if .P.CD ]]
+
+parameters:
+  - name: releaseImage
+    displayName: "Only to deploy by hand (for example to roll back): a release image pinned by digest, <registry>/[[ .P.Repository ]]@sha256:<digest>. Leave none to run CI."
+    type: string
+    default: none
+[[- end ]]
+
+variables:
+  - name: [[ $vp ]]_COMMIT
+    value: $(Build.SourceVersion)
+[[- range .P.Env ]]
+  - name: [[ .Name ]]
+    value: [[ if .Var ]][[ quote (printf "$(%s)" .Var) ]][[ else ]][[ quote .Value ]][[ end ]]
+[[- end ]]
+[[- if .P.CD ]]
+  # True in a run started by hand with a release image: CI stages skip.
+  - name: [[ $vp ]]_BY_HAND
+    value: ${{ ne(parameters.releaseImage, 'none') }}
+[[- end ]]
+
+pool:
+[[- if .CI.pool ]]
+  name: [[ quote .CI.pool ]]
+[[- else ]]
+  vmImage: [[ .CI.vm_image ]]
+[[- end ]]
+
+stages:
+[[- range azStages ]]
+[[- $st := . ]]
+
+  # [[ .Purpose ]]
+  - stage: [[ .Name ]]
+    displayName: [[ quote .Job.Name ]]
+    dependsOn: [[ if .DependsOn ]][ [[ join .DependsOn ", " ]] ][[ else ]][][[ end ]]
+[[- if eq .Kind "publish" ]]
+    condition: and(succeeded(), [[ template "azPublishCond" $root ]])
+[[- else if .StartsCD ]]
+    # After CI promoted a release on a push to [[ $br ]], or by hand with a
+    # release image (the release job checks the run is on [[ $br ]]).
+    condition: or(and(succeeded(), [[ $ci ]]), and([[ $hand ]], eq(variables['Build.Reason'], 'Manual')))
+[[- else if and (eq .Kind "ci") $root.P.CD ]]
+    condition: and(succeeded(), [[ $ci ]]) # a CD run by hand builds nothing
+[[- end ]]
+    jobs:
+[[- if .Deployment ]]
+      - deployment: [[ .Name ]]
+[[- else ]]
+      - job: [[ .Name ]]
+[[- end ]]
+        displayName: [[ quote .Job.Name ]]
+        timeoutInMinutes: 30
+[[- if .Deployment ]]
+        # Azure DevOps environment: its approvals and checks run before this
+        # stage starts; an exclusive lock check keeps one deploy at a time.
+        environment: [[ .Environment ]]
+[[- end ]]
+[[- if .Container ]]
+        container:
+          image: [[ .Container ]]
+[[- if eq (index $root.Config "mirror" "login") "basic" ]]
+          endpoint: [[ $root.Brand.Command ]]-mirror # Docker Registry service connection to the mirror (pull only)
+[[- end ]]
+[[- end ]]
+[[- if or .Vars .Deployment .Logins .Container ]]
+        variables:
+[[- if .Deployment ]]
+          # This environment's settings (a variable group of that name).
+          - group: [[ $root.Brand.Command ]]-[[ .Environment ]]
+[[- end ]]
+[[- if .Logins ]]
+          # Registry logins go to a folder the agent empties after the job.
+          - name: HOME
+            value: $(Agent.TempDirectory)/[[ $root.Brand.Command ]]-home
+[[- end ]]
+[[- if .Container ]]
+[[- if eq $root.P.Runtime.Name "java" ]]
+          - name: MAVEN_OPTS
+            value: "-Dmaven.repo.local=$(Pipeline.Workspace)/.m2/repository"
+[[- else if eq $root.P.Runtime.Name "node" ]]
+          - name: npm_config_cache
+            value: $(Pipeline.Workspace)/.npm
+[[- end ]]
+[[- end ]]
+[[- range .Vars ]]
+          - name: [[ .Name ]]
+[[- if .Param ]]
+            # Empty unless the run was started by hand with a release image.
+            value: ${{ iif(eq(parameters.[[ .Param ]], 'none'), '', parameters.[[ .Param ]]) }}
+[[- else ]]
+            value: [[ .Value ]]
+[[- end ]]
+[[- end ]]
+[[- end ]]
+[[- if .Deployment ]]
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none # each artifact is downloaded by name below
+[[- if .Logins ]]
+                - bash: mkdir -p "$HOME"
+                  displayName: Make the login folder
+[[- end ]]
+[[- range .Steps ]]
+[[ indent 16 (trim (include "azStep" (azStep $root $st .))) ]]
+[[- end ]]
+[[- else ]]
+        steps:
+[[- if not .Checkout ]]
+          - checkout: none # needs only the artifacts of earlier stages
+[[- end ]]
+[[- if .Logins ]]
+          - bash: mkdir -p "$HOME"
+            displayName: Make the login folder
+[[- end ]]
+[[- range .Steps ]]
+[[ indent 10 (trim (include "azStep" (azStep $root $st .))) ]]
+[[- end ]]
+[[- end ]]
+[[- end ]]

@@ -1,0 +1,21 @@
+# Starter sample: Azure DevOps Pipelines. A Java service built with Maven,
+# pushed to Amazon ECR, signed with a KMS key and deployed to ECS: DEV from CI,
+# then INT and PROD as later stages behind approval checks. Each AWS role is
+# an AWS service connection with OIDC. Fake data only.
+project:
+  name: billing-api
+ci:
+  system: azure-devops
+  repository: example-org/billing
+language:
+  id: java-maven
+  java_version: 21
+  jar_path: target/billing-api.jar
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+deploy:
+  target: ecs
+  container: app

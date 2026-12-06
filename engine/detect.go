@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -74,7 +75,7 @@ func Detect(dir string) (*Detection, error) {
 	}
 	d.HasDockerfile = exists("Dockerfile")
 
-	for _, pat := range []string{".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", "azure-pipelines.yml", "Jenkinsfile"} {
+	for _, pat := range []string{".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", "Jenkinsfile"} {
 		matches, _ := filepath.Glob(filepath.Join(abs, filepath.FromSlash(pat)))
 		for _, m := range matches {
 			rel, _ := filepath.Rel(abs, m)
@@ -94,8 +95,12 @@ func Detect(dir string) (*Detection, error) {
 			if host != "gitlab.com" {
 				gitlabURL = "https://" + host
 			}
+		} else if proj := azureRemote(origin); proj != "" {
+			d.CI, d.Repository = "azure-devops", proj
 		} else if exists(".gitlab-ci.yml") {
 			d.CI = "gitlab-ci"
+		} else if exists("azure-pipelines.yml") {
+			d.CI = "azure-devops"
 		}
 	}
 
@@ -158,6 +163,29 @@ func gitLabRemote(url string) (string, string) {
 		return m[1], strings.TrimSuffix(m[2], ".git")
 	}
 	return "", ""
+}
+
+// azureRE matches an Azure Repos remote: dev.azure.com (HTTPS or SSH) or
+// the older <org>.visualstudio.com, with the organization and project.
+var azureRE = []*regexp.Regexp{
+	regexp.MustCompile(`^https://(?:[^@/]+@)?dev\.azure\.com/([^/]+)/([^/]+)/_git/[^/]+/?$`),
+	regexp.MustCompile(`^(?:ssh://)?git@ssh\.dev\.azure\.com[:/]v3/([^/]+)/([^/]+)/[^/]+/?$`),
+	regexp.MustCompile(`^https://(?:[^@/]+@)?([A-Za-z0-9-]+)\.visualstudio\.com/(?:DefaultCollection/)?([^/]+)/_git/[^/]+/?$`),
+}
+
+// azureRemote returns organization/project of an Azure Repos remote URL.
+func azureRemote(u string) string {
+	for _, re := range azureRE {
+		if m := re.FindStringSubmatch(u); m != nil {
+			org, err1 := url.PathUnescape(m[1])
+			proj, err2 := url.PathUnescape(m[2])
+			if err1 != nil || err2 != nil {
+				return ""
+			}
+			return org + "/" + proj
+		}
+	}
+	return ""
 }
 
 // originURL reads the origin URL from .git/config without running git.

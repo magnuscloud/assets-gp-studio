@@ -1,0 +1,23 @@
+# Azure DevOps Pipelines with an ECS deploy: candidate -> DEV in CI, then INT
+# and PROD as later stages of the same pipeline, behind approval checks.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: ledger-api
+ci:
+  system: azure-devops
+  repository: example-org/payments
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000aa
+language:
+  id: java-maven
+  java_version: 21
+  jar_path: target/ledger-api.jar
+cloud:
+  provider: aws
+  region: eu-central-1
+registry:
+  type: ecr
+  repository: ledger/api
+deploy:
+  target: ecs
+  container: api
+  smoke_command: sh scripts/smoke-test.sh

@@ -175,3 +175,31 @@ func TestValidateGitLabPipeline(t *testing.T) {
 		t.Fatalf("want an allow_failure error, got %v\n%s", err, out)
 	}
 }
+
+// validate checks an Azure DevOps pipeline the same way: a hand-edited step
+// that no longer fails the build is an error.
+func TestValidateAzurePipeline(t *testing.T) {
+	dir := t.TempDir()
+	az := strings.Replace(cfg, "system: github-actions", "system: azure-devops", 1)
+	os.WriteFile(filepath.Join(dir, "gpstudio.yaml"), []byte(az), 0o644)
+	if out, err := run(t, "", "init", "-d", dir, "--yes"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := run(t, "", "validate", "-d", dir, "--strict"); err != nil {
+		t.Fatalf("fresh Azure DevOps project: %v\n%s", err, out)
+	}
+	p := filepath.Join(dir, ".azure-pipelines", "gpstudio-ci.yml")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Replace(string(b), "            displayName: \"SAST (Semgrep)\"", "            displayName: \"SAST (Semgrep)\"\n            continueOnError: true", 1)
+	if s == string(b) {
+		t.Fatal("no Semgrep step to edit")
+	}
+	os.WriteFile(p, []byte(s), 0o644)
+	out, err := run(t, "", "validate", "-d", dir)
+	if err != errValidation || !strings.Contains(out, "continueOnError (Azure DevOps)") {
+		t.Fatalf("want a continueOnError error, got %v\n%s", err, out)
+	}
+}

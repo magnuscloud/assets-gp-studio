@@ -6,6 +6,9 @@ import (
 	"path"
 	"regexp"
 	"sort"
+	"strings"
+
+	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 
 	"github.com/goccy/go-yaml"
 )
@@ -92,7 +95,11 @@ type Module struct {
 	// build image (its Dockerfile build stage) instead of setting up the
 	// runtime; the deploy targets it supports (empty: all); and the words
 	// its documents use.
-	CheckovFramework string            `yaml:"checkov_framework"`
+	CheckovFramework string `yaml:"checkov_framework"`
+	// CloudConnections: the CI system holds each cloud role in a named
+	// connection (Azure DevOps service connections), so the pipeline names
+	// the connection instead of reading the role ARN from a variable.
+	CloudConnections bool              `yaml:"cloud_connections"`
 	RunnerImages     map[string]string `yaml:"runner_images"`
 	BuildImage       bool              `yaml:"build_image"`
 	DeployTargets    []string          `yaml:"deploy_targets"`
@@ -114,6 +121,9 @@ type OIDCSpec struct {
 	// When it is blank the subject shows a placeholder to fill in.
 	RepositoryKey  string `yaml:"repository_key"`
 	RepositoryHint string `yaml:"repository_hint"`
+	// Audience overrides the cloud module's audience (Azure DevOps tokens
+	// carry their own).
+	Audience string `yaml:"audience"`
 	// RepositoryPlaceholder fills a blank repository (default <owner>/<name>).
 	RepositoryPlaceholder string `yaml:"repository_placeholder"`
 	// EnvironmentTrust describes a deploy role's trust after the repository,
@@ -198,6 +208,13 @@ func (c *Catalog) Module(section, id string) (*Module, error) {
 		return nil, err
 	}
 	m.Schema = schema
+	if o := m.OIDC; o != nil {
+		// {{command}} in a trust subject: names the CI system's connections
+		// (Azure DevOps service connections), see CloudConnection.
+		for _, f := range []*string{&o.Subject, &o.EnvironmentSubject, &o.EnvironmentTrust} {
+			*f = strings.ReplaceAll(*f, "{{command}}", brand.Command)
+		}
+	}
 	return m, nil
 }
 

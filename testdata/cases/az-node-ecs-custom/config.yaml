@@ -1,0 +1,26 @@
+# Azure DevOps with an ECS deploy to the team's own environment names (test
+# from CI without approval, then pre-prod and live behind approval checks).
+# Gates only warn. Fake example data only.
+project:
+  name: catalog-web
+ci:
+  system: azure-devops
+  repository: example-org/catalog
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000bb
+language:
+  id: node
+cloud:
+  provider: aws
+  region: us-west-2
+registry:
+  type: ecr
+  repository: catalog/web
+security:
+  mode: warn
+deploy:
+  target: ecs
+  smoke_path: /healthz
+  environments:
+    - {name: test, approval: false}
+    - {name: pre-prod}
+    - {name: live}

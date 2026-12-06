@@ -148,10 +148,11 @@ func (c *Catalog) Validate(dir string, cfg map[string]any) (*Validation, error) 
 }
 
 // isWorkflow reports whether p is a pipeline file: a GitHub Actions
-// workflow, or a GitLab CI file.
+// workflow, a GitLab CI file or an Azure Pipelines file.
 func isWorkflow(p string) bool {
 	yml := strings.HasSuffix(p, ".yml") || strings.HasSuffix(p, ".yaml")
-	return yml && (strings.HasPrefix(p, ".github/workflows/") || strings.HasPrefix(p, ".gitlab/") || p == ".gitlab-ci.yml")
+	return yml && (strings.HasPrefix(p, ".github/workflows/") || strings.HasPrefix(p, ".gitlab/") || p == ".gitlab-ci.yml" ||
+		strings.HasPrefix(p, ".azure-pipelines/") || p == "azure-pipelines.yml")
 }
 
 // mustJoin joins a path that Compare already checked with SafeJoin.
@@ -178,6 +179,7 @@ var gateMarkers = []struct {
 	{"--soft-fail", false, "Checkov was switched to --soft-fail"},
 	{"continue-on-error: true", false, "a step was set to continue-on-error"},
 	{"allow_failure: true", false, "a job was set to allow_failure (GitLab)"},
+	{"continueOnError: true", false, "a step or job was set to continueOnError (Azure DevOps)"},
 	{"|| true", false, "a command ignores its exit status (|| true)"},
 }
 

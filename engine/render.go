@@ -248,7 +248,7 @@ func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplC
 	ctx.Repository = p.Repository
 	ctx.RepoPlaceholder = sel.CI.OIDC.placeholder()
 	if sel.CI.OIDC != nil {
-		ctx.OIDC.Issuer = expandConfigRefs(sel.CI.OIDC.Issuer, cfg)
+		ctx.OIDC.Issuer = expandOrPlaceholder(sel.CI.OIDC.Issuer, cfg)
 		sub := cfg
 		if p.CIRepositoryBlank {
 			sub = deepCopy(cfg).(map[string]any)
@@ -263,7 +263,28 @@ func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplC
 		ctx.OIDC.Subject = expandConfigRefs(sel.CI.OIDC.Subject, sub)
 	}
 	ctx.OIDC.Audience = sel.Cloud.OIDCAudience
+	if sel.CI.OIDC != nil && sel.CI.OIDC.Audience != "" {
+		ctx.OIDC.Audience = sel.CI.OIDC.Audience
+	}
 	return ctx
+}
+
+// expandOrPlaceholder is expandConfigRefs, but a blank value shows as a
+// placeholder to fill in: {{ci.organization_id}} -> <ORGANIZATION_ID>.
+func expandOrPlaceholder(s string, cfg map[string]any) string {
+	for {
+		i := strings.Index(s, "{{")
+		j := strings.Index(s, "}}")
+		if i < 0 || j < i {
+			return s
+		}
+		key := strings.TrimSpace(s[i+2 : j])
+		v := fmt.Sprint(lookup(cfg, key))
+		if v == "" || v == "<nil>" {
+			v = "<" + strings.ToUpper(key[strings.LastIndex(key, ".")+1:]) + ">"
+		}
+		s = s[:i] + v + s[j+2:]
+	}
 }
 
 // expandConfigRefs replaces {{a.b}} with config values (module.yaml strings).
@@ -307,6 +328,12 @@ func (c *Catalog) renderTemplate(name string, ctx *tmplContext) (string, error) 
 			return "", fmt.Errorf("parse %s: %w", pn, err)
 		}
 	}
+	// include renders a [[ define ]] to a string, so a template can indent it.
+	t.Funcs(template.FuncMap{"include": func(name string, data any) (string, error) {
+		var b bytes.Buffer
+		err := t.ExecuteTemplate(&b, name, data)
+		return b.String(), err
+	}})
 	var buf bytes.Buffer
 	if err := t.Execute(&buf, ctx); err != nil {
 		return "", fmt.Errorf("render %s: %w", name, err)
@@ -347,7 +374,9 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 			}
 			return strings.Join(lines, "\n")
 		},
+		"include": func(string, any) (string, error) { return "", fmt.Errorf("include: set when rendering") },
 		"join":    strings.Join,
+		"trim":    strings.TrimSpace,
 		"pathDir": path.Dir,
 		"fail":    func(msg string) (string, error) { return "", fmt.Errorf("%s", msg) },
 		"upper":   strings.ToUpper,
@@ -380,14 +409,20 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 			sort.Slice(rows, func(i, j int) bool { return rows[i].Key < rows[j].Key })
 			return rows
 		},
-		"mermaidID":  func(s string) string { return strings.ReplaceAll(s, "-", "_") },
-		"trimSuffix": func(suffix, s string) string { return strings.TrimSuffix(s, suffix) },
-		"trimScheme": func(s string) string { return strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://") },
-		"varName":    func(v Variable) string { return v.Name },
-		"capFirst":   capFirst,
+		"mermaidID":       func(s string) string { return strings.ReplaceAll(s, "-", "_") },
+		"trimSuffix":      func(suffix, s string) string { return strings.TrimSuffix(s, suffix) },
+		"trimScheme":      func(s string) string { return strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://") },
+		"varName":         func(v Variable) string { return v.Name },
+		"capFirst":        capFirst,
+		"cloudConnection": CloudConnection,
 		// GitLab CI: jobs laid out for the pipeline file (see gitlab.go).
-		"glJobs":     func(js []Job) ([]glJob, error) { return gitlabJobs(p, js) },
-		"glOutVar":   glOutVar,
+		"glJobs":   func(js []Job) ([]glJob, error) { return gitlabJobs(p, js) },
+		"glOutVar": glOutVar,
+		"azStages": func() ([]azStage, error) { return azureStages(p) },
+		"azInput":  azInput,
+		// azStep pairs the template root with a stage and a step, for the
+		// Azure step partial.
+		"azStep":     func(root *tmplContext, st azStage, s azStep) azStepCtx { return azStepCtx{root, st, s} },
 		"glInputVar": glInputVar,
 		"runnerImage": func(role string) (string, error) {
 			r, ok := p.RunnerImages[role]

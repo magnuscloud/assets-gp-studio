@@ -1,0 +1,23 @@
+{
+  "config_sha256": "6a04db2b590e836ab661c4f2cf0c5525bfaec0743f4b8824f080e01e42edb83b",
+  "files": {
+    ".azure-pipelines/gpstudio-ci.yml": "5bcb91ffb0afabe1f0c337438161464b5a326ae304fb062c2196d6b28e7d665a",
+    ".gpstudio/NEXT_STEPS.md": "fd76aa24edbbe0462b40ee2f855bb6c452ae75191a974eb939c5a721010d0eb1",
+    ".gpstudio/architecture.md": "608f035c7632e1c6b9345f893b2f5c8b47bce3fdfa1da8b2516c4eb75de119ab",
+    ".gpstudio/aws-permissions.md": "55f872ecdffd0b9a09c6941e9c424fa331391288c676a706f9ed72c61802d64b",
+    ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
+    ".gpstudio/deploy/ecs-deploy.sh": "0157be1550e37668000db406c62b8b11581bfba2dfe6be528c24f67e7f448c75",
+    ".gpstudio/deploy/smoke-test.sh": "cd743c6501224726cd49c19b4a6deac8af90f291585541e838fb85bb81100c99",
+    ".gpstudio/policy.yaml": "89441caedb70a55f61b60d851a7da90b735ed5bd431c84b9e38e1f5f83fc3668",
+    "Dockerfile": "c313f6dddc15f2ead57563f2fe94a73644d9fce4af39b4ab2c92efc2faa28e28"
+  },
+  "generator": "GP Studio",
+  "modules": {
+    "ci": "azure-devops@0.1.0",
+    "cloud": "aws@0.7.1",
+    "deploy": "ecs@0.4.0",
+    "language": "java-maven@0.1.0",
+    "registry": "ecr@0.2.0"
+  },
+  "template_set": "0.12.0"
+}

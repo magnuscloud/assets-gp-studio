@@ -296,11 +296,13 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		Steps: []Step{{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"}},
 	}
 	if cloudAccess {
-		p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (see " + brand.Dir + "/aws-permissions.md). Not a secret; kept out of the repo so no account ID is committed."})
+		if !sel.CI.CloudConnections {
+			p.Variables = append(p.Variables, Variable{roleVar, "ARN of the CI role (see " + brand.Dir + "/aws-permissions.md). Not a secret; kept out of the repo so no account ID is committed."})
+		}
 		publish.Permissions = []string{"id-token:write"}
 		publish.Identity = "ci-push"
 		publish.Steps = append(publish.Steps, Step{ID: "cloud-login", Name: "Log in to AWS (OIDC, no stored keys)", Kind: StepCloudLogin,
-			With: map[string]string{"role_var": roleVar, "region": region}})
+			With: map[string]string{"role_var": roleVar, "region": region, "connection": CloudConnection("")}})
 	}
 	if ecr {
 		publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to Amazon ECR", Kind: StepRegistryLogin,
@@ -407,9 +409,13 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		perms = append(perms, "kms:Sign, kms:GetPublicKey on "+str("cloud.kms_key_alias"))
 	}
 	if cloudAccess {
+		trust := fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository"), sel.CI.OIDC), p.DefaultBranch)
+		if sel.CI.CloudConnections {
+			trust = fmt.Sprintf("OIDC: %s, service connection %s only (branch control: %s)", ciRepoText(str("ci.repository"), sel.CI.OIDC), CloudConnection(""), p.DefaultBranch)
+		}
 		p.Identities = []Identity{{
 			Name: "ci-push", Cloud: "AWS IAM role",
-			Trust:       fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository"), sel.CI.OIDC), p.DefaultBranch),
+			Trust:       trust,
 			Permissions: perms, UsedBy: "publish",
 		}}
 		if deploying {

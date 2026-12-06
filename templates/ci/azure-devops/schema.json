@@ -1,0 +1,33 @@
+{
+  "properties": {
+    "repository": {
+      "title": "Azure DevOps project",
+      "description": "organization/project, as in dev.azure.com/organization/project. The cloud trust policies allow only this project's service connections. Optional: if blank, the permissions page shows <organization>/<project> to fill in.",
+      "type": "string",
+      "pattern": "^([A-Za-z0-9_.-]+/[A-Za-z0-9_. -]+)?$",
+      "examples": [
+        "your-org/payments"
+      ]
+    },
+    "organization_id": {
+      "title": "Organization ID",
+      "description": "The organization's GUID (Organization settings > Microsoft Entra, or the issuer shown on the service connection). It names the token issuer AWS trusts. Optional: if blank, the permissions page shows <ORGANIZATION_ID> to fill in.",
+      "type": "string",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$"
+    },
+    "vm_image": {
+      "title": "Microsoft-hosted agent image",
+      "description": "Used when no agent pool is named.",
+      "type": "string",
+      "default": "ubuntu-24.04",
+      "pattern": "^[A-Za-z0-9_.-]+$"
+    },
+    "pool": {
+      "title": "Agent pool",
+      "description": "A self-hosted Linux agent pool with Docker. Empty: Microsoft-hosted agents.",
+      "type": "string",
+      "default": "",
+      "pattern": "^[A-Za-z0-9_. -]*$"
+    }
+  }
+}
