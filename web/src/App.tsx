@@ -559,6 +559,7 @@ export default function App() {
             <Home
               name={info?.name ?? "GP Studio"}
               samples={info?.samples ?? []}
+              available={info?.available ?? []}
               onSample={openSample}
               projects={projects}
               defaults={defaults}

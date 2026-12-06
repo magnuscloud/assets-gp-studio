@@ -1,10 +1,12 @@
 import { useState } from "react";
-import type { Config, Sample, SavedProject } from "./api";
+import type { AvailableSection, Config, Sample, SavedProject } from "./api";
+import NewPipeline from "./NewPipeline";
 import { SecondaryCards } from "./Modules";
 
 interface Props {
   name: string; // product name, from the server (kept in one place)
   samples: Sample[]; // starter samples, from the template catalog
+  available: AvailableSection[]; // catalog modules, for the sample filters
   onSample: (s: Sample) => void;
   projects: SavedProject[];
   defaults: Config | null;
@@ -23,12 +25,6 @@ interface Props {
   onGuide: () => void;
 }
 
-// Starter samples start folded; the choice is remembered in this browser.
-const SAMPLES_KEY = "gpstudio-samples-open";
-const readSamplesOpen = () => {
-  try { return localStorage.getItem(SAMPLES_KEY) === "1"; } catch { return false; }
-};
-
 const when = (iso?: string) => {
   if (!iso) return "";
   const d = new Date(iso);
@@ -40,13 +36,9 @@ const when = (iso?: string) => {
  * saved pipelines and starter samples. The secondary modules (Assess,
  * Modernize, Migrate) follow in a smaller area. The guide is its own page.
  */
-export default function Home({ name, samples, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
-  const [samplesOpen, setSamplesOpen] = useState(readSamplesOpen);
-  const toggleSamples = (open: boolean) => {
-    setSamplesOpen(open);
-    try { localStorage.setItem(SAMPLES_KEY, open ? "1" : "0"); } catch { /* storage off: still works for this visit */ }
-  };
-
+export default function Home({ name, samples, available, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
+  // "+ New pipeline" asks: start blank or from a sample (with filters).
+  const [choosing, setChoosing] = useState(false);
   return (
     <section className="home" aria-label="Start">
       <div className="home-hero">
@@ -60,8 +52,12 @@ export default function Home({ name, samples, onSample, projects, defaults, defa
             <button className="link" onClick={onGuide}>How it works</button>
           </p>
         </div>
-        <button className="primary big" onClick={onNew} disabled={busy}>+ New pipeline</button>
+        <button className="primary big" onClick={() => setChoosing(true)} disabled={busy || choosing}>+ New pipeline</button>
       </div>
+
+      {choosing && (
+        <NewPipeline samples={samples} available={available} busy={busy} onBlank={onNew} onSample={onSample} onClose={() => setChoosing(false)} />
+      )}
 
       {canUseDefaults && (
         <div className="defaults-note">
@@ -123,23 +119,11 @@ export default function Home({ name, samples, onSample, projects, defaults, defa
       )}
       {projects.length > 0 && <p className="muted small">Folder: <code>{folder}</code></p>}
 
-      {samples.length > 0 && (
-        <details className="samples" open={samplesOpen} onToggle={(e) => toggleSamples(e.currentTarget.open)}>
-          <summary className="projects-head">
-            <h3>Starter samples <span className="muted">({samples.length})</span></h3>
-            <span className="muted small">Ready-made settings with example values. Open one to see every choice and preview the pipeline; nothing is saved until you press Save.</span>
-          </summary>
-          <div className="sample-grid">
-            {samples.map((s) => (
-              <div key={s.id} className="sample">
-                <h4>{s.title}</h4>
-                <p className="sample-setup">{s.summary}</p>
-                <p>{s.text}</p>
-                <button onClick={() => onSample(s)} disabled={busy}>Open sample</button>
-              </div>
-            ))}
-          </div>
-        </details>
+      {samples.length > 0 && !choosing && (
+        <p className="samples-note">
+          <button className="link" onClick={() => { setChoosing(true); window.scrollTo(0, 0); }} disabled={busy}>Browse {samples.length} starter samples</button>
+          <span className="muted small"> by CI system, language and deploy target, or start blank.</span>
+        </p>
       )}
 
       <SecondaryCards />

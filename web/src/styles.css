@@ -302,10 +302,16 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .secondary-card h4 { margin: 0 0 6px; }
 .secondary-card p { margin: 0 0 6px; line-height: 1.45; }
 @media (max-width: 960px) { .secondary-grid { grid-template-columns: 1fr; } }
-details.samples > summary { cursor: pointer; list-style: none; }
-details.samples > summary::-webkit-details-marker { display: none; }
-details.samples > summary h3::before { content: "▸"; display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
-details.samples[open] > summary h3::before { transform: rotate(90deg); }
+/* "+ New pipeline": start blank or from a sample */
+.new-pipeline { border: 2px solid var(--accent); border-radius: 8px; padding: 16px; margin: 0 0 18px; background: #fff; }
+.np-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.np-head h2 { margin: 0; }
+.np-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.np-blank { border-color: var(--accent); }
+.np-samples-head { margin: 20px 0 8px; }
+.np-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 4px; }
+.np-filters select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.samples-note { margin-top: 18px; }
 
 /* Available tab */
 .supported .intro { margin: 2px 0 12px; }
