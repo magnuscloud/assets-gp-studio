@@ -58,6 +58,11 @@ th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align
 .tab { padding: 9px 16px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; color: var(--muted); display: flex; gap: 8px; align-items: center; }
 .tab.cur { background: var(--panel); border-color: var(--line); color: var(--ink); font-weight: 600; margin-bottom: -1px; }
 .tab .n { font-size: 11px; background: var(--fail-bg); color: var(--fail); padding: 1px 7px; border-radius: 9px; }
+.tabsep { width: 1px; background: var(--line); margin: 6px 10px 8px; }
+.tabs .tab:first-child { font-weight: 600; }
+.hero { display:flex; gap:24px; align-items:center; background: var(--panel); border:1px solid var(--line); border-radius:8px; padding:22px; margin-bottom:16px; }
+.eyebrow { text-transform: uppercase; letter-spacing:.06em; font-size:11px; color: var(--accent); font-weight:700; margin:0 0 4px; }
+.btn.big { padding: 12px 22px; font-size: 15px; }
 .tab .n.ok { background: var(--add); color: var(--accent); }
 .stepper { display: flex; gap: 4px; padding: 10px 0 14px; }
 .stp { padding: 6px 12px; border-radius: 16px; color: var(--muted); }
@@ -88,68 +93,96 @@ th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align
 <body>
 
 <!-- ===================================================================== -->
-<p class="caption">1. Home: the repositories in this workspace</p>
+<p class="caption">1. Home: Generate first (new pipeline, your pipelines), existing pipelines second</p>
 <div class="screen" id="home">
   <div class="top">
-    <span class="brand">GP Studio</span><span class="ver">v0.12 · templates 0.11.0</span>
-    <span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span>
+    <span class="brand">GP Studio</span><span class="ver">v0.12 · templates 0.12.0</span>
+    <span class="gnav"><span class="cur">Pipelines</span><span>Settings</span><span>Guide</span></span>
     <span class="grow"></span>
     <code class="pill">~/work/client-sandbox</code>
     <span class="pill">🔒 Local only · nothing leaves this machine</span>
   </div>
   <div class="content">
-    <div class="row" style="align-items:flex-end;margin-bottom:16px">
+    <div class="hero">
       <div class="col">
-        <h2>Repositories</h2>
-        <div class="muted">Pick a repository to see its gaps, fix them, move it to another CI system or generate a golden-path pipeline.</div>
+        <p class="eyebrow">Generate · DevSecOps golden-path templates</p>
+        <h2>Secure CI/CD pipelines, the same way for every team</h2>
+        <div class="muted">Answer a few questions, one section at a time; every answer has a secure default. Review every file before it is written.</div>
+        <div class="small" style="margin-top:10px">Start from a sample: <span class="link">GitHub · Java · ECS</span> · <span class="link">GitLab · Java · ECS</span> · <span class="link">Azure DevOps · Node · ECS</span> · <span class="link">GitHub · Node · EKS Argo CD</span></div>
       </div>
-      <span class="btn">Assess all</span>
-      <span class="btn">+ Add repository</span>
-      <span class="btn primary">+ New pipeline</span>
+      <span class="btn primary big">+ New pipeline</span>
     </div>
 
+    <div class="row" style="align-items:flex-end;margin-bottom:8px">
+      <h3 class="col" style="margin:0">My pipelines <span class="muted small">(3 GP Studio projects)</span></h3>
+      <span class="muted small">Click to edit settings and regenerate. Changes are saved as you make them.</span>
+    </div>
     <div class="panel" style="padding:0">
       <table>
-        <tr><th style="padding-left:18px">Repository</th><th>CI system</th><th>Golden path level</th><th>Score</th><th>Coverage</th><th>Next step</th><th>Last assessed</th></tr>
-        <tr><td style="padding-left:18px"><b>payments-api</b><div class="small muted">Java · Maven · Dockerfile</div></td><td>GitHub Actions</td>
-          <td><span class="lvl"><span class="dots"><i></i><i></i><i></i></span>Below baseline</span></td>
-          <td><span class="bar low"><b style="width:41%"></b></span> 41</td><td>96%</td>
-          <td><span class="tag fail">5 controls block Level 1</span></td><td class="muted">today 10:12</td></tr>
-        <tr><td style="padding-left:18px"><b>orders-web</b><div class="small muted">Node.js · Dockerfile</div></td><td>GitLab CI</td>
-          <td><span class="lvl"><span class="dots"><i class="on"></i><i></i><i></i></span>Baseline</span></td>
-          <td><span class="bar mid"><b style="width:68%"></b></span> 68</td><td>81%</td>
-          <td><span class="tag warn">Migrate preview ready</span></td><td class="muted">yesterday</td></tr>
-        <tr><td style="padding-left:18px"><b>catalog-service</b> <span class="tag ok">GP Studio project</span><div class="small muted">Java · Maven · ECS</div></td><td>GitHub Actions</td>
-          <td><span class="lvl"><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i></span>Golden path</span></td>
-          <td><span class="bar"><b style="width:100%"></b></span> 100</td><td>100%</td>
-          <td><span class="tag info">Template update 0.10 → 0.11</span></td><td class="muted">3 Dec</td></tr>
-        <tr><td style="padding-left:18px"><b>legacy-batch</b><div class="small muted">Java · no Dockerfile</div></td><td>Jenkins</td>
-          <td><span class="muted">Not assessed</span></td><td class="muted">–</td><td class="muted">–</td>
-          <td><span class="tag">Jenkins reader not built yet</span></td><td class="muted">never</td></tr>
-        <tr><td style="padding-left:18px"><b>inventory-api</b> <span class="tag ok">GP Studio project</span><div class="small muted">Node.js · EKS · Argo CD</div></td><td>GitHub Actions</td>
-          <td><span class="lvl"><span class="dots"><i class="on"></i><i class="on"></i><i></i></span>Hardened</span></td>
-          <td><span class="bar"><b style="width:92%"></b></span> 92</td><td>100%</td>
-          <td><span class="tag warn">2 files edited by hand</span></td><td class="muted">1 Dec</td></tr>
+        <tr><th style="padding-left:18px">Project</th><th>CI system</th><th>Build and deploy</th><th>Templates</th><th>Files</th><th>Golden path level</th><th>Last saved</th></tr>
+        <tr><td style="padding-left:18px"><b>catalog-service</b></td><td>GitHub Actions</td><td class="small">Java · ECR · ECS dev → int → prod</td>
+          <td><span class="tag info">Update 0.11 → 0.12</span></td><td><span class="tag ok">in sync</span></td>
+          <td><span class="lvl"><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i></span>Golden path</span></td><td class="muted">3 Dec</td></tr>
+        <tr><td style="padding-left:18px"><b>inventory-api</b></td><td>GitHub Actions</td><td class="small">Node.js · ECR · EKS Argo CD</td>
+          <td><span class="tag ok">current</span></td><td><span class="tag warn">2 edited by hand</span></td>
+          <td><span class="lvl"><span class="dots"><i class="on"></i><i class="on"></i><i></i></span>Hardened</span></td><td class="muted">1 Dec</td></tr>
+        <tr><td style="padding-left:18px"><b>billing-worker</b></td><td>GitLab CI</td><td class="small">Java · Harbor · ECS dev → qa → prod</td>
+          <td><span class="tag ok">current</span></td><td><span class="tag">not applied yet</span></td>
+          <td class="muted">–</td><td class="muted">today 09:40</td></tr>
       </table>
     </div>
 
-    <div class="row" style="margin-top:16px">
-      <div class="col card"><h4>Workspace</h4>5 repositories · 2 GP Studio projects · profile <code>standard</code><div class="small muted" style="margin-top:6px">Repositories are folders inside the workspace, or ones added with <code>gpstudio ui --add &lt;path&gt;</code>.</div></div>
-      <div class="col card"><h4>Start something new</h4><span class="link">New pipeline from a starter sample</span> · <span class="link">New pipeline from scratch</span><div class="small muted" style="margin-top:6px">Same wizard as today: Settings, Architecture, Files, Apply.</div></div>
-      <div class="col card"><h4>How the modules fit</h4><b>Assess</b> finds gaps → <b>Modernize</b> fixes them in place → <b>Migrate</b> moves to another CI system → <b>Generate</b> starts from the golden path.</div>
+    <div class="row" style="margin-top:18px;align-items:flex-end;margin-bottom:8px">
+      <h3 class="col" style="margin:0">Already have a pipeline? <span class="muted small">(secondary modules)</span></h3>
+    </div>
+    <div class="row">
+      <div class="col card"><h4>Assess</h4>See how an existing pipeline compares with the golden path: level, score, gaps.<div style="margin-top:8px"><span class="btn sm">Assess a repository</span></div></div>
+      <div class="col card"><h4>Modernize</h4>Fix the gaps in place, one reviewed patch at a time, or adopt the golden path.<div class="small muted" style="margin-top:8px">After Assess</div></div>
+      <div class="col card"><h4>Migrate</h4>Move a pipeline to another CI system as a golden-path pipeline.<div class="small muted" style="margin-top:8px">Later</div></div>
+      <div class="col card" style="flex:1.4"><h4>Other repositories in this workspace (2)</h4>
+        <div class="small" style="line-height:1.9"><b>payments-api</b> · GitHub Actions · <span class="tag fail">Below baseline · 41</span><br><b>orders-web</b> · GitLab CI · <span class="tag warn">Baseline · 68</span></div></div>
     </div>
   </div>
 </div>
 
 <!-- ===================================================================== -->
-<p class="caption">2. Repository · Assess tab (the front door for an existing pipeline)</p>
+<p class="caption">2. Repository · Generate tab, the primary module and default tab (today's wizard, unchanged)</p>
+<div class="screen" id="generate">
+  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Pipelines</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
+  <div class="crumbs"><span class="link">Pipelines</span> / catalog-service</div>
+  <div class="repohead"><span class="name">catalog-service</span><span class="tag ok">GP Studio project</span><span class="tag">GitHub Actions</span><span class="grow"></span>
+    <div class="stat"><b>Golden path</b><span>Level</span></div><div class="stat"><b>100</b><span>Score</span></div><span class="tag info">Template update 0.10 → 0.11 available</span></div>
+  <div class="tabs"><span class="tab cur">Generate</span><span class="tabsep"></span><span class="tab">Assess <span class="n ok">0 gaps</span></span><span class="tab">Modernize</span><span class="tab">Migrate</span></div>
+  <div class="content">
+    <div class="panel">
+      <div class="stepper"><span class="stp cur"><span class="num">1</span>Settings</span><span class="stp done"><span class="num">2</span>Architecture</span><span class="stp done"><span class="num">3</span>Files</span><span class="stp done"><span class="num">4</span>Apply</span>
+        <span class="grow"></span><span class="small muted" style="align-self:center">Saved · 10:31</span></div>
+      <div class="row">
+        <div class="side">
+          <div>Project</div><div>CI</div><div>Language</div><div class="cur">Registry</div><div>Security</div><div>Deploy</div><div>Review</div>
+        </div>
+        <div class="col">
+          <h3>Registry</h3>
+          <div class="muted small" style="margin-bottom:10px">Forms come from each template's JSON Schema, exactly as today.</div>
+          <div class="card" style="margin-bottom:10px"><b>Where images are published</b><div style="margin-top:6px"><span class="btn sm primary">Amazon ECR</span> <span class="btn sm">Artifactory</span> <span class="btn sm">Harbor</span></div></div>
+          <div class="card" style="margin-bottom:10px"><b>Repository name</b><div class="mono" style="margin-top:6px;border:1px solid var(--line);padding:6px 8px;border-radius:4px">catalog-service</div></div>
+          <div class="card"><b>Pull-through mirror</b> <span class="muted small">(optional)</span></div>
+          <div class="foot"><span class="btn">Back</span><span class="btn primary">Next: Security</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<p class="caption">3. Repository · Assess tab (secondary: check an existing pipeline)</p>
 <div class="screen" id="assess">
   <div class="top">
     <span class="brand">GP Studio</span>
-    <span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span>
+    <span class="gnav"><span class="cur">Pipelines</span><span>Settings</span><span>Guide</span></span>
     <span class="grow"></span><span class="pill">🔒 Local only</span>
   </div>
-  <div class="crumbs"><span class="link">Repositories</span> / payments-api</div>
+  <div class="crumbs"><span class="link">Pipelines</span> / payments-api</div>
   <div class="repohead">
     <span class="name">payments-api</span><span class="tag">GitHub Actions · 1 pipeline</span><span class="tag">profile: standard</span>
     <span class="grow"></span>
@@ -158,12 +191,7 @@ th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align
     <div class="stat"><b>96%</b><span>Coverage</span></div>
     <span class="btn">Re-assess</span><span class="btn">Export ▾</span>
   </div>
-  <div class="tabs">
-    <span class="tab cur">Assess <span class="n">16 gaps</span></span>
-    <span class="tab">Modernize <span class="n">11 fixes</span></span>
-    <span class="tab">Migrate</span>
-    <span class="tab">Generate</span>
-  </div>
+  <div class="tabs"><span class="tab">Generate</span><span class="tabsep"></span><span class="tab cur">Assess <span class="n">16 gaps</span></span><span class="tab">Modernize <span class="n">11 fixes</span></span><span class="tab">Migrate</span></div>
   <div class="content">
     <div class="row">
       <div class="col" style="flex:0 0 330px">
@@ -223,13 +251,13 @@ th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align
 </div>
 
 <!-- ===================================================================== -->
-<p class="caption">3. Repository · Modernize tab (patch in place, or adopt the golden path)</p>
+<p class="caption">4. Repository · Modernize tab (patch in place, or adopt the golden path)</p>
 <div class="screen" id="modernize">
-  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
-  <div class="crumbs"><span class="link">Repositories</span> / payments-api</div>
+  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Pipelines</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
+  <div class="crumbs"><span class="link">Pipelines</span> / payments-api</div>
   <div class="repohead"><span class="name">payments-api</span><span class="tag">GitHub Actions</span><span class="grow"></span>
     <div class="stat"><b>Below baseline → Hardened</b><span>Level if all selected fixes apply</span></div><div class="stat"><b>41 → 84</b><span>Score</span></div></div>
-  <div class="tabs"><span class="tab">Assess <span class="n">16 gaps</span></span><span class="tab cur">Modernize <span class="n">11 fixes</span></span><span class="tab">Migrate</span><span class="tab">Generate</span></div>
+  <div class="tabs"><span class="tab">Generate</span><span class="tabsep"></span><span class="tab">Assess <span class="n">16 gaps</span></span><span class="tab cur">Modernize <span class="n">11 fixes</span></span><span class="tab">Migrate</span></div>
   <div class="content">
     <div class="row" style="margin-bottom:14px">
       <div class="col card" style="border:2px solid var(--accent)"><h4>Recommended · Patch in place</h4><b>Keep your pipeline, fix the gaps.</b><div class="small muted">9 of 11 fixes can be patched into your files. 2 structural gaps need GP Studio modules.</div></div>
@@ -283,13 +311,13 @@ th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align
 </div>
 
 <!-- ===================================================================== -->
-<p class="caption">4. Repository · Migrate tab (move to another CI system)</p>
+<p class="caption">5. Repository · Migrate tab (move to another CI system)</p>
 <div class="screen" id="migrate">
-  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
-  <div class="crumbs"><span class="link">Repositories</span> / orders-web</div>
+  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Pipelines</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
+  <div class="crumbs"><span class="link">Pipelines</span> / orders-web</div>
   <div class="repohead"><span class="name">orders-web</span><span class="tag">GitLab CI</span><span class="grow"></span>
     <div class="stat"><b>Baseline</b><span>Level</span></div><div class="stat"><b>81%</b><span>Automatic (coverage)</span></div></div>
-  <div class="tabs"><span class="tab">Assess <span class="n">7 gaps</span></span><span class="tab">Modernize <span class="n">5 fixes</span></span><span class="tab cur">Migrate</span><span class="tab">Generate</span></div>
+  <div class="tabs"><span class="tab">Generate</span><span class="tabsep"></span><span class="tab">Assess <span class="n">7 gaps</span></span><span class="tab">Modernize <span class="n">5 fixes</span></span><span class="tab cur">Migrate</span></div>
   <div class="content">
     <div class="row" style="align-items:center;margin-bottom:14px">
       <div class="card" style="flex:0 0 260px"><h4>From</h4><b>GitLab CI</b><div class="small muted">.gitlab-ci.yml + 2 local includes</div></div>
@@ -335,39 +363,10 @@ th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align
 </div>
 
 <!-- ===================================================================== -->
-<p class="caption">5. Repository · Generate tab (today's wizard, unchanged inside the tab)</p>
-<div class="screen" id="generate">
-  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
-  <div class="crumbs"><span class="link">Repositories</span> / catalog-service</div>
-  <div class="repohead"><span class="name">catalog-service</span><span class="tag ok">GP Studio project</span><span class="tag">GitHub Actions</span><span class="grow"></span>
-    <div class="stat"><b>Golden path</b><span>Level</span></div><div class="stat"><b>100</b><span>Score</span></div><span class="tag info">Template update 0.10 → 0.11 available</span></div>
-  <div class="tabs"><span class="tab">Assess <span class="n ok">0 gaps</span></span><span class="tab">Modernize</span><span class="tab">Migrate</span><span class="tab cur">Generate</span></div>
-  <div class="content">
-    <div class="panel">
-      <div class="stepper"><span class="stp cur"><span class="num">1</span>Settings</span><span class="stp done"><span class="num">2</span>Architecture</span><span class="stp done"><span class="num">3</span>Files</span><span class="stp done"><span class="num">4</span>Apply</span>
-        <span class="grow"></span><span class="small muted" style="align-self:center">Saved · 10:31</span></div>
-      <div class="row">
-        <div class="side">
-          <div>Project</div><div>CI</div><div>Language</div><div class="cur">Registry</div><div>Security</div><div>Deploy</div><div>Review</div>
-        </div>
-        <div class="col">
-          <h3>Registry</h3>
-          <div class="muted small" style="margin-bottom:10px">Forms come from each template's JSON Schema, exactly as today.</div>
-          <div class="card" style="margin-bottom:10px"><b>Where images are published</b><div style="margin-top:6px"><span class="btn sm primary">Amazon ECR</span> <span class="btn sm">Artifactory</span> <span class="btn sm">Harbor</span></div></div>
-          <div class="card" style="margin-bottom:10px"><b>Repository name</b><div class="mono" style="margin-top:6px;border:1px solid var(--line);padding:6px 8px;border-radius:4px">catalog-service</div></div>
-          <div class="card"><b>Pull-through mirror</b> <span class="muted small">(optional)</span></div>
-          <div class="foot"><span class="btn">Back</span><span class="btn primary">Next: Security</span></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ===================================================================== -->
 <p class="caption">6. Shared Review and Apply step (Generate, Modernize, Migrate)</p>
 <div class="screen" id="apply">
-  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
-  <div class="crumbs"><span class="link">Repositories</span> / payments-api / Modernize / Apply</div>
+  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Pipelines</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
+  <div class="crumbs"><span class="link">Pipelines</span> / payments-api / Modernize / Apply</div>
   <div class="content">
     <div class="panel">
       <h2>Apply 6 fixes to payments-api</h2>
@@ -396,7 +395,7 @@ th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align
 <!-- ===================================================================== -->
 <p class="caption">7. Settings: profiles, control catalogue, accepted risks, starting settings</p>
 <div class="screen" id="settings">
-  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span>Repositories</span><span class="cur">Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
+  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span>Pipelines</span><span class="cur">Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
   <div class="content">
     <div class="row">
       <div class="side">
