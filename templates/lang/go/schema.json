@@ -1,0 +1,12 @@
+{
+  "properties": {
+    "go_version": {"title": "Go version", "type": "string", "enum": ["1.26", "1.27"], "default": "1.27"},
+    "main_package": {
+      "title": "Main package",
+      "description": "Package to build into the service binary, relative to the repo root (for example ./cmd/server).",
+      "type": "string",
+      "default": ".",
+      "pattern": "^\\.(/[A-Za-z0-9_.-]+)*$"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# Starter sample: a Python service managed with uv (uv.lock), served by
+# uvicorn, pushed to Amazon ECR, signed with a KMS key and deployed to ECS:
+# DEV from CI, then INT and PROD behind approvals. Fake data only.
+project:
+  name: quotes-api
+ci:
+  system: github-actions
+  repository: example-org/quotes-api
+language:
+  id: python-uv
+  start: -m uvicorn app.main:app --host 0.0.0.0 --port 8080
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+deploy:
+  target: ecs
+  container: app

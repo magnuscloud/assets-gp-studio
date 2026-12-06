@@ -72,6 +72,12 @@ func Detect(dir string) (*Detection, error) {
 		d.Language = "java-maven"
 	case exists("package.json"):
 		d.Language = "node"
+	case exists("uv.lock"):
+		d.Language = "python-uv"
+	case exists("requirements.txt"):
+		d.Language = "python-pip"
+	case exists("go.mod"):
+		d.Language = "go"
 	}
 	d.HasDockerfile = exists("Dockerfile")
 

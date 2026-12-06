@@ -1,0 +1,20 @@
+# Python (uv) service on Jenkins with an ECS deploy.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: quotes-api
+ci:
+  system: jenkins
+  repository: quotes/quotes-api
+  jenkins_url: https://jenkins.example.com
+language:
+  id: python-uv
+  start: -m gunicorn quotes.wsgi:app --bind 0.0.0.0:8080
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: quotes/api
+deploy:
+  target: ecs
+  container: api

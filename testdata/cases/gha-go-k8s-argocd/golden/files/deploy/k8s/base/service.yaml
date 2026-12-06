@@ -1,0 +1,16 @@
+# Starter Service, created once by GP Studio; yours to change.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rates-svc
+  namespace: rates-svc
+  labels:
+    app.kubernetes.io/name: rates-svc
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: rates-svc
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -30,7 +30,7 @@ updates:
     schedule:
       interval: weekly
 [[- end ]]
-[[- $eco := "" ]][[ if eq .Lang.id "java-maven" ]][[ $eco = "maven" ]][[ else if eq .Lang.id "node" ]][[ $eco = "npm" ]][[ end ]]
+[[- $eco := .P.Runtime.Dependabot ]]
 [[- if $eco ]]
   # Application dependencies. Minor and patch updates come as one PR.
   - package-ecosystem: [[ $eco ]]

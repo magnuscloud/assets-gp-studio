@@ -45,10 +45,22 @@ base_images:
   node-24:            {image: docker.io/library/node, tag: 24-trixie-slim, digest: "sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143"}
   distroless-node22:  {image: gcr.io/distroless/nodejs22-debian13, tag: nonroot, digest: "sha256:df9874dc88ade797f8d64afe03815591fc71eb3d8d4a86bf2bda04275b21dab1"}
   distroless-node24:  {image: gcr.io/distroless/nodejs24-debian13, tag: nonroot, digest: "sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6"}
+  # Go (2026-12-06): toolchain images, and distroless static for the binary.
+  golang-1.26:        {image: docker.io/library/golang, tag: 1.26-trixie, digest: "sha256:9d04cecbc3a5e9781700b86e19d52cb120f13a4bd201f5efb35de29e4c25ba1d"}
+  golang-1.27:        {image: docker.io/library/golang, tag: 1.27-trixie, digest: "sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28"}
+  distroless-static:  {image: gcr.io/distroless/static-debian13, tag: nonroot, digest: "sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5"}
+  # Python (2026-12-06): distroless Python is Debian 13's Python 3.13, so the
+  # build images are 3.13 too (packages are installed for that interpreter).
+  python-3.13:        {image: docker.io/library/python, tag: 3.13-slim-trixie, digest: "sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7"}
+  uv-python3.13:      {image: ghcr.io/astral-sh/uv, tag: 0.13.13-python3.13-trixie-slim, digest: "sha256:9e39bc6371dd6bbbff46f98f7228ad4aa0ba50a4082055908b4344f205c49e00"}
+  distroless-python3: {image: gcr.io/distroless/python3-debian13, tag: nonroot, digest: "sha256:a776eb5b6be753e3b29c1c45ddb7c4f1c1f813c35089f9598686d2b3b2e984ec"}
 
 actions:
   checkout:         {repo: actions/checkout, tag: v4.4.0, sha: "11d5960a326750d5838078e36cf38b85af677262"}
   setup-java:       {repo: actions/setup-java, tag: v4.9.1, sha: "cf277c60eb25467037889841efdb72551f06f6c3"}
+  setup-go:         {repo: actions/setup-go, tag: v5.6.0, sha: "40f1582b2485089dde7abd97c1529aa768e1baff"}
+  setup-python:     {repo: actions/setup-python, tag: v5.6.0, sha: "a26af69be951a213d495a4c3e4e4022e16d87065"}
+  setup-uv:         {repo: astral-sh/setup-uv, tag: v10.4.2, sha: "36300bab3f61b84e19f32b6bd26b7897f3c7e951"}
   setup-node:       {repo: actions/setup-node, tag: v4.4.0, sha: "49933ea5288caeca8642d1e84afbd3f7d6820020"}
   upload-artifact:  {repo: actions/upload-artifact, tag: v4.6.2, sha: "ea165f8d65b6e75b540449e92b4886f43607fa02"}
   download-artifact: {repo: actions/download-artifact, tag: v4.3.0, sha: "d3f86a106a0bac45b974a628896c90dbdf5c8093"}

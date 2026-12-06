@@ -176,7 +176,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		Permissions: []string{"contents:read"},
 		Steps: []Step{
 			{ID: "checkout", Name: "Check out code", Kind: StepCheckout},
-			{ID: "setup", Name: fmt.Sprintf("Set up %s %s", map[string]string{"java": "Java", "node": "Node.js"}[rt.Name], rt.Version), Kind: StepSetupRuntime},
+			{ID: "setup", Name: fmt.Sprintf("Set up %s %s", rt.Label, rt.Version), Kind: StepSetupRuntime},
 			{ID: "build", Name: "Build and unit test", Kind: StepRun, Run: strings.Join(sel.Language.Build, "\n")},
 		},
 	}
@@ -507,13 +507,21 @@ func pullsImages(j Job) bool {
 func ref(m *Module) ModuleRef { return ModuleRef{m.ID, m.Title, m.Version} }
 
 func runtimeFor(m *Module, cfg map[string]any) (Runtime, error) {
-	switch m.Runtime {
-	case "java":
-		return Runtime{Name: "java", Version: fmt.Sprint(lookup(cfg, "language.java_version")), Dist: "temurin", Cache: "maven"}, nil
-	case "node":
-		return Runtime{Name: "node", Version: fmt.Sprint(lookup(cfg, "language.node_version")), Cache: "npm"}, nil
+	t := m.Toolchain
+	if t == nil || m.Runtime == "" || t.Label == "" || t.Version == "" || len(t.Check) == 0 || t.Setup == nil || t.Cache == nil {
+		return Runtime{}, fmt.Errorf("language %s: runtime and toolchain (label, version, check, setup, cache) are required", m.ID)
 	}
-	return Runtime{}, fmt.Errorf("language %s: unknown runtime %q", m.ID, m.Runtime)
+	x := func(s string) string { return expandConfigRefs(s, cfg) }
+	rt := Runtime{Name: m.Runtime, Label: t.Label, Version: x(t.Version), Check: t.Check, Dependabot: t.Dependabot, Notes: t.Notes,
+		SetupAction: t.Setup.Action, CacheID: t.Cache.ID, CachePath: t.Cache.Path, CacheEnv: t.Cache.Env,
+		CacheKey: t.Cache.Key, CacheAzureKey: t.Cache.AzureKey}
+	for _, w := range t.Setup.With {
+		rt.SetupWith = append(rt.SetupWith, NameVal{w.Name, x(w.Value)})
+	}
+	if rt.CacheAzureKey == "" {
+		rt.CacheAzureKey = strings.Join(rt.CacheKey, " | ")
+	}
+	return rt, nil
 }
 
 var severityOrder = []string{"low", "medium", "high", "critical"}

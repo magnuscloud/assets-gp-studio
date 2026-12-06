@@ -3,6 +3,22 @@ kind: language
 version: 0.1.0
 title: Node.js (npm)
 runtime: node
+toolchain:
+  label: Node.js
+  version: "{{language.node_version}}"
+  dependabot: npm
+  check: [node --version, npm --version]
+  setup:
+    action: setup-node
+    with:
+      - {name: node-version, value: "{{language.node_version}}"}
+      - {name: cache, value: npm}
+  cache:
+    id: npm
+    path: .npm
+    env:
+      - {name: npm_config_cache, value: "{dir}"}
+    key: [package-lock.json]
 build:
   - npm ci
   - npm test

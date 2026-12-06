@@ -28,11 +28,7 @@ set -eo pipefail
 // [[ $s.Name ]]: the revision this build is for.
 script { env.GIT_COMMIT = checkout(scm).GIT_COMMIT; env.[[ $vp ]]_COMMIT = env.GIT_COMMIT }
 [[- else if eq $s.Kind "setup-runtime" ]]
-[[- if eq $root.P.Runtime.Name "java" ]]
-[[ include "jkSh" (dict "Label" (printf "%s: the stage container (%s build image, pinned by digest)" $s.Name $root.P.Language.Title) "Body" "java -version\nmvn -v") ]]
-[[- else ]]
-[[ include "jkSh" (dict "Label" (printf "%s: the stage container (%s build image, pinned by digest)" $s.Name $root.P.Language.Title) "Body" "node --version\nnpm --version") ]]
-[[- end ]]
+[[ include "jkSh" (dict "Label" (printf "%s: the stage container (%s build image, pinned by digest)" $s.Name $root.P.Language.Title) "Body" (join $root.P.Runtime.Check "\n")) ]]
 [[- else if eq $s.Kind "cloud-login" ]]
 [[- $roleVar := index $s.With "role_var" ]][[ if $st.Environment ]][[ $roleVar = jkEnvVar $st.Environment $roleVar ]][[ end ]]
 // [[ $s.Name ]]: short-lived credentials from this build's id token (credential

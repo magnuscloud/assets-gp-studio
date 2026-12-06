@@ -136,10 +136,8 @@ variables:
     GIT_DEPTH: "[[ .GitDepth ]]" # full history for secret scanning
 [[- end ]]
 [[- if not .Docker ]]
-[[- if eq $root.P.Runtime.Name "java" ]]
-    MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
-[[- else if eq $root.P.Runtime.Name "node" ]]
-    npm_config_cache: "$CI_PROJECT_DIR/.npm"
+[[- range $root.P.Runtime.CacheEnvAt "$CI_PROJECT_DIR" ]]
+    [[ .Name ]]: [[ quote .Value ]]
 [[- end ]]
 [[- end ]]
 [[- range .Vars ]]
@@ -155,17 +153,17 @@ variables:
 [[- end ]]
 [[- if not .Docker ]]
   cache:
+[[- if $root.P.Runtime.CacheKey ]]
     key:
       files:
-[[- if eq $root.P.Runtime.Name "java" ]]
-        - pom.xml
-    paths:
-      - .m2/repository/
-[[- else ]]
-        - package-lock.json
-    paths:
-      - .npm/
+[[- range $root.P.Runtime.CacheKey ]]
+        - [[ . ]]
 [[- end ]]
+[[- else ]]
+    key: [[ $root.P.Runtime.CacheID ]]
+[[- end ]]
+    paths:
+      - [[ $root.P.Runtime.CachePath ]]/
 [[- end ]]
   script:
 [[- if .Exports ]]
@@ -179,12 +177,8 @@ variables:
 [[- if eq .Kind "setup-runtime" ]]
     - |
       # [[ .Name ]]: the job image ([[ $root.P.Language.Title ]] build image, pinned by digest).
-[[- if eq $root.P.Runtime.Name "java" ]]
-      java -version
-      mvn -v
-[[- else ]]
-      node --version
-      npm --version
+[[- range $root.P.Runtime.Check ]]
+      [[ . ]]
 [[- end ]]
 [[- else if eq .Kind "cloud-login" ]]
     - |

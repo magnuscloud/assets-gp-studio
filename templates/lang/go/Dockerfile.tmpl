@@ -1,0 +1,19 @@
+# No HEALTHCHECK: distroless images have no shell or curl to run one; the
+# orchestrator (ECS, Kubernetes) performs health checks instead.
+#checkov:skip=CKV_DOCKER_2:Health checks are done by the orchestrator.
+# Multi-stage build: the Go toolchain stays in the build stage; the runtime
+# image holds one static binary. Base images are pinned by digest (see tools.yaml).
+FROM [[ baseImage "build" ]] AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
+COPY . .
+# Static binary (no cgo), reproducible paths, no debug symbols.
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app [[ .Lang.main_package ]]
+
+# Distroless static: no shell, no libc, runs as non-root (uid 65532).
+FROM [[ baseImage "runtime" ]]
+COPY --from=build /out/app /app
+USER nonroot
+EXPOSE 8080
+ENTRYPOINT ["/app"]

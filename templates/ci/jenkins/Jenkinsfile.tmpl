@@ -130,10 +130,10 @@ stage([[ groovy $st.Job.Name ]]) {
     [[ $vp ]]_AWS_ENV = "${env.WORKSPACE_TMP}/[[ $root.Brand.Command ]]-aws.env"
 [[- end ]]
 [[- if $st.Container ]]
-[[- if eq $root.P.Runtime.Name "java" ]]
-    MAVEN_OPTS = "-Dmaven.repo.local=${env.WORKSPACE}/.m2/repository"
-[[- else if eq $root.P.Runtime.Name "node" ]]
-    npm_config_cache = "${env.WORKSPACE_TMP}/npm-cache"
+    // Dependency cache outside the workspace, so the scans that follow on
+    // this agent do not read it.
+[[- range $root.P.Runtime.CacheEnvAt "${env.WORKSPACE_TMP}" ]]
+    [[ .Name ]] = [[ groovyGString .Value ]]
 [[- end ]]
 [[- end ]]
 [[- range $st.Vars ]]

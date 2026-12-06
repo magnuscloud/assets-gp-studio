@@ -1,0 +1,41 @@
+id: go
+kind: language
+version: 0.1.0
+title: Go
+runtime: go
+toolchain:
+  label: Go
+  version: "{{language.go_version}}"
+  dependabot: gomod
+  check: [go version]
+  notes:
+    - "`go.mod` and `go.sum` at the repository root; the build runs `go mod verify`, `go vet ./...` and `go test ./...`."
+    - "The image holds one static binary (`CGO_ENABLED=0`). A package that needs cgo will not build: turn off `container.generate_dockerfile` and bring your own Dockerfile."
+    - "The service listens on port 8080 (the Dockerfile's `EXPOSE` and the deploy settings)."
+  setup:
+    action: setup-go
+    with:
+      - {name: go-version, value: "{{language.go_version}}"}
+      - {name: cache-dependency-path, value: go.sum}
+  cache:
+    id: go
+    path: .go
+    env:
+      - {name: GOMODCACHE, value: "{dir}/mod"}
+      - {name: GOCACHE, value: "{dir}/build"}
+    key: [go.sum]
+build:
+  - go mod verify
+  - go vet ./...
+  - go test ./...
+manifests: [go.sum]
+# Base images of the generated Dockerfile, by stage: keys in tools.yaml
+# base_images ({{...}} reads the config). Templates use [[ baseImage "build" ]].
+base_images:
+  build: "golang-{{language.go_version}}"
+  runtime: "distroless-static"
+files:
+  - path: "{{dockerfile}}"
+    template: Dockerfile.tmpl
+    comment: "#"
+    when: container.generate_dockerfile

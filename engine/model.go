@@ -61,10 +61,33 @@ type ModuleRef struct{ ID, Title, Version string }
 
 // Runtime is the language toolchain a build job needs.
 type Runtime struct {
-	Name    string // java, node
+	Name    string // java, node, python, go, dotnet
+	Label   string // Java, Node.js, Python, Go, .NET
 	Version string
-	Dist    string // e.g. temurin
-	Cache   string // maven, npm
+	Check   []string // commands that print the toolchain versions
+	Notes   []string // what the app repository needs for this build (NEXT_STEPS)
+	// Dependabot package ecosystem of the app's dependencies (maven, npm, ...).
+	Dependabot string
+	// SetupAction and SetupWith: the GitHub Actions setup action (tools.yaml
+	// key) and its inputs, config references expanded.
+	SetupAction string
+	SetupWith   []NameVal
+	// Dependency cache of build-image CI systems (see ToolchainSpec.Cache).
+	CacheID       string
+	CachePath     string
+	CacheEnv      []NameVal // values contain {dir}
+	CacheKey      []string
+	CacheAzureKey string
+}
+
+// CacheEnvAt returns the cache variables with {dir} set to root/CachePath.
+func (r Runtime) CacheEnvAt(root string) []NameVal {
+	dir := root + "/" + r.CachePath
+	out := make([]NameVal, len(r.CacheEnv))
+	for i, e := range r.CacheEnv {
+		out[i] = NameVal{e.Name, strings.ReplaceAll(e.Value, "{dir}", dir)}
+	}
+	return out
 }
 
 // EnvVar is an environment variable of the pipeline or a job. With Var set,

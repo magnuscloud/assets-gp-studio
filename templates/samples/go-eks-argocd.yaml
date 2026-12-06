@@ -1,0 +1,19 @@
+# Starter sample: a Go service built into a static binary on distroless,
+# pushed to Amazon ECR, signed with a KMS key and deployed to EKS with
+# Argo CD (GitOps: the pipeline holds no cluster credentials). Fake data only.
+project:
+  name: rates-svc
+ci:
+  system: github-actions
+  repository: example-org/rates-svc
+language:
+  id: go
+  main_package: ./cmd/rates
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+deploy:
+  target: kubernetes
+  gitops: argocd

@@ -1,0 +1,45 @@
+id: python-pip
+kind: language
+version: 0.1.0
+title: Python (pip)
+runtime: python
+toolchain:
+  label: Python
+  version: "{{language.python_version}}"
+  dependabot: pip
+  check: [python --version, python -m pip --version]
+  notes:
+    - "`requirements.txt` at the repository root with every version pinned (`==`), so builds repeat and Trivy can check them; `pip-compile --generate-hashes` adds hashes that pip then checks."
+    - "Test tools (pytest and its plugins) in `requirements-dev.txt`; the build runs `python -m pytest`, which fails when it finds no tests."
+    - "Python 3.13: the runtime image is distroless Python on Debian 13. Packages with C extensions need wheels for 3.13 on glibc (manylinux)."
+    - "Add a `.dockerignore` (at least `.git`, `.venv`, tests and local settings): the runtime image copies the build context into `/app`."
+  setup:
+    action: setup-python
+    with:
+      - {name: python-version, value: "{{language.python_version}}"}
+      - {name: cache, value: pip}
+  cache:
+    id: pip
+    path: .pip-cache
+    env:
+      - {name: PIP_CACHE_DIR, value: "{dir}"}
+    key: [requirements.txt]
+# A virtual environment outside the checkout (so later scans do not read the
+# installed packages), the app's requirements, then requirements-dev.txt
+# (pytest and other test tools) when there is one.
+build:
+  - venv="$(mktemp -d)/venv"
+  - python -m venv "$venv"
+  - . "$venv/bin/activate"
+  - python -m pip install -r requirements.txt
+  - if [ -f requirements-dev.txt ]; then python -m pip install -r requirements-dev.txt; fi
+  - python -m pytest
+manifests: [requirements.txt]
+base_images:
+  build: "python-{{language.python_version}}"
+  runtime: "distroless-python3"
+files:
+  - path: "{{dockerfile}}"
+    template: Dockerfile.tmpl
+    comment: "#"
+    when: container.generate_dockerfile

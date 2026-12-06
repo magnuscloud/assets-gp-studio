@@ -77,6 +77,7 @@ type Module struct {
 	Version       string            `yaml:"version"`
 	Title         string            `yaml:"title"`
 	Runtime       string            `yaml:"runtime"`
+	Toolchain     *ToolchainSpec    `yaml:"toolchain"` // language: how CI systems set up and cache its toolchain
 	Build         []string          `yaml:"build"`
 	Manifests     []string          `yaml:"manifests"`
 	BaseImages    map[string]string `yaml:"base_images"`    // language: Dockerfile stage -> tools.yaml key
@@ -108,6 +109,44 @@ type Module struct {
 	Tips             []Tip             `yaml:"tips"`     // start-page usage tips
 	Files            []FileSpec        `yaml:"files"`
 	Schema           map[string]any
+}
+
+// ToolchainSpec describes a language's build toolchain for the CI
+// adapters, so no CI template needs to know any language. Values may use
+// {{...}} config references.
+type ToolchainSpec struct {
+	Label   string   `yaml:"label"`   // shown in "Set up <label> <version>"
+	Version string   `yaml:"version"` // e.g. "{{language.java_version}}"
+	Check   []string `yaml:"check"`   // print the versions in the build image (CI systems with build_image)
+	// Notes are what the app repository needs for this build, listed in
+	// NEXT_STEPS under "Your build".
+	Notes []string `yaml:"notes"`
+	// Dependabot is the package ecosystem of the app's dependencies.
+	Dependabot string `yaml:"dependabot"`
+	// Setup is the GitHub Actions action that installs the toolchain on the
+	// hosted runner: a tools.yaml actions key and its inputs, in order.
+	Setup *struct {
+		Action string    `yaml:"action"`
+		With   []NameVal `yaml:"with"`
+	} `yaml:"setup"`
+	// Cache is the dependency cache of CI systems that run the build in the
+	// build image: a folder (Path, relative to the CI system's cache root),
+	// the environment variables pointing the tools at it ({dir} is the
+	// folder's full path), the files whose content keys it (GitLab: at most
+	// two, no globs) and the Azure DevOps cache key (default: Key).
+	Cache *struct {
+		ID       string    `yaml:"id"`
+		Path     string    `yaml:"path"`
+		Env      []NameVal `yaml:"env"`
+		Key      []string  `yaml:"key"`
+		AzureKey string    `yaml:"azure_key"`
+	} `yaml:"cache"`
+}
+
+// NameVal is an ordered name and value.
+type NameVal struct {
+	Name  string `yaml:"name"`
+	Value string `yaml:"value"`
 }
 
 // OIDCSpec describes how a CI system's identity token looks.

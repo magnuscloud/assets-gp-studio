@@ -1,0 +1,43 @@
+id: python-uv
+kind: language
+version: 0.1.0
+title: Python (uv)
+runtime: python
+toolchain:
+  label: Python
+  version: "{{language.python_version}}"
+  dependabot: uv
+  check: [python --version, uv --version]
+  notes:
+    - "`pyproject.toml` and `uv.lock` at the repository root; the build fails when the lock file is out of date (`--locked`). The image installs exactly the locked versions, checking their hashes, without dev dependencies."
+    - "pytest in the dev dependency group (`uv add --dev pytest`); the build runs `uv run pytest`, which fails when it finds no tests."
+    - "Python 3.13: the runtime image is distroless Python on Debian 13. Packages with C extensions need wheels for 3.13 on glibc (manylinux)."
+    - "Add a `.dockerignore` (at least `.git`, `.venv`, tests and local settings): the runtime image copies the build context into `/app`."
+  setup:
+    action: setup-uv
+    with:
+      - {name: version, value: "{{language.uv_version}}"}
+      - {name: python-version, value: "{{language.python_version}}"}
+      - {name: enable-cache, value: "true"}
+      - {name: cache-dependency-glob, value: uv.lock}
+  cache:
+    id: uv
+    path: .uv-cache
+    env:
+      - {name: UV_CACHE_DIR, value: "{dir}"}
+    key: [uv.lock]
+# The project's environment goes outside the checkout (so later scans do not
+# read the installed packages); --locked fails when uv.lock is out of date.
+build:
+  - export UV_PROJECT_ENVIRONMENT="$(mktemp -d)/venv"
+  - uv sync --locked
+  - uv run --locked pytest
+manifests: [uv.lock]
+base_images:
+  build: "uv-python{{language.python_version}}"
+  runtime: "distroless-python3"
+files:
+  - path: "{{dockerfile}}"
+    template: Dockerfile.tmpl
+    comment: "#"
+    when: container.generate_dockerfile

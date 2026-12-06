@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.13.0
+template_set: 0.14.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -12,6 +12,9 @@ modules:
   language:
     java-maven: lang/java-maven
     node: lang/node
+    go: lang/go
+    python-pip: lang/python-pip
+    python-uv: lang/python-uv
   cloud:
     aws: cloud/aws
   registry:
@@ -155,6 +158,13 @@ roadmap:
   - text: Jenkins
     section: ci
     id: jenkins
+  - text: "Python with Poetry"
+  - text: "Java with Gradle (Groovy or Kotlin DSL)"
+    section: language
+    id: java-gradle
+  - text: ".NET (C#)"
+    section: language
+    id: dotnet
   - text: "Kubernetes (GitOps) deploys from GitLab CI, Azure DevOps and Jenkins"
   - text: Deploy to AWS Lambda
     section: deploy
@@ -180,6 +190,12 @@ samples:
   - id: jenkins-java-ecs
     title: Jenkins to Amazon ECS
     text: "The same golden path on Jenkins: OIDC id tokens for AWS, DEV from CI, then INT and PROD behind input steps for their approvers."
+  - id: python-uv-ecs
+    title: Python service to Amazon ECS
+    text: "A uv project on distroless Python: locked dependencies with hashes, every scan, signed image, DEV from CI, then INT and PROD."
+  - id: go-eks-argocd
+    title: Go service to EKS with Argo CD
+    text: "A static Go binary on distroless, signed in Amazon ECR, promoted through the environments by GitOps commits."
   - id: node-web-aws
     title: Node.js web app on AWS
     text: "Blocks only critical findings and runs the OWASP Top 10 rules: a common first gate for web apps."

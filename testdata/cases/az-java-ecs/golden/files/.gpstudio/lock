@@ -1,23 +1,23 @@
 {
   "config_sha256": "6a04db2b590e836ab661c4f2cf0c5525bfaec0743f4b8824f080e01e42edb83b",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "be006a9f7ac7c8fc6b5f68237a998a0daf9bc98d357fe83749d5a7cf8eefd020",
-    ".gpstudio/NEXT_STEPS.md": "0427781e5fa3ffd1d234019d54e7d6ff51bd9eb39859dc8c427aefe8193b7a5b",
-    ".gpstudio/architecture.md": "8587151ddcea142d67b9abc9af2f4aced3ea006541432f608101c30160a2ebac",
-    ".gpstudio/aws-permissions.md": "3cd6a6e87a13f86ebf0aeb3259161778c1182cfccde325b4d9940c67806499f7",
+    ".azure-pipelines/gpstudio-ci.yml": "4ab493cf2f9a0fbc2f9759c486c90370c2f07b454191995e38326f67d19d2eaa",
+    ".gpstudio/NEXT_STEPS.md": "a0816fba431cffd5d102a230fec164e499e39b4a4a78cb2037add4c493009044",
+    ".gpstudio/architecture.md": "0d67dd5c42dac3b52c68928f8f62a2b7fbeeb5e7a84e446754cccdee991fb8ef",
+    ".gpstudio/aws-permissions.md": "08ab9cf3870f64a455018f9a510b4990d077cb7796b0dab71e4dd3defebd2128",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "fea8c1d31fd25f73f3ae440a308d58a708648bd6d5e842c5cbd883da5a126806",
-    ".gpstudio/deploy/smoke-test.sh": "ce0b44eb54e1ae481e0d470b3faa4fa9372aafedc34a670f84d00d91a5a908ab",
-    ".gpstudio/policy.yaml": "d7054c18c9b1ec76b41735cf6f46edb138e86eff2d91b12e0cae3d8f93853e24",
-    "Dockerfile": "19a6bf7232b55660fd7618f76ee9c7c916623316d18e6c9c3269d9106a65f3cc"
+    ".gpstudio/deploy/ecs-deploy.sh": "b25f2954765cc2bc33224be0f954af8abe022e64caab333f7a439c70474bb109",
+    ".gpstudio/deploy/smoke-test.sh": "b8276570a81a7e49b59d38930c6405ba5f5847d7cd8a074d024fc20421344f84",
+    ".gpstudio/policy.yaml": "0b1ab3d311212f51225c0a7fb7b696c648d55833038a67a0c56064e6e2ce5987",
+    "Dockerfile": "d22dc78b5451ad61b497c0746b36c11763edc22feff36b3d2f6de4a2e0aebc52"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "azure-devops@0.1.0",
+    "ci": "azure-devops@0.1.1",
     "cloud": "aws@0.7.1",
     "deploy": "ecs@0.4.0",
     "language": "java-maven@0.1.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.13.0"
+  "template_set": "0.14.0"
 }

@@ -3,6 +3,25 @@ kind: language
 version: 0.1.0
 title: Java (Maven)
 runtime: java
+# How each CI system sets up and caches the toolchain (see ToolchainSpec).
+toolchain:
+  label: Java
+  version: "{{language.java_version}}"
+  dependabot: maven
+  check: [java -version, mvn -v]
+  setup:
+    action: setup-java
+    with:
+      - {name: distribution, value: temurin}
+      - {name: java-version, value: "{{language.java_version}}"}
+      - {name: cache, value: maven}
+  cache:
+    id: maven
+    path: .m2/repository
+    env:
+      - {name: MAVEN_OPTS, value: "-Dmaven.repo.local={dir}"}
+    key: [pom.xml]
+    azure_key: "**/pom.xml"
 build:
   - mvn -B -ntp verify
 manifests: [pom.xml]

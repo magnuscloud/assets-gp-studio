@@ -212,6 +212,13 @@
 9. **Keep the IaC away from the image**: the code that owns each ECS service must ignore its task definition (see `[[ .Brand.Dir ]]/aws-permissions.md`), or its next run rolls the image back.
 [[- end ]]
 [[- end ]]
+[[- if .P.Runtime.Notes ]]
+
+## Your build ([[ .P.Language.Title ]])
+[[ range .P.Runtime.Notes ]]
+- [[ . ]]
+[[- end ]]
+[[- end ]]
 [[- if .P.Warnings ]]
 
 ## Warnings

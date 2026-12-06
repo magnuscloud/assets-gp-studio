@@ -60,27 +60,17 @@ echo "##vso[task.setvariable variable=[[ .Step.OutputName ]];isOutput=true]$(cat
   fetchTags: false
   persistCredentials: false # do not leave the job access token in .git/config
 [[- else if eq $s.Kind "setup-runtime" ]]
-[[- if eq $root.P.Runtime.Name "java" ]]
+[[- $rt := $root.P.Runtime ]]
 - task: Cache@2
-  displayName: Cache Maven packages
+  displayName: Cache [[ $rt.CacheID ]] packages
   inputs:
-    key: 'maven | "$(Agent.OS)" | **/pom.xml'
-    path: $(Pipeline.Workspace)/.m2/repository
+    key: '[[ $rt.CacheID ]] | "$(Agent.OS)"[[ if $rt.CacheAzureKey ]] | [[ $rt.CacheAzureKey ]][[ end ]]'
+    path: $(Pipeline.Workspace)/[[ $rt.CachePath ]]
 - bash: |
-    java -version
-    mvn -v
-  displayName: [[ quote (printf "%s: the job container (%s build image, pinned by digest)" $s.Step.Name $root.P.Language.Title) ]]
-[[- else ]]
-- task: Cache@2
-  displayName: Cache npm packages
-  inputs:
-    key: 'npm | "$(Agent.OS)" | package-lock.json'
-    path: $(Pipeline.Workspace)/.npm
-- bash: |
-    node --version
-    npm --version
-  displayName: [[ quote (printf "%s: the job container (%s build image, pinned by digest)" $s.Step.Name $root.P.Language.Title) ]]
+[[- range $rt.Check ]]
+    [[ . ]]
 [[- end ]]
+  displayName: [[ quote (printf "%s: the job container (%s build image, pinned by digest)" $s.Step.Name $root.P.Language.Title) ]]
 [[- else if eq $s.Kind "cloud-login" ]]
 - task: AWSShellScript@1
   displayName: [[ quote $s.Step.Name ]]

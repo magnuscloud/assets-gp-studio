@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"regexp"
 	"sort"
 	"strings"
 	"text/template"
@@ -276,6 +277,8 @@ func expandOrPlaceholder(s string, cfg map[string]any) string { return expandCon
 // expandConfigRefs replaces {{a.b}} with config values (module.yaml strings).
 // A blank value shows as a placeholder: {{ci.jenkins_url}} -> <JENKINS_URL>.
 // {{a.b|jobpath}} writes a Jenkins job path: folder/name -> folder/job/name.
+var plainYAML = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
 func expandConfigRefs(s string, cfg map[string]any) string {
 	var b strings.Builder
 	for {
@@ -379,6 +382,27 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 		},
 		"include": func(string, any) (string, error) { return "", fmt.Errorf("include: set when rendering") },
 		"join":    strings.Join,
+		// yamlScalar writes a plain YAML scalar when it cannot be read as
+		// anything but a string, and a quoted one otherwise.
+		"yamlScalar": func(v string) string {
+			if plainYAML.MatchString(v) {
+				switch v {
+				case "true", "false", "yes", "no", "on", "off", "null", "y", "n":
+				default:
+					return v
+				}
+			}
+			b, _ := json.Marshal(v)
+			return string(b)
+		},
+		// jsonArgs writes space-separated arguments as a JSON array (exec
+		// form of CMD and ENTRYPOINT); the schema limits their characters.
+		"jsonArgs": func(v any) string { b, _ := json.Marshal(strings.Fields(fmt.Sprint(v))); return string(b) },
+		// groovyGString: a double-quoted Groovy string (module values such as
+		// "${env.WORKSPACE_TMP}/.npm" are interpolated by Jenkins).
+		"groovyGString": func(v string) string {
+			return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v) + `"`
+		},
 		"trim":    strings.TrimSpace,
 		"pathDir": path.Dir,
 		"fail":    func(msg string) (string, error) { return "", fmt.Errorf("%s", msg) },

@@ -1,0 +1,19 @@
+# Python (pip) service on Azure DevOps with an ECS deploy.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: quotes-api
+ci:
+  system: azure-devops
+  repository: example-org/Quotes Platform
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000bb
+language:
+  id: python-pip
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: quotes/api
+deploy:
+  target: ecs
+  container: api

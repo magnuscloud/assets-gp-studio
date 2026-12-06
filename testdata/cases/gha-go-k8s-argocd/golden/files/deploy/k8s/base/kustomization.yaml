@@ -1,0 +1,10 @@
+# Starter manifests for rates-svc, created once by GP Studio: they are yours to
+# change, and gpstudio never overwrites them. Each deploy renders an overlay
+# (overlays/<env>) with the release image pinned by digest and commits the
+# result to the branch gpstudio-deploy/<env>, which Argo CD or Flux applies.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml

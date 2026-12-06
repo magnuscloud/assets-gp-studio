@@ -110,12 +110,9 @@ stages:
             value: $(Agent.TempDirectory)/[[ $root.Brand.Command ]]-home
 [[- end ]]
 [[- if .Container ]]
-[[- if eq $root.P.Runtime.Name "java" ]]
-          - name: MAVEN_OPTS
-            value: "-Dmaven.repo.local=$(Pipeline.Workspace)/.m2/repository"
-[[- else if eq $root.P.Runtime.Name "node" ]]
-          - name: npm_config_cache
-            value: $(Pipeline.Workspace)/.npm
+[[- range $root.P.Runtime.CacheEnvAt "$(Pipeline.Workspace)" ]]
+          - name: [[ .Name ]]
+            value: [[ quote .Value ]]
 [[- end ]]
 [[- end ]]
 [[- range .Vars ]]
