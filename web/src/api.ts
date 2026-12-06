@@ -56,6 +56,16 @@ export interface AssessReport {
   categories: { id: string; title: string; score: number; pass: number; partial: number; fail: number; unknown: number }[];
   findings: AssessFinding[]; recommendation?: string; recommendation_why?: string; suggested_settings?: Config;
 }
+/** POST /api/modernize: a change set (gpstudio.modernize/v1) for one repository. */
+export interface ChangeSet {
+  schema: string; repo: string; id: string;
+  files: { path: string; before_sha256: string; diff: string; fixes: { control: string; line?: number; summary: string }[] }[];
+  skipped: { control: string; title: string; kind: string; why: string }[]; notes?: string[];
+  writable: boolean; score: number; written?: string[];
+}
+/** A client profile or exceptions file the person loaded: kept in this page only, sent as text. */
+export interface LoadedFile { name: string; text: string }
+export interface AssessOptions { profile?: string; exceptions?: string }
 export interface ControlsInfo { categories: { id: string; title: string }[]; controls: Control[]; weights: Record<string, number>; levels: Record<number, string> }
 /** A "Coming next" item; section is one of the Available sections (ci, language, cloud, registry, deploy). */
 export interface RoadmapItem { text: string; section: string }
@@ -120,8 +130,12 @@ const serverApi = {
   /** Repositories with pipelines GP Studio did not generate; read only. */
   repos: () => call<Repo[]>("GET", "/api/repos"),
   /** Assess one repository by id (read only). */
-  assess: (repo: string) => call<AssessReport>("POST", "/api/assess", { repo }),
-  assessExport: (repo: string, format: "md" | "html" | "sarif") => call<{ format: string; filename: string; content: string }>("POST", "/api/assess", { repo, format }),
+  assess: (repo: string, opt: AssessOptions = {}) => call<AssessReport>("POST", "/api/assess", { repo, ...opt }),
+  assessExport: (repo: string, format: "md" | "html" | "sarif", opt: AssessOptions = {}) => call<{ format: string; filename: string; content: string }>("POST", "/api/assess", { repo, format, ...opt }),
+  /** Preview fixes as a change set; writes nothing. */
+  modernize: (repo: string, controls?: string[]) => call<ChangeSet>("POST", "/api/modernize", { repo, controls }),
+  /** Write the previewed change set (id) after the person confirmed it. */
+  modernizeApply: (repo: string, controls: string[] | undefined, id: string) => call<ChangeSet>("POST", "/api/modernize/apply", { repo, controls, id, approved: true }),
   schema: (config: Config) => call<Schema>("POST", "/api/schema", { config }),
   preview: (config: Config) => call<Preview>("POST", "/api/preview", { config }),
   /** original: the name the project was opened or last saved under; "" for a new project. */
@@ -185,6 +199,8 @@ const browserApi: typeof serverApi = {
   repos: async () => [] as Repo[], // the browser edition sees no folders
   assess: async (): Promise<AssessReport> => { throw new Error("Assess runs in the installed tool"); },
   assessExport: async (): Promise<{ format: string; filename: string; content: string }> => { throw new Error("Assess runs in the installed tool"); },
+  modernize: async (): Promise<ChangeSet> => { throw new Error("Modernize runs in the installed tool"); },
+  modernizeApply: async (): Promise<ChangeSet> => { throw new Error("Modernize runs in the installed tool"); },
   projects: async () =>
     Object.keys(localStorage)
       .filter((k) => k.startsWith(STORE_PREFIX))
