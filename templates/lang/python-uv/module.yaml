@@ -44,6 +44,12 @@ package:
     - uv export --locked --no-dev --no-emit-project --format requirements-txt -o "$req"
     - uv pip install --require-hashes --target package --python-platform x86_64-manylinux_2_28 --python-version {{language.python_version}} -r "$req"
     - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
+  functions:
+    - mkdir -p package/.python_packages/lib/site-packages
+    - req="$(mktemp)"
+    - uv export --locked --no-dev --no-emit-project --format requirements-txt -o "$req"
+    - uv pip install --require-hashes --target package/.python_packages/lib/site-packages --python-platform x86_64-manylinux_2_28 --python-version {{language.python_version}} -r "$req"
+    - tar --exclude=./.git --exclude=./package --exclude=./.venv -cf - . | tar -xf - -C package
   ec2:
     - mkdir -p package
     - req="$(mktemp)"

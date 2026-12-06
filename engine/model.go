@@ -206,8 +206,13 @@ type CD struct {
 	// Zip packages (Lambda, EC2).
 	CandidateBucket, ReleaseBucket       string // blank: from the variables below
 	CandidateBucketVar, ReleaseBucketVar string
-	PackagePrefix                        string // key prefix: <project>
-	Alias                                string // Lambda alias moved to each new version
+	// Blob: packages live in Azure Blob Storage, in the containers
+	// CandidateBucket and ReleaseBucket of one storage account.
+	Blob                              bool
+	StorageAccount, StorageAccountVar string // blank account: from the variable
+	Slot                              string // Azure Functions: the slot deployed, then swapped
+	PackagePrefix                     string // key prefix: <project>
+	Alias                             string // Lambda alias moved to each new version
 	// EC2: the systemd unit restarted on each instance and the folder that
 	// holds releases/<sha256> and the current link.
 	Service, InstallDir string

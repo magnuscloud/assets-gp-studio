@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.28.0
+template_set: 0.29.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -38,6 +38,7 @@ modules:
     ec2-asg: deploy/ec2-asg
     static-site: deploy/static-site
     container-apps: deploy/container-apps
+    functions: deploy/functions
 
 # Files every pipeline gets, independent of the chosen modules.
 files:
@@ -184,7 +185,10 @@ roadmap:
   - text: "Azure Container Apps"
     section: deploy
     id: container-apps
-  - text: "Azure Functions, App Service and VM Scale Sets"
+  - text: "Azure Functions (zip packages in Blob Storage)"
+    section: deploy
+    id: functions
+  - text: "Azure App Service and VM Scale Sets"
     section: deploy
   - text: "Google Cloud (Artifact Registry, GKE, Cloud Run)"
     section: cloud

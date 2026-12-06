@@ -1,0 +1,22 @@
+{
+  "config_sha256": "283a57d7b3ae0d900bbfa255b68f8e82b21d5041173288db9ada5e2f0a2f06ae",
+  "files": {
+    ".gpstudio/NEXT_STEPS.md": "7f986a8fcdfd15c93892d09a542c70573f44e02b0311c3f5e1f3bcaa2f43c0a9",
+    ".gpstudio/architecture.md": "e36731c408fb980ab81734bfba6a53d45e71adff26d719e874e8bc15a594316e",
+    ".gpstudio/azure-permissions.md": "7ad2fcf751ad828fd20623f693fe9d7c5ebf7fb761e1db764c7f88a7a8080cf7",
+    ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
+    ".gpstudio/deploy/functionapp-deploy.sh": "bd1f78e245e314a9c323b49068bd043ea2cc5cabe718992ff1a2648e11db0a60",
+    ".gpstudio/deploy/smoke-test.sh": "f1e4fe541813d0ba65df6c7914370fd29736120f7418dd548ba263493b7601cd",
+    ".gpstudio/policy.yaml": "195015eddd7bcdffb9c72bf8ea36cda27221c22c5dbd46f5997ba0670bdd866f",
+    ".jenkins/gpstudio.Jenkinsfile": "3170b55c43e84e47b7ac64d91c80d99b9fa885da69564a12d3ed59ef89f45ddb"
+  },
+  "generator": "GP Studio",
+  "modules": {
+    "ci": "jenkins@0.9.0",
+    "cloud": "azure@0.1.0",
+    "deploy": "functions@0.1.0",
+    "language": "dotnet@0.3.0",
+    "registry": "ecr@0.2.0"
+  },
+  "template_set": "0.29.0"
+}

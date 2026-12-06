@@ -43,6 +43,10 @@ package:
     - mkdir -p package
     - 'python -m pip install --target package --platform manylinux2014_x86_64 --implementation cp --python-version {{language.python_version}} --only-binary=:all: -r requirements.txt'
     - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
+  functions:
+    - mkdir -p package/.python_packages/lib/site-packages
+    - 'python -m pip install --target package/.python_packages/lib/site-packages --platform manylinux2014_x86_64 --implementation cp --python-version {{language.python_version}} --only-binary=:all: -r requirements.txt'
+    - tar --exclude=./.git --exclude=./package --exclude=./.venv -cf - . | tar -xf - -C package
   ec2:
     - mkdir -p package
     - python -m pip install --target package -r requirements.txt

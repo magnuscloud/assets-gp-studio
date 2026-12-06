@@ -1,5 +1,6 @@
 [[- $acr := eq .P.RegistryLogin "acr" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
+[[- $fn := and .P.CD (eq .P.CD.Target.ID "functions") -]]
 [[- $root := . -]]
 [[- $gl := eq .P.CI.ID "gitlab-ci" -]]
 [[- $az := eq .P.CI.ID "azure-devops" -]]
@@ -18,13 +19,16 @@ secret or certificate exists anywhere.
 
 | Resource | Needed for | Value the pipeline uses |
 |---|---|---|
-| Managed identity for CI (`ci-push`) | [[ if $acr ]]push to ACR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Key Vault[[ end ]] | [[ if $az ]]service connection `[[ cloudConnection "" ]]` (client ID)[[ else ]][[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else ]]repository variable[[ end ]] `[[ .Brand.VarPrefix ]]_AZURE_CI_CLIENT_ID` (client ID)[[ if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]][[ end ]] |
+| Managed identity for CI (`ci-push`) | [[ if $fn ]]upload packages to Blob Storage[[ if .Security.sign ]], [[ end ]][[ end ]][[ if $acr ]]push to ACR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Key Vault[[ end ]] | [[ if $az ]]service connection `[[ cloudConnection "" ]]` (client ID)[[ else ]][[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else ]]repository variable[[ end ]] `[[ .Brand.VarPrefix ]]_AZURE_CI_CLIENT_ID` (client ID)[[ if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]][[ end ]] |
 [[- if $acr ]]
 [[- if .P.CD ]]
 | Azure Container Registry `[[ .P.RegistryHost ]]`, repositories `[[ .Repository ]]-candidate` and `[[ .Repository ]]` | candidates, deployed to [[ .P.CD.First.Title ]]; released images, deployed to [[ .P.CD.LaterTitles "and" ]] | the name, written into the workflow |
 [[- else ]]
 | Azure Container Registry `[[ .P.RegistryHost ]]`, repository `[[ .Repository ]]` | image storage | the name, written into the workflow |
 [[- end ]]
+[[- end ]]
+[[- if $fn ]]
+| Storage account [[ if .P.CD.StorageAccount ]]`[[ .P.CD.StorageAccount ]]`[[ else ]](in `[[ .P.CD.StorageAccountVar ]]`)[[ end ]], containers `[[ .P.CD.CandidateBucket ]]` and `[[ .P.CD.ReleaseBucket ]]` | candidate packages, deployed to [[ .P.CD.First.Title ]]; released packages with their signatures, deployed to [[ .P.CD.LaterTitles "and" ]] | [[ if .P.CD.StorageAccount ]]the names, written into the pipeline[[ else ]]the variable `[[ .P.CD.StorageAccountVar ]]`; the container names, written into the pipeline[[ end ]] |
 [[- end ]]
 [[- if .Security.sign ]]
 | Key Vault `[[ .Cloud.key_vault ]]`, key `[[ .Cloud.signing_key ]]` | Cosign signatures | the names, written into the workflow |
@@ -33,6 +37,8 @@ secret or certificate exists anywhere.
 [[- range .P.CD.Environments ]]
 [[- if $gitops ]]
 | [[ .Title ]]: existing AKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; managed identity `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- else if $fn ]]
+| [[ .Title ]]: existing Function App with the slot `[[ $.P.CD.Slot ]]`; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else ]]
 | [[ .Title ]]: existing Container App (single revision mode) with a managed identity that pulls from the registry; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- end ]]
@@ -118,6 +124,39 @@ identity here has cluster access. Give each cluster's **kubelet identity**
 Container Registry Repository Reader on the repository it runs
 ([[ .P.CD.First.Title ]]: `[[ .Repository ]]-candidate`; [[ .P.CD.LaterTitles "and" ]]: `[[ .Repository ]]`), as above.
 See `[[ .Brand.Dir ]]/kubernetes-setup.md` for the Git side.
+[[- end ]]
+[[- if $fn ]]
+
+## Blob Storage
+
+One storage account with the containers `[[ .P.CD.CandidateBucket ]]` and `[[ .P.CD.ReleaseBucket ]]`: *Allow
+storage account key access* off (Entra sign-in only), public access off, soft
+delete on for blobs. Role assignments are scoped to one container each:
+
+- CI identity: **Storage Blob Data Contributor** on both containers.
+- [[ .P.CD.First.Title ]] deploy identity: **Storage Blob Data Reader** on `[[ .P.CD.CandidateBucket ]]`.
+- [[ .P.CD.LaterTitles "and" ]] deploy identities: **Storage Blob Data Reader** on `[[ .P.CD.ReleaseBucket ]]`.
+
+Packages are named `[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip`; the signature and
+SBOM attestation sit beside each released one. A lifecycle rule may delete
+candidates after 30 days; keep releases as long as you may roll back to them.
+
+## Function Apps
+
+Each environment's Function App exists already, made by your IaC, on a plan
+that has deployment slots (Premium or Dedicated; not Flex Consumption), with:
+
+- The slot `[[ .P.CD.Slot ]]`. Each deploy zip-deploys to it, then swaps it into
+  production; the swap warms the slot up first. Mark settings that must not
+  move with the code as *deployment slot settings*.
+- The app setting `WEBSITE_RUN_FROM_PACKAGE=1` on both slots, so the package
+  runs as deployed, read-only.
+- The runtime the package is built for ([[ .P.Language.Title ]]).
+
+Give each deploy identity **Website Contributor** on its one Function App
+(scope: the app's resource ID, which covers its slots), not on the resource
+group or subscription. Tell the IaC to ignore the deployed package, or its
+next run may redeploy an old one.
 [[- end ]]
 [[- if and .P.CD (eq .P.CD.Target.ID "container-apps") ]]
 

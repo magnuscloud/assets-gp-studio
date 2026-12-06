@@ -1,0 +1,17 @@
+# Python Azure Functions app on GitHub Actions: zip package in Azure Blob
+# Storage, signed with a Key Vault key, deployed to a staging slot and swapped.
+# Fake example data only: no real organisation, tenant or storage account.
+project:
+  name: orders-func
+ci:
+  system: github-actions
+  repository: example-org/orders-func
+language:
+  id: python-uv
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+deploy:
+  target: functions
+  storage_account: examplepackages

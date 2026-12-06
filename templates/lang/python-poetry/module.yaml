@@ -50,6 +50,14 @@ package:
     - mkdir -p package
     - 'python -m pip install --require-hashes --target package --platform manylinux2014_x86_64 --implementation cp --python-version {{language.python_version}} --only-binary=:all: -r "$tools/requirements.txt"'
     - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
+  functions:
+    - tools="$(mktemp -d)"
+    - python -m venv "$tools/poetry"
+    - '"$tools/poetry/bin/pip" install --quiet --disable-pip-version-check poetry=={{language.poetry_version}} poetry-plugin-export==1.10.2'
+    - '"$tools/poetry/bin/poetry" export --only main --format requirements.txt --output "$tools/requirements.txt"'
+    - mkdir -p package/.python_packages/lib/site-packages
+    - 'python -m pip install --require-hashes --target package/.python_packages/lib/site-packages --platform manylinux2014_x86_64 --implementation cp --python-version {{language.python_version}} --only-binary=:all: -r "$tools/requirements.txt"'
+    - tar --exclude=./.git --exclude=./package --exclude=./.venv -cf - . | tar -xf - -C package
   ec2:
     - tools="$(mktemp -d)"
     - python -m venv "$tools/poetry"

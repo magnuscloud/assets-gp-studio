@@ -1,15 +1,15 @@
 {
   "config_sha256": "55d25a958aefadfc5649115b650b58010c5fef5fc4ab3fdbef75eb13cc5200d6",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "484beb9aecb07fbf3cdda7a0313c59e8674cf487bcfd8e52ff6a710bd41dbc00",
-    ".gpstudio/NEXT_STEPS.md": "70ae026961243273ab4c8d5ad111e3b517b19902ee958699d3200ad987099ecd",
-    ".gpstudio/architecture.md": "4061c0309cfd0d2f5971334ce883800b8f5a4fe90226838e00faf4c28cacb530",
-    ".gpstudio/aws-permissions.md": "136a26d73d9d51fc12054619f2ac4ee31c02cd4b546e09bbc2f726426df4c8d7",
+    ".gitlab/gpstudio-ci.yml": "9621a08a6bb2714703580da3e30814d973b6fefc0e04d823edbc58159b0d13a6",
+    ".gpstudio/NEXT_STEPS.md": "5a1e1d545fba726f889d8ca555b5bd2435c2c5b305c836921b5f6f05492370de",
+    ".gpstudio/architecture.md": "652bcb6a9ab64bb37b1c0ad155a8640b8073acff03c86c464c4e57fc3dcfa8c3",
+    ".gpstudio/aws-permissions.md": "981155dd180376916b560d2c50a3a8dde11e1550bf159c4125ebce895b4f9f6b",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-image-deploy.sh": "dc85f4d343160aed7a8fdf89957ef323985d06f3c4204c7ce6b92005fe3ac0ce",
-    ".gpstudio/deploy/smoke-test.sh": "1e3739852bb83dfeb5d8fcc71316fc4b21ff3834cea63477e3aaeac5eaf97107",
-    ".gpstudio/policy.yaml": "3de4c3d8219cf7ecccf18e8cbea2ad146d8807f1f79fdf596ce29305efc6285d",
-    "Dockerfile": "b8a1284a4e1f1f3b1cea2d74ab9f07edab7a311bdc0768b92fe78a70e1cd15f6"
+    ".gpstudio/deploy/lambda-image-deploy.sh": "04d588b4541dd669737532d6481edfd4a1d0c114a0c1ee6c0995081a45a8015d",
+    ".gpstudio/deploy/smoke-test.sh": "f1e7176896223d235c13c1a75c33634d0ebc9fe170c52f168b74b5df253bb810",
+    ".gpstudio/policy.yaml": "139a69d50bfbf5919cddd1aade73bad5782f38c4f054ea3835ecd51bddc45c86",
+    "Dockerfile": "969c8a813f5e5d5aaf46e026a53fd9df90187d8faa2a24a19434ad743b9f0e7c"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "go@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.28.0"
+  "template_set": "0.29.0"
 }

@@ -17,8 +17,8 @@ leaves your machine.
 > Lambda also from container images; EC2 Auto Scaling from AMIs baked in CI),
 > plus static sites on S3 and CloudFront. Milestone E (in progress): Microsoft
 > Azure on all four CI systems (Azure Container Registry, Key Vault signing,
-> managed identities with federated credentials; CD to AKS with GitOps and to
-> Azure Container Apps).
+> managed identities with federated credentials; CD to AKS with GitOps, to
+> Azure Container Apps, and to Azure Functions from signed zip packages in Blob Storage).
 
 ## Download a release
 

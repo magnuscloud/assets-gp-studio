@@ -41,6 +41,11 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		if err := azureOnly(sel); err != nil {
 			return nil, err
 		}
+		if p.Zip {
+			p.Registry = "Azure Blob Storage"
+		}
+	} else if err := awsOnly(sel); err != nil {
+		return nil, err
 	}
 	acr := p.RegistryLogin == "acr"
 	if acr {
@@ -286,7 +291,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		publish.Steps = []Step{cloudLogin(cfg, azure, loginName, roleVar, "", cloudConnectionFor(azure, ""))}
 		blobRun := func(args ...string) string {
 			return strings.Join([]string{
-				"# AWS credentials are the short-lived OIDC session from the cloud login step.",
+				"# Cloud credentials are the short-lived OIDC session from the cloud login step.",
 				`docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work \`,
 				"  " + cloudFlags + ` \`,
 				"  " + img("cosign") + ` \`,
@@ -476,7 +481,10 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	}
 
 	var perms []string
-	if p.Zip {
+	if p.Zip && p.CD.Blob {
+		cd := p.CD
+		perms = append(perms, "Storage Blob Data Contributor on the containers "+cd.CandidateBucket+" and "+cd.ReleaseBucket+" of "+cd.accountText()+" only")
+	} else if p.Zip {
 		cd := p.CD
 		perms = append(perms, "S3 write of "+cd.PackagePrefix+"/* in "+bucketText(cd.CandidateBucket, cd.CandidateBucketVar)+" and "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+
 			", S3 read of "+cd.PackagePrefix+"/* in the candidate bucket")
@@ -542,7 +550,14 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if p.RegistryHostVar != "" && str("mirror.login") == "basic" && len(p.Mirrors) > 0 {
 		p.Warnings = append(p.Warnings, "The registry host is set in "+p.RegistryHostVar+": if it is the same host as the mirror, the publish job's registry account also needs pull on the mirror projects.")
 	}
-	if p.Zip {
+	if p.Zip && p.CD.Blob {
+		cd := p.CD
+		acct := orDefault(cd.StorageAccount, "$"+cd.StorageAccountVar)
+		p.Artifacts = append([]Artifact{
+			{"Candidate package", fmt.Sprintf("https://%s.blob.core.windows.net/%s/%s/<sha256>/package.zip, deployed to %s; not signed", acct, cd.CandidateBucket, cd.PackagePrefix, cd.First().Title)},
+			{"Release package", fmt.Sprintf("the same bytes in https://%s.blob.core.windows.net/%s/%s/<sha256>/, with signature and SBOM attestation beside it; deployed to %s by CD", acct, cd.ReleaseBucket, cd.PackagePrefix, cd.LaterTitles("and"))},
+		}, p.Artifacts...)
+	} else if p.Zip {
 		cd := p.CD
 		p.Artifacts = append([]Artifact{
 			{"Candidate package", fmt.Sprintf("s3://%s/%s/<sha256>/package.zip, deployed to %s; not signed", orDefault(cd.CandidateBucket, "$"+cd.CandidateBucketVar), cd.PackagePrefix, cd.First().Title)},

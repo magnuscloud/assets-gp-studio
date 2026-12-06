@@ -159,7 +159,8 @@ func (c *Catalog) Resolve(raw map[string]any) (map[string]any, Selection, error)
 		sel.set(sec, m)
 	}
 
-	if rc := sel.Registry.RequiresCloud; rc != "" && rc != sel.Cloud.ID {
+	// Zip packages use no registry: its settings are ignored.
+	if rc := sel.Registry.RequiresCloud; rc != "" && rc != sel.Cloud.ID && (sel.Deploy == nil || sel.Deploy.Package != "zip") {
 		return nil, sel, &ConfigError{[]Problem{{"registry.type", fmt.Sprintf("%s needs cloud provider %s", sel.Registry.Title, rc)}}}
 	}
 

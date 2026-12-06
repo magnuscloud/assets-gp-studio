@@ -143,6 +143,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		zipBuckets(p, cd, cfg)
 		cd.Input, cd.Noun, cd.RefVar = "package", "release package", ev("PACKAGE_REF")
 		cd.Example = "s3://" + orDefault(cd.ReleaseBucket, "<release bucket>") + "/" + cd.PackagePrefix + "/<sha256>/package.zip"
+		if cd.Blob {
+			cd.Example = "https://" + orDefault(cd.StorageAccount, "<account>") + ".blob.core.windows.net/" + cd.ReleaseBucket + "/" + cd.PackagePrefix + "/<sha256>/package.zip"
+			cd.Slot = str("deploy.slot")
+		}
 		cd.Alias = str("deploy.alias")
 		cd.CacheControl = str("deploy.cache_control")
 		if sel.Deploy.ID == "ec2" || asg {
@@ -160,10 +164,16 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		}
 		cd.What = "package"
 		cd.ToolRefs = map[string]string{"awscli": img("awscli")}
+		if azure {
+			cd.ToolRefs = map[string]string{"azcli": img("azcli")}
+		}
 	}
 	cd.InputHelp = "a " + cd.Noun + " pinned by digest, " + cd.Example
 	if zip {
 		cd.InputHelp = "a " + cd.Noun + " in S3, " + cd.Example
+		if cd.Blob {
+			cd.InputHelp = "a " + cd.Noun + " in Blob Storage, " + cd.Example
+		}
 	}
 	p.CD = cd
 
@@ -207,6 +217,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	needsRole := func(verify bool) bool { return !gitops || verify }
 	lambdaVar := ev("LAMBDA_FUNCTION")
 	appVar := ev("CONTAINER_APP")
+	funcVar := ev("FUNCTION_APP")
 	ec2Var := ev("EC2_TARGET_TAG")
 	ltVar, asgVar := ev("LAUNCH_TEMPLATE"), ev("ASG_NAME")
 	siteBucketVar, cdnVar := ev("SITE_BUCKET"), ev("CLOUDFRONT_DISTRIBUTION")
@@ -283,13 +294,22 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Env = append(j.Env, EnvVar{Name: siteBucketVar, Var: siteBucketVar}, EnvVar{Name: cdnVar, Var: cdnVar})
 		case sel.Deploy.ID == "container-apps":
 			j.Env = append(j.Env, EnvVar{Name: appVar, Var: appVar})
+		case sel.Deploy.ID == "functions":
+			j.Env = append(j.Env, EnvVar{Name: funcVar, Var: funcVar})
 		case !gitops:
 			j.Env = append(j.Env, EnvVar{Name: clusterVar, Var: clusterVar}, EnvVar{Name: serviceVar, Var: serviceVar})
 		}
 		if cd.SmokePath != "" {
 			j.Env = append(j.Env, EnvVar{Name: urlVar, Var: urlVar})
 		}
-		if verify && zip {
+		if verify && cd.Blob {
+			j.Env = append(j.Env, cd.blobEnv(cd.ReleaseBucket)...)
+			j.Steps = append(j.Steps, zipVerifySteps(cd, first.title, title, img, sbom)...)
+		} else if cd.Blob {
+			// The first environment deploys the candidate: fetch it to push it.
+			j.Env = append(j.Env, cd.blobEnv(cd.CandidateBucket)...)
+			j.Steps = append(j.Steps, blobDownload(cd, cd.RefVar, "package.zip", img))
+		} else if verify && zip {
 			j.Env = append(j.Env, s3Env(ev("RELEASE_BUCKET"), cd.ReleaseBucket, cd.ReleaseBucketVar))
 			j.Steps = append(j.Steps, zipVerifySteps(cd, first.title, title, img, sbom)...)
 			if asg {
@@ -385,6 +405,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		} else if sel.Deploy.ID == "lambda-image" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to AWS Lambda (image by digest)", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("lambda-image-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
+		} else if sel.Deploy.ID == "functions" {
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure Functions (" + cd.Slot + " slot, then swap)", Kind: StepRun, Tool: "azcli",
+				Run: `sh ` + script("functionapp-deploy.sh") + ` "$` + cd.RefVar + `"`})
 		} else if sel.Deploy.ID == "container-apps" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure Container Apps (new revision, image by digest)", Kind: StepRun, Tool: "azcli",
 				Run: `sh ` + script("containerapp-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
@@ -499,6 +522,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	refFile, refCase := "image-ref.txt", `  *@sha256:*) ;;`+"\n"+`  *) echo "Not pinned by digest: $ref" >&2; exit 1 ;;`
 	if zip {
 		refFile, refCase = "package-ref.txt", `  s3://*/`+cd.PackagePrefix+`/*/package.zip) ;;`+"\n"+`  *) echo "Not a package in S3 (s3://<bucket>/`+cd.PackagePrefix+`/<sha256>/package.zip): $ref" >&2; exit 1 ;;`
+		if cd.Blob {
+			refCase = `  https://*.blob.core.windows.net/*/` + cd.PackagePrefix + `/*/package.zip) ;;` + "\n" + `  *) echo "Not a package in Blob Storage (https://<account>.blob.core.windows.net/<container>/` + cd.PackagePrefix + `/<sha256>/package.zip): $ref" >&2; exit 1 ;;`
+		}
 	}
 	release := Job{
 		ID: "release", Name: "Release to deploy", Purpose: "Take the release reference from CI, or from the person who started CD",
@@ -587,6 +613,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			vars = append(vars,
 				Variable{ltVar, "Name of the " + e.title + " launch template; each deploy adds a version with the new AMI."},
 				Variable{asgVar, "Name of the " + e.title + " Auto Scaling group (it must already exist); each deploy refreshes its instances."})
+		} else if sel.Deploy.ID == "functions" {
+			vars = append(vars, Variable{funcVar, "Resource ID of the " + e.title + " Function App (it must already exist, with the slot " + cd.Slot + "), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>."})
 		} else if sel.Deploy.ID == "container-apps" {
 			vars = append(vars, Variable{appVar, "Resource ID of the " + e.title + " Container App (it must already exist, in single revision mode), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.App/containerApps/<name>."})
 		} else if sel.Deploy.ID == "ec2" {
@@ -610,6 +638,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				what = "site (its CloudFront or S3 website address)"
 			} else if sel.Deploy.ID == "container-apps" {
 				what = "app (its ingress or custom domain)"
+			} else if sel.Deploy.ID == "functions" {
+				what = "Function App (its production host name)"
 			}
 			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " " + what + ", e.g. https://" + host + "; the runner must be able to reach it."})
 		}
@@ -673,6 +703,15 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 			if verify {
 				perms = append(perms, "S3 read of "+cd.PackagePrefix+"/* in "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+" (release, to verify the signature; cross-account if needed)")
+			}
+		} else if sel.Deploy.ID == "functions" {
+			container := cd.CandidateBucket + " (candidate)"
+			if verify {
+				container = cd.ReleaseBucket + " (release, to verify the signature)"
+			}
+			perms = []string{
+				"Website Contributor on the " + e.title + " Function App only (scope: the app's resource ID), to deploy to its " + cd.Slot + " slot and swap it into production",
+				"Storage Blob Data Reader on the container " + container + " of " + cd.accountText() + " only",
 			}
 		} else if sel.Deploy.ID == "container-apps" {
 			repo := p.Repository + "-candidate"

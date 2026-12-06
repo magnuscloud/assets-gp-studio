@@ -82,11 +82,24 @@ func mapWith(m map[string]string, k, v string) map[string]string {
 // acrHost is the login server of an Azure Container Registry.
 func acrHost(name string) string { return strings.ToLower(name) + ".azurecr.io" }
 
+// azureTargets are the deploy targets that work on Azure; azureOnlyTargets
+// work nowhere else.
+var azureTargets = map[string]bool{NoModule: true, "kubernetes": true, "container-apps": true, "functions": true}
+var azureOnlyTargets = map[string]bool{"container-apps": true, "functions": true}
+
+// awsOnly reports Azure deploy targets chosen with another cloud.
+func awsOnly(sel Selection) error {
+	if sel.Deploy != nil && azureOnlyTargets[sel.Deploy.ID] {
+		return &ConfigError{[]Problem{{"deploy.target", sel.Deploy.Title + " needs cloud provider azure"}}}
+	}
+	return nil
+}
+
 // azureOnly reports settings Azure does not support yet.
 func azureOnly(sel Selection) error {
 	var probs []Problem
-	if sel.Deploy != nil && sel.Deploy.ID != NoModule && sel.Deploy.ID != "kubernetes" && sel.Deploy.ID != "container-apps" {
-		probs = append(probs, Problem{"deploy.target", "on Azure, deploy to AKS with GitOps (kubernetes) or Azure Container Apps; " + sel.Deploy.Title + " is AWS only so far"})
+	if sel.Deploy != nil && !azureTargets[sel.Deploy.ID] {
+		probs = append(probs, Problem{"deploy.target", "on Azure, deploy to AKS with GitOps (kubernetes), Azure Container Apps or Azure Functions; " + sel.Deploy.Title + " is AWS only so far"})
 	}
 	if len(probs) > 0 {
 		return &ConfigError{probs}

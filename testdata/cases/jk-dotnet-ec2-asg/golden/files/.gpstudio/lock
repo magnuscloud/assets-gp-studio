@@ -1,17 +1,17 @@
 {
   "config_sha256": "7d60ba4d40fc5b280dde5413aa34e98f1a2f3fdefc7a7e9917b3b22a7cee5cde",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "a3353ac273e422976159d693086e76e6eb8962f3cbfaaf3f615ad28959ca58b0",
-    ".gpstudio/architecture.md": "439a033afcb0c683aeec848653502e0ab93a93093cc7e8c6afc5b2962e2cf092",
-    ".gpstudio/aws-permissions.md": "4405e8021081970f504d50d276b702293d35dc807e3cc07f9926db14e931984e",
+    ".gpstudio/NEXT_STEPS.md": "59c08887f98765b387423ab3faee7f426aae8a3585b8c62f84074bc036ab168a",
+    ".gpstudio/architecture.md": "896a95aa6d17c20d71cf3799942852ce3e582708c76ab9ad4ba7f6b077cc0ba7",
+    ".gpstudio/aws-permissions.md": "40baf801406d859d5ac7620e7514fbe35bb98f1bad1fe059e931c555c123a857",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ami-bake.sh": "321381e495e3d4b9e8687e3523723fd0ddca58b7cdc27c27b770108b6eb27b1b",
-    ".gpstudio/deploy/asg-deploy.sh": "d60fcd887f1c37654e8650e90cfe6311f2c95f6d838352da182839501609f26b",
-    ".gpstudio/deploy/ec2-install.sh": "d7a3c0b56c28e0b78725c79db791ebb78359136a6564d848439c404c42927338",
-    ".gpstudio/deploy/smoke-test.sh": "a26ec097b286fcc22e248148dcc917e83ff107993af495361ed7b58c5233571b",
+    ".gpstudio/deploy/ami-bake.sh": "cc422ae48d4447bc208f8c6194c2558f4d2d743dd2fe90e76d94185e59a7f317",
+    ".gpstudio/deploy/asg-deploy.sh": "72ca69d5cc0e60c88cca665e6a28dc936653e8d266c5038d884869d0c24cf125",
+    ".gpstudio/deploy/ec2-install.sh": "373e747f8127ec170012b8cb45448626c132fb4e9a30bc38de05eb8e8078c689",
+    ".gpstudio/deploy/smoke-test.sh": "549b1ecc5b53b7ee317a81209ffe2690af99ae394f23a01b32bd176ae87b8b91",
     ".gpstudio/ec2-asg-setup.md": "6a5a1740742490ada64ce5645f9b7f21c7d9ab5678af4b884f373bd1ec929464",
-    ".gpstudio/policy.yaml": "1e62ef591eb2d4b8f71702d8df3e506a7816efc9057b3bcf65b354513d57dfcd",
-    ".jenkins/gpstudio.Jenkinsfile": "1a82c50dac3df1badc7f2c29f0a06c1fa95cf60fa933a8ff9b4fd5c8d3d3e4f1"
+    ".gpstudio/policy.yaml": "2ce990b6c3ad431afd0332049fdf410f4e3c70549f0ec86e70378184acfceafa",
+    ".jenkins/gpstudio.Jenkinsfile": "8f44f6958f913bd27d2078c49b588f14e8e17511abae3d18bd90c2bbfb69e2da"
   },
   "generator": "GP Studio",
   "modules": {
@@ -21,5 +21,5 @@
     "language": "dotnet@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.28.0"
+  "template_set": "0.29.0"
 }
