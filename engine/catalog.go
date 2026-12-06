@@ -469,11 +469,13 @@ func (c *Catalog) Steps() ([]Tip, error) {
 	return append([]Tip(nil), c.HowItWorks...), nil
 }
 
-// RoadmapItem is one "Coming next" entry. Section and ID name the module that
-// will deliver it, when there is one.
+// RoadmapItem is one "Coming next" entry. Section is the kind of thing it
+// adds (ci, language, cloud, registry, deploy), so front ends can list
+// "Coming next" by the same types as "Available". ID names the module that
+// will deliver it, when there is one; the item is hidden once it ships.
 type RoadmapItem struct {
 	Text    string `yaml:"text" json:"text"`
-	Section string `yaml:"section" json:"-"`
+	Section string `yaml:"section" json:"section"`
 	ID      string `yaml:"id" json:"-"`
 }
 
@@ -485,8 +487,8 @@ func (c *Catalog) ComingNext() ([]RoadmapItem, error) {
 		if it.Text == "" {
 			return nil, fmt.Errorf("roadmap item needs text")
 		}
-		if (it.Section == "") != (it.ID == "") {
-			return nil, fmt.Errorf("roadmap item %q: give both section and id, or neither", it.Text)
+		if sectionTitles[it.Section] == "" {
+			return nil, fmt.Errorf("roadmap item %q: section must be one of %s", it.Text, strings.Join(sectionOrder, ", "))
 		}
 		if _, shipped := c.Modules[it.Section][it.ID]; it.ID != "" && shipped {
 			continue

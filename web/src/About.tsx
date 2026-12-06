@@ -1,13 +1,11 @@
-import { type AvailableSection, type FeatureCard, type Tip } from "./api";
+import { type FeatureCard, type Tip } from "./api";
 
 interface Props {
   name: string;
-  available: AvailableSection[]; // from the template catalog, so it never goes stale
   features: FeatureCard[]; // from the template catalog (catalog.yaml features)
   tips: Tip[]; // from the template catalog (catalog.yaml tips)
   steps: Tip[]; // from the template catalog (catalog.yaml how_it_works)
   fill: Record<string, string>; // {sections} and {output} for the steps
-  comingNext: string[]; // from the template catalog (catalog.yaml roadmap)
   open: boolean;
   onToggle: (open: boolean) => void;
 }
@@ -22,7 +20,7 @@ function rich(text: string) {
 }
 
 /** Start-page guide: what the tool is, what it generates, and how to use it well. */
-export default function About({ name, available, features, tips, steps, fill, comingNext, open, onToggle }: Props) {
+export default function About({ name, features, tips, steps, fill, open, onToggle }: Props) {
   return (
     <details className="about" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
       <summary>
@@ -93,24 +91,9 @@ export default function About({ name, available, features, tips, steps, fill, co
         </div>
 
         <div className="about-foot">
-          {available.length > 0 && (
-            <>
-              <h4>Available in this version</h4>
-              <dl className="available">
-                {available.map((s) => (
-                  <div key={s.section}>
-                    <dt>{s.title}</dt>
-                    <dd>{s.modules.map((m) => m.title).join(" · ")}</dd>
-                  </div>
-                ))}
-              </dl>
-            </>
-          )}
-          {comingNext.length > 0 && (
-            <p>
-              <b>Coming next:</b> {comingNext.map((t, i) => <span key={i}>{i > 0 && " · "}{rich(t)}</span>)}
-            </p>
-          )}
+          <p>
+            What this version supports, and what comes next, is on the <b>Available</b> tab.
+          </p>
           <p className="muted">
             🔒 Runs on this machine. No telemetry and no accounts. It never asks for credentials: you create secrets in your CI system yourself.
           </p>

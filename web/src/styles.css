@@ -306,3 +306,15 @@ details.samples > summary { cursor: pointer; list-style: none; }
 details.samples > summary::-webkit-details-marker { display: none; }
 details.samples > summary h3::before { content: "▸"; display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
 details.samples[open] > summary h3::before { transform: rotate(90deg); }
+
+/* Available tab */
+.supported .intro { margin: 2px 0 12px; }
+.supported .next-head { margin-top: 28px; }
+.support-table { border-collapse: collapse; width: 100%; }
+.support-table th, .support-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.support-table thead th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.support-table tbody th { width: 180px; font-weight: 600; }
+.support-table .num { width: 70px; text-align: right; color: var(--muted); }
+.chip { display: inline-block; margin: 2px 6px 2px 0; padding: 3px 10px; border-radius: 12px; font-size: 13px; border: 1px solid var(--line); background: #fafbfc; }
+.chip.ok { background: var(--add); border-color: #bfe3cc; color: #0a4f39; }
+.chip.next { background: var(--cloud); border-color: #c9d8f5; color: #1e3a8a; }

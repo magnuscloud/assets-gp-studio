@@ -143,8 +143,9 @@ how_it_works:
       {output}. Copy them into the service repository, follow
       `.gpstudio/NEXT_STEPS.md` and open a pull request.
 
-# "Coming next" on the UI start page, in order. An item that names the module
-# delivering it (section + id) is hidden once that module is in `modules:`
+# "Coming next" in the UI's Available tab, in order, listed by section (ci,
+# language, cloud, registry or deploy, as in "Available"). An item that names
+# the module delivering it (id) is hidden once that module is in `modules:`
 # above, so the page never lists something already available as coming.
 roadmap:
   - text: "Deploy to Amazon ECS (CI to DEV, CD to INT and PROD)"
@@ -163,7 +164,16 @@ roadmap:
     section: ci
     id: jenkins
   - text: "Python with Poetry"
+    section: language
   - text: "Kubernetes (GitOps) deploys from GitLab CI, Azure DevOps and Jenkins"
+    section: deploy
+  - text: Deploy to Amazon EC2
+    section: deploy
+    id: ec2
+  - text: "Amazon EC2 from an AMI baked by Packer"
+    section: deploy
+  - text: Static sites
+    section: deploy
 
 # Starter samples on the UI start page (and `init --sample <id>`). Each is a
 # complete settings file in samples/<id>.yaml with fake data only; a test
