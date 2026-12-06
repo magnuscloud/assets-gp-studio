@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from "react";
 import type { Job, Pipeline } from "./api";
-import ArchDiagram, { normalize, signingKey } from "./ArchDiagram";
+import ArchDiagram, { cloudName, normalize, signingKey } from "./ArchDiagram";
 
 const HIDDEN_KINDS = new Set(["checkout", "upload", "download"]);
 
-function JobCard({ job, branch }: { job: Job; branch: string }) {
+function JobCard({ job, branch, cloudLabel }: { job: Job; branch: string; cloudLabel: string }) {
   const cloud = Boolean(job.Identity);
   return (
     <article className={`job ${cloud ? "job-cloud" : ""}`} aria-label={`Job: ${job.Name}`}>
@@ -16,7 +16,7 @@ function JobCard({ job, branch }: { job: Job; branch: string }) {
           {job.Permissions.map((p) => (
             <span key={p} className={`chip ${p.endsWith(":write") ? "chip-write" : ""}`}>{p}</span>
           ))}
-          <span className={`chip ${cloud ? "chip-cloud" : "chip-none"}`}>{cloud ? `cloud: ${job.Identity}` : "no cloud access"}</span>
+          <span className={`chip ${cloud ? "chip-cloud" : "chip-none"}`}>{cloud ? `uses ${cloudLabel} at run time: ${job.Identity}` : `no ${cloudLabel} access`}</span>
         </div>
       </header>
       <ol className="steps">
@@ -41,7 +41,7 @@ function Details({ pipeline: p, selected }: { pipeline: Pipeline; selected: stri
   if (!selected) return <div className="panel"><p className="muted">Click a box in the diagram to see its details.</p></div>;
   if (selected.startsWith("job:")) {
     const j = p.Jobs.find((x) => "job:" + x.ID === selected);
-    return j ? <JobCard job={j} branch={p.DefaultBranch} /> : null;
+    return j ? <JobCard job={j} branch={p.DefaultBranch} cloudLabel={cloudName(p)} /> : null;
   }
   const panel = (title: string, body: React.ReactNode) => <div className="panel detail"><h4>{title}</h4>{body}</div>;
   switch (selected) {
@@ -88,6 +88,11 @@ export default function Architecture({ pipeline, text }: { pipeline: Pipeline; t
             {p.CI.Title} · {p.Language.Title} ({p.Runtime.Name} {p.Runtime.Version}) · {p.Cloud.Title}. Pull requests run every gate;
             only pushes to <code>{p.DefaultBranch}</code> publish and sign.
           </p>
+          <p className="arch-note">
+            GP Studio needs no cloud access: it only writes files into your repository. {(p.Identities ?? []).length > 0
+              ? <>This diagram shows what the pipeline will use when it runs in {p.CI.Title}: only {p.Jobs.filter((j) => j.Identity).map((j) => `"${j.Name}"`).join(" and ")} uses {cloudName(p)}, through OIDC with no stored keys, and only on pushes to <code>{p.DefaultBranch}</code>.</>
+              : <>The pipeline it generates does not use {cloudName(p)} either.</>}
+          </p>
         </div>
         <button className="link" onClick={() => setShowText(!showText)}>{showText ? "Show diagram" : "Show as text (same as CLI)"}</button>
       </div>
@@ -126,7 +131,7 @@ export default function Architecture({ pipeline, text }: { pipeline: Pipeline; t
             </div>
             <div className="panel">
               <h4>Cloud identities</h4>
-              {(p.Identities ?? []).length === 0 && <p className="muted">None: CI has no cloud access.</p>}
+              {(p.Identities ?? []).length === 0 && <p className="muted">None: the pipeline never uses {cloudName(p)}.</p>}
               {(p.Identities ?? []).map((id) => (
                 <div key={id.Name}>
                   <p><b>{id.Name}</b> ({id.Cloud}), used by <i>{id.UsedBy}</i></p>

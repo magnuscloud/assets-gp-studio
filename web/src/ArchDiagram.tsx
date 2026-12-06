@@ -45,6 +45,11 @@ export function normalize(p: Pipeline): Pipeline {
   };
 }
 
+/** Short cloud name for labels, e.g. "AWS". */
+export function cloudName(p: Pipeline): string {
+  return ({ aws: "AWS", azure: "Azure", gcp: "Google Cloud", oci: "OCI" } as Record<string, string>)[p.Cloud.ID] ?? p.Cloud.Title;
+}
+
 /** The KMS key the signing identity may use, if any ("kms:Sign, ... on alias/x"). */
 export function signingKey(p: Pipeline): string | undefined {
   for (const id of p.Identities ?? []) {
@@ -309,7 +314,7 @@ export default function ArchDiagram({ pipeline: p, selected, onSelect }: { pipel
         <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" className="lg-solid" /></svg> runs after / hands over</span>
         <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" className="lg-dashed" /></svg> credentials and trust</span>
         <span><i className="sw sw-main" /> {p.DefaultBranch} pushes only</span>
-        <span><i className="sw sw-cloud" /> cloud access</span>
+        {(p.Identities ?? []).length > 0 && <span><i className="sw sw-cloud" /> uses {cloudName(p)} at run time (OIDC, {p.DefaultBranch} only)</span>}
         <span className="muted">Click a box for details.</span>
       </div>
     </div>

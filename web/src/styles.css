@@ -71,6 +71,7 @@ section .error { margin: 0 0 12px; }
 .rjsf .text-danger { color: var(--fail); }
 
 /* Architecture */
+.arch-note { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid #9db8f2; background: #f3f7ff; border-radius: 4px; font-size: 13px; }
 .arch-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
 .diagram-wrap { overflow-x: auto; }
 .diagram { display: block; width: 100%; height: auto; margin: 4px 0 0; }
