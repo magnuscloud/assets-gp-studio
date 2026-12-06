@@ -92,14 +92,14 @@
    The build stage's image comes through the mirror too[[ if eq (index .Config "mirror" "login") "basic" ]], with the *Username with password* credential `[[ .Brand.Command ]]-mirror` (the mirror's robot account, pull only)[[ end ]].
 [[- end ]]
 [[- if .P.Identities ]]
-   **OpenID Connect**: AWS must reach the issuer `[[ .OIDC.Issuer ]]` over HTTPS (Manage Jenkins → Security → OpenID Connect shows it; use the external issuer option if Jenkins is not reachable from the internet). In this job's folder, so no other job can use them, create credentials of kind *OpenID Connect id token* with audience `[[ .OIDC.Audience ]]`:
+   **OpenID Connect**: [[ if .P.Azure ]]Microsoft Entra[[ else ]]AWS[[ end ]] must reach the issuer `[[ .OIDC.Issuer ]]` over HTTPS (Manage Jenkins → Security → OpenID Connect shows it; use the external issuer option if Jenkins is not reachable from the internet). In this job's folder, so no other job can use them, create credentials of kind *OpenID Connect id token* with audience `[[ .OIDC.Audience ]]`:
 [[- if or .Security.sign (eq .P.RegistryLogin "ecr") ]]
-   - `[[ cloudConnection "" ]]`: for the CI role.
+   - `[[ cloudConnection "" ]]`: for the CI [[ if .P.Azure ]]managed identity[[ else ]]role[[ end ]].
 [[- end ]]
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
 [[- if .Identity ]]
-   - `[[ cloudConnection .Name ]]`: for the [[ .Title ]] deploy role.
+   - `[[ cloudConnection .Name ]]`: for the [[ .Title ]] deploy [[ if $.P.Azure ]]managed identity[[ else ]]role[[ end ]].
 [[- end ]]
 [[- end ]]
 [[- end ]]

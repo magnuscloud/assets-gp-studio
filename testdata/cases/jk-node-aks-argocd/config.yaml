@@ -1,0 +1,20 @@
+# Node service on Jenkins, published to Azure Container Registry, signed with
+# a Key Vault key, deployed to AKS with Argo CD. Tenant left blank.
+# Fake example data only: no real organisation, tenant or job.
+project:
+  name: catalog-web
+ci:
+  system: jenkins
+  repository: example-org/catalog-web
+  jenkins_url: https://jenkins.example.com
+language:
+  id: node
+cloud:
+  provider: azure
+  key_vault: example-signing-kv
+registry:
+  type: acr
+  name: exampleapps
+deploy:
+  target: kubernetes
+  gitops: argocd

@@ -56,7 +56,7 @@ func azRun(img func(string) string, args string) string {
 func cloudLogin(cfg map[string]any, azure bool, name, roleVar, env, connection string) Step {
 	str := func(k string) string { s, _ := lookup(cfg, k).(string); return s }
 	if azure {
-		w := map[string]string{"cloud": "azure", "client_id_var": roleVar, "tenant_id": str("cloud.tenant_id"), "environment": env}
+		w := map[string]string{"cloud": "azure", "client_id_var": roleVar, "tenant_id": str("cloud.tenant_id"), "environment": env, "connection": connection}
 		if w["tenant_id"] == "" {
 			w["tenant_var"] = ev("AZURE_TENANT_ID")
 		}
@@ -90,8 +90,8 @@ func acrHost(name string) string { return strings.ToLower(name) + ".azurecr.io" 
 // azureOnly reports settings Azure does not support yet.
 func azureOnly(sel Selection) error {
 	var probs []Problem
-	if sel.CI.ID != "github-actions" && sel.CI.ID != "gitlab-ci" {
-		probs = append(probs, Problem{"cloud.provider", fmt.Sprintf("Azure works with GitHub Actions and GitLab CI so far; %s comes next (see %s roadmap)", sel.CI.Title, brand.Name)})
+	if sel.CI.ID != "github-actions" && sel.CI.ID != "gitlab-ci" && sel.CI.ID != "jenkins" {
+		probs = append(probs, Problem{"cloud.provider", fmt.Sprintf("Azure works with GitHub Actions, GitLab CI and Jenkins so far; %s comes next (see %s roadmap)", sel.CI.Title, brand.Name)})
 	}
 	if sel.Deploy != nil && sel.Deploy.ID != NoModule && sel.Deploy.ID != "kubernetes" && sel.Deploy.ID != "container-apps" {
 		probs = append(probs, Problem{"deploy.target", "on Azure, deploy to AKS with GitOps (kubernetes) or Azure Container Apps; " + sel.Deploy.Title + " is AWS only so far"})

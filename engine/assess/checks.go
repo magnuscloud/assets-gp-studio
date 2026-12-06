@@ -341,7 +341,7 @@ func isCheckout(s *Step) bool {
 // ---- cloud logins and keys ----
 
 var cloudLoginActions = []string{"aws-actions/configure-aws-credentials", "azure/login", "google-github-actions/auth", "oracle-actions/configure-oci-credentials"}
-var cloudLoginRunRE = regexp.MustCompile(`audience=api://AzureADTokenExchange|\baws\s+sts\s+assume-role|\baz\s+login\b|\bgcloud\s+auth\s+(login|activate-service-account)\b|\bwithAWS\s*\(`)
+var cloudLoginRunRE = regexp.MustCompile(`audience=api://AzureADTokenExchange|\bAZURE_FEDERATED_TOKEN_FILE=\$HOME/|\baws\s+sts\s+assume-role|\baz\s+login\b|\bgcloud\s+auth\s+(login|activate-service-account)\b|\bwithAWS\s*\(`)
 
 // serviceConnectionInputs are Azure Pipelines task inputs that name a
 // service connection to a cloud: the task logs in with it.

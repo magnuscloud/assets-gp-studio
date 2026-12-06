@@ -283,7 +283,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		if !sel.CI.CloudConnections {
 			p.Variables = append(p.Variables, Variable{roleVar, roleHelp})
 		}
-		publish.Steps = []Step{cloudLogin(cfg, azure, loginName, roleVar, "", CloudConnection(""))}
+		publish.Steps = []Step{cloudLogin(cfg, azure, loginName, roleVar, "", cloudConnectionFor(azure, ""))}
 		blobRun := func(args ...string) string {
 			return strings.Join([]string{
 				"# AWS credentials are the short-lived OIDC session from the cloud login step.",
@@ -366,7 +366,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			}
 			publish.Permissions = []string{"id-token:write"}
 			publish.Identity = "ci-push"
-			publish.Steps = append(publish.Steps, cloudLogin(cfg, azure, loginName, roleVar, "", CloudConnection("")))
+			publish.Steps = append(publish.Steps, cloudLogin(cfg, azure, loginName, roleVar, "", cloudConnectionFor(azure, "")))
 			if !azure {
 				publish.Env = append([]EnvVar{{Name: "AWS_REGION", Value: region}}, publish.Env...)
 			}
@@ -505,7 +505,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if cloudAccess {
 		trust := fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository"), sel.CI.OIDC), p.DefaultBranch)
 		if sel.CI.CloudConnections {
-			trust = fmt.Sprintf("OIDC: %s, service connection %s only (branch control: %s)", ciRepoText(str("ci.repository"), sel.CI.OIDC), CloudConnection(""), p.DefaultBranch)
+			trust = fmt.Sprintf("OIDC: %s, service connection %s only (branch control: %s)", ciRepoText(str("ci.repository"), sel.CI.OIDC), cloudConnectionFor(p.Azure, ""), p.DefaultBranch)
 		}
 		p.Identities = []Identity{{
 			Name: "ci-push", Cloud: map[bool]string{true: "Azure managed identity", false: "AWS IAM role"}[azure],

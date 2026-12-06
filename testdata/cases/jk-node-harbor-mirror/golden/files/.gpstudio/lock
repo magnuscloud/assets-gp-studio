@@ -1,21 +1,21 @@
 {
   "config_sha256": "f0b1b450d2990c9e4b7410f402ac3c57c500253c8e39f76deb35287d0ed186aa",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "f6768c6729eb3f11acb9d56893f0825be192c1799a40eb6c77aa139e10427593",
-    ".gpstudio/architecture.md": "36e1f75bbde0055e8b0f97d48c48ae0174788fb45f8e3ccc4404893a3065d8e1",
-    ".gpstudio/aws-permissions.md": "52baa11c96ea9b35a2f956138f932451b6047f36c0fff058376a8fe28f512ecf",
+    ".gpstudio/NEXT_STEPS.md": "aaa4f242284d730accb43416867218bd25c6f8a81ad6efab2849410d8446c30e",
+    ".gpstudio/architecture.md": "bb9be1a41834ee42afdb013f3751091823c9f81957ed59122a0f1089585c83fe",
+    ".gpstudio/aws-permissions.md": "f00cd5ce84aeaa245848b0c102de51371339d56391e0fa45959710157e6a96bb",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/policy.yaml": "c64ac43ebe9aab70d4c9805ac82160c34577f2d92afd9940862bd6f99287d96c",
-    ".jenkins/gpstudio.Jenkinsfile": "76f23c51d2a4c5cafc592a3bdf014237d9cd55388b5dd05e4fe6feb066bc8b6d",
-    "Dockerfile": "927868ba5354680401a66cd6823aa288d9a7d713490db0b16a0b37980ec1a8e2"
+    ".gpstudio/policy.yaml": "1460092d92b76638000f60d4c0ddd49ffd576fbf14c6c8f795c690349edd1b22",
+    ".jenkins/gpstudio.Jenkinsfile": "98f1d86998373a1404c416be7136104d528db974eb3354d8012fd984310de61e",
+    "Dockerfile": "f3e5988c067ca7753334056b3d3f913561c0475cb71779c0dd1307ed0b0fcb6c"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "jenkins@0.8.0",
+    "ci": "jenkins@0.9.0",
     "cloud": "aws@0.12.0",
     "deploy": "none@0.1.0",
     "language": "node@0.4.0",
     "registry": "harbor@0.1.0"
   },
-  "template_set": "0.26.0"
+  "template_set": "0.27.0"
 }

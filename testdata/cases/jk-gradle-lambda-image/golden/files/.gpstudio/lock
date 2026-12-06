@@ -1,23 +1,23 @@
 {
   "config_sha256": "9e94fa40c1cea0425dff0fd9e1f63aec3c8c3a649789546f18c34e41560a6b58",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "9ad7d53c3a4e7a8e14e04e1023c20f8eb9f289f390842d8e6caf426cd085cb40",
-    ".gpstudio/architecture.md": "abc94e9900f4ef882ebe36e89652c8319a4c29aadcc28e2496b75f4e18309562",
-    ".gpstudio/aws-permissions.md": "be27d97f35e304e6e9d539012360375f0e5cb5fb753b8175f1698dcdde1c1cdb",
+    ".gpstudio/NEXT_STEPS.md": "ebfa7000f685547805e6d43985cc02658df19277535dd635421d61e9ede96b10",
+    ".gpstudio/architecture.md": "3e9c13b6193a2c86b9046727f43c0d27717db285c4b68f5d1241d739b5cfdf96",
+    ".gpstudio/aws-permissions.md": "baaee1e78748bddf0a7f2a4344e24a50348df064bdf586ebbf2b058d4d6e772d",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-image-deploy.sh": "dc359edf2654a466f9ce3f54991475b7f608a5bde4e53b864df3a7949f0c9c18",
-    ".gpstudio/deploy/smoke-test.sh": "cf8252a3a69f93308a628e241b77b76a564f8dead59943bc928668ce560b6a95",
-    ".gpstudio/policy.yaml": "e57fcfde48dd2ad526fe5742842856210610f136b18c3fbc1ddbfe6d572d280f",
-    ".jenkins/gpstudio.Jenkinsfile": "ce5328e3d8471c39ccbfc8ef03b9ffd3daf13c77d3ed5e3149fd85719bedaa46",
-    "Dockerfile": "1038796115eb621071e91c2852d508cacb5100c2cee6c7a44f3a7fb898bdeca1"
+    ".gpstudio/deploy/lambda-image-deploy.sh": "1f1d642b818f4e0378e2c4ff6f5ffeb60b19f1784df9d65c86cc794df3614d82",
+    ".gpstudio/deploy/smoke-test.sh": "7690dcdc9a1531ada0f51d3e117887fe80d81e904837784b0487c9ced0b28966",
+    ".gpstudio/policy.yaml": "c7d7995d9a7b4d3a6c5509e02bfd6690800f04a449aa0e0b0b874ff4d0d4051b",
+    ".jenkins/gpstudio.Jenkinsfile": "9c30dc992c92ca96b684f4a07ad3368a2f1e99edb1f6492e28f2e42727565c44",
+    "Dockerfile": "e2174d57a575b26fe7f27370255aa60e9407e3ca68c802a3615c9448cf8c7281"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "jenkins@0.8.0",
+    "ci": "jenkins@0.9.0",
     "cloud": "aws@0.12.0",
     "deploy": "lambda-image@0.1.0",
     "language": "java-gradle@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.26.0"
+  "template_set": "0.27.0"
 }

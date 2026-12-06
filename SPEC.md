@@ -563,6 +563,12 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Assess learns Azure federated logins (the token request, `--username "$AZURE_CLIENT_ID"`, identities exported to later steps).
 - Azure is refused with GitLab CI, Azure DevOps and Jenkins, and for other deploy targets, until they are built. Golden cases `gha-go-aks-argocd`, `gha-java-azure-acr`. **To verify on a real tenant:** Cosign reading the federated token for Key Vault, and ACR ABAC conditions.
 
+### 2026-12-06: Azure on Jenkins (template set 0.27.0)
+
+- Azure (ACR, Key Vault signing, AKS GitOps, Container Apps) now works with Jenkins. Each identity has an *OpenID Connect id token* credential (`gpstudio-azure-ci`, `gpstudio-azure-deploy-<env>`, audience `api://AzureADTokenExchange`); the login step writes the token to a file under the stage's `$HOME` and the identity to `$GPSTUDIO_AZURE_ENV`, which later steps of the stage source (like `$GPSTUDIO_AWS_ENV` for AWS). The token is re-bound before signing. Client IDs are global variables (`GPSTUDIO_AZURE_CI_CLIENT_ID`, `GPSTUDIO_<ENV>_AZURE_CLIENT_ID`).
+- As with AWS on Jenkins, every federated credential's subject is the default branch job's URL: Jenkins id tokens cannot name the environment.
+- Assess: writing `AZURE_FEDERATED_TOKEN_FILE=$HOME/...` counts as a cloud login, so per-environment identities are seen on Jenkins. Golden cases `jk-go-container-apps`, `jk-node-aks-argocd`. **To verify on real Jenkins:** the id token credential with the Entra audience.
+
 ### 2026-12-06: Azure on GitLab CI (template set 0.26.0)
 
 - Azure (ACR, Key Vault signing, AKS GitOps, Container Apps) now works with GitLab CI. Each job that signs in gets a GitLab ID token with audience `api://AzureADTokenExchange` (`id_tokens`), written to a file under the job's `$HOME` (inside the project folder, so Docker-in-Docker tool containers can mount it; removed after the job). Client IDs are CI/CD variables (`GPSTUDIO_AZURE_CI_CLIENT_ID`, environment-scoped `GPSTUDIO_AZURE_CLIENT_ID`). The ID token lives as long as the job, so no renewal step.

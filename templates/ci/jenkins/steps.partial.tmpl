@@ -9,13 +9,32 @@ sh(label: [[ groovy .Label ]], script: '''#!/bin/bash
 
 [[- define "jkRunBody" -]]
 set -eo pipefail
-[[- if .Step.WithRole ]]
+[[- if and .Step.WithRole .Root.P.Azure ]]
+. "$[[ .Root.Brand.VarPrefix ]]_AZURE_ENV" # this stage's Azure sign-in
+[[- else if .Step.WithRole ]]
 . "$[[ .Root.Brand.VarPrefix ]]_AWS_ENV" # this stage's AWS session
 [[- end ]]
 [[- if .Step.Gate ]]
 # Gate: [[ .Step.Gate.Rule ]] -> [[ if .Step.Gate.Enforce ]]fail the [[ if .Stage.Environment ]]deploy[[ else ]]build[[ end ]][[ else ]]warn only[[ end ]]
 [[- end ]]
 [[ .Step.Run ]]
+[[- end -]]
+
+[[- define "jkAzureLogin" -]]
+[[- /* Body of the Azure sign-in: the id token to a file, the identity to the stage's env file. */ -]]
+[[- $vp := .Root.Brand.VarPrefix ]][[ $s := .Step -]]
+set -eo pipefail
+[[- if not (index $s.With "refresh") ]]
+test -n "$[[ .IDVar ]]" || { echo "Set the variable [[ .IDVar ]] (see [[ .Root.Brand.Dir ]]/azure-permissions.md)." >&2; exit 1; }
+[[- end ]]
+umask 077
+mkdir -p "$HOME/azure"
+printf '%s' "$[[ $vp ]]_ID_TOKEN" > "$HOME/azure/token"
+[[- if not (index $s.With "refresh") ]]
+printf 'export %q\n' "AZURE_CLIENT_ID=$[[ .IDVar ]]" \
+  "AZURE_TENANT_ID=[[ if index $s.With "tenant_var" ]]$[[ index $s.With "tenant_var" ]][[ else ]][[ index $s.With "tenant_id" ]][[ end ]]" \
+  "AZURE_FEDERATED_TOKEN_FILE=$HOME/azure/token" > "$[[ $vp ]]_AZURE_ENV"
+[[- end ]]
 [[- end -]]
 
 [[- define "jkStep" -]]
@@ -29,6 +48,19 @@ set -eo pipefail
 script { env.GIT_COMMIT = checkout(scm).GIT_COMMIT; env.[[ $vp ]]_COMMIT = env.GIT_COMMIT }
 [[- else if eq $s.Kind "setup-runtime" ]]
 [[ include "jkSh" (dict "Label" (printf "%s: the stage container (%s build image, pinned by digest)" $s.Name $root.P.Language.Title) "Body" (join $root.P.Runtime.Check "\n")) ]]
+[[- else if and (eq $s.Kind "cloud-login") (eq (index $s.With "cloud") "azure") ]]
+[[- $idVar := index $s.With "client_id_var" ]][[ if $st.Environment ]][[ $idVar = jkEnvVar $st.Environment $idVar ]][[ end ]]
+[[- if index $s.With "refresh" ]]
+// [[ $s.Name ]]: a fresh id token (credential [[ $st.Credential ]]) for the steps below.
+[[- else ]]
+// [[ $s.Name ]]: this build's id token (credential [[ $st.Credential ]], OpenID
+// Connect Provider plugin, audience api://AzureADTokenExchange) in a file only this
+// stage keeps. The managed identity's federated credential trusts builds of
+// [[ $root.P.DefaultBranch ]] of this job only (see [[ $root.Brand.Dir ]]/azure-permissions.md). No secret is stored.
+[[- end ]]
+withCredentials([string(credentialsId: [[ groovy $st.Credential ]], variable: '[[ $vp ]]_ID_TOKEN')]) {
+[[ indent 4 (include "jkSh" (dict "Label" $s.Name "Body" (include "jkAzureLogin" (dict "Root" $root "Step" $s "IDVar" $idVar)))) ]]
+}
 [[- else if eq $s.Kind "cloud-login" ]]
 [[- $roleVar := index $s.With "role_var" ]][[ if $st.Environment ]][[ $roleVar = jkEnvVar $st.Environment $roleVar ]][[ end ]]
 // [[ $s.Name ]]: short-lived credentials from this build's id token (credential
@@ -38,6 +70,8 @@ script { env.GIT_COMMIT = checkout(scm).GIT_COMMIT; env.[[ $vp ]]_COMMIT = env.G
 withCredentials([string(credentialsId: [[ groovy $st.Credential ]], variable: '[[ $vp ]]_ID_TOKEN')]) {
 [[ indent 4 (include "jkSh" (dict "Label" $s.Name "Body" (printf "set -eo pipefail\ncreds=$(docker run --rm -e AWS_REGION -e %s_ID_TOKEN -e ROLE_ARN=\"$%s\" \\\n  -e SESSION=\"%s-$BUILD_NUMBER\" --entrypoint sh %s \\\n  -c 'aws sts assume-role-with-web-identity --role-arn \"$ROLE_ARN\" --role-session-name \"$SESSION\" --web-identity-token \"$%s_ID_TOKEN\" --duration-seconds 3600 --query \"Credentials.[AccessKeyId,SecretAccessKey,SessionToken]\" --output text')\nset -- $creds\nif [ \"$#\" -ne 3 ]; then echo \"AWS sign-in failed: check %s and the role's trust policy.\" >&2; exit 1; fi\numask 077\nprintf 'export AWS_ACCESS_KEY_ID=%%s AWS_SECRET_ACCESS_KEY=%%s AWS_SESSION_TOKEN=%%s\\n' \"$1\" \"$2\" \"$3\" > \"$%s_AWS_ENV\"" $vp $roleVar $root.Brand.Command $aws $vp $roleVar $vp))) ]]
 }
+[[- else if and (eq $s.Kind "registry-login") (eq (index $s.With "login") "acr") ]]
+[[ include "jkSh" (dict "Label" $s.Name "Body" (printf "set -eo pipefail\n. \"$%s_AZURE_ENV\" # this stage's Azure sign-in\n%s" $vp $s.Run)) ]]
 [[- else if eq $s.Kind "registry-login" ]]
 [[- if eq (index $s.With "login") "ecr" ]]
 [[ include "jkSh" (dict "Label" $s.Name "Body" (printf "set -eo pipefail\n. \"$%s_AWS_ENV\"\n# The registry of the role's account.\naccount=$(docker run --rm %s \\\n  %s sts get-caller-identity --query Account --output text)\nregistry=\"$account.dkr.ecr.$AWS_REGION.amazonaws.com\"\ndocker run --rm %s \\\n  %s ecr get-login-password \\\n  | docker login --username AWS --password-stdin \"$registry\"\nprintf '%%s' \"$registry\" > \"$WORKSPACE_TMP/%s-registry\"" $vp $awsEnv $aws $awsEnv $aws $root.Brand.Command)) ]]

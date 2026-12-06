@@ -267,7 +267,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			} else {
 				j.Env = append([]EnvVar{{Name: "AWS_REGION", Value: region}}, j.Env...)
 			}
-			j.Steps = append(j.Steps, cloudLogin(cfg, azure, loginName, roleVar, env, CloudConnection(env)))
+			j.Steps = append(j.Steps, cloudLogin(cfg, azure, loginName, roleVar, env, cloudConnectionFor(azure, env)))
 		}
 		switch {
 		case sel.Deploy.ID == "lambda" || sel.Deploy.ID == "lambda-image":
@@ -722,11 +722,19 @@ func envTrust(cfg map[string]any, o *OIDCSpec, env string) string {
 
 // CloudConnection names the CI system's connection that holds a cloud role
 // (Azure DevOps service connections): CI's, or env's deploy role.
-func CloudConnection(env string) string {
-	if env == "" {
-		return brand.Command + "-aws-ci"
+func CloudConnection(env string) string { return cloudConnectionFor(false, env) }
+
+// cloudConnectionFor is CloudConnection for the pipeline's cloud: Azure
+// identities get connections (and Jenkins credentials) of their own name.
+func cloudConnectionFor(azure bool, env string) string {
+	cloud := "aws"
+	if azure {
+		cloud = "azure"
 	}
-	return brand.Command + "-aws-deploy-" + env
+	if env == "" {
+		return brand.Command + "-" + cloud + "-ci"
+	}
+	return brand.Command + "-" + cloud + "-deploy-" + env
 }
 
 func smokeRule(cd *CD) string {

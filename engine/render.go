@@ -462,7 +462,7 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 		"trimScheme":      func(s string) string { return strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://") },
 		"varName":         func(v Variable) string { return v.Name },
 		"capFirst":        capFirst,
-		"cloudConnection": CloudConnection,
+		"cloudConnection": func(env string) string { return cloudConnectionFor(p.Azure, env) },
 		// GitLab CI: jobs laid out for the pipeline file (see gitlab.go).
 		"glJobs":   func(js []Job) ([]glJob, error) { return gitlabJobs(p, js) },
 		"glOutVar": glOutVar,
