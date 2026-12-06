@@ -1,13 +1,13 @@
 # Design: Assess
 
-Status: **phase 2 built** (2026-12-06). Phase 1: GitHub Actions reader, the full control catalogue, scoring and levels, `gpstudio assess` with text and JSON. Phase 2: Markdown, HTML and SARIF reports, an adopt/patch recommendation, suggested `gpstudio.yaml` settings, `validate` running the catalogue checks, and the local UI API (section 3.4). The owner's decisions are in section 12; section 13 lists where the build differs from the first draft of this design.
+Status: **phase 3 built** (2026-12-06): readers for all four CI systems (section 4). Phase 1: GitHub Actions reader, the full control catalogue, scoring and levels, `gpstudio assess` with text and JSON. Phase 2: Markdown, HTML and SARIF reports, an adopt/patch recommendation, suggested `gpstudio.yaml` settings, `validate` running the catalogue checks, and the local UI API (section 3.4). The owner's decisions are in section 12; section 13 lists where the build differs from the first draft of this design.
 
 GP Studio's roadmap has four modules:
 
 | Module | Purpose | Status |
 |---|---|---|
 | Generate | Generate standardized CI/CD pipelines | Built (`init`, `ui`, `upgrade`, `validate`) |
-| **Assess** | Analyse existing pipelines and identify gaps | Phases 1-2 built (`assess`); this document |
+| **Assess** | Analyse existing pipelines and identify gaps | Phases 1-3 built (`assess`); this document |
 | Modernize | Improve existing pipelines with missing controls | After Assess; uses its findings |
 | Migrate | Convert supported pipelines between CI/CD platforms | Later; reuses Assess's readers |
 
@@ -210,18 +210,30 @@ All routes need the UI's one-time token and write nothing.
 - `POST /api/assess {repo, format}`: with no format or `json`, the `gpstudio.assess/v1` report with `suggested_settings` and `repo` set to the folder's base name (no absolute path). With `md`, `html`, `sarif` or `text`, `{format, filename, content}` for download.
 - `GET /api/catalogue`: the control catalogue, for a Settings or Supported screen.
 
-Profiles and exceptions are not in the API yet; they come with the UI screens that edit them (UI-3).
+- `POST /api/assess` also takes `profile` and `exceptions`: the YAML text of a client profile and an exceptions file (the same formats as `--profile` and `--exceptions`). Bad YAML is a 400. The UI keeps these files; the server stores nothing.
+- `POST /api/modernize {repo, controls}` (phase 4): the change set Modernize proposes for that folder (section 8.1), plus `writable` (whether the UI may apply it) and `score` (before the fixes). Writes nothing.
+- `POST /api/modernize/apply {repo, controls, id, approved}`: writes the change set. Refused unless `approved` is true (400), the folder is writable (403: folders given with `--assess` or `--add` are read-only; the CLI can change them), and `id` matches a fresh preview (409: a file changed since). Writable folders are `dir`, `project:<name>` and `ws:<name>`, all inside the UI's output folder.
 
 ## 4. Platforms
 
-| Platform | Entry files | Resolves locally | Unresolved (→ unknown) | Phase |
-|---|---|---|---|---|
-| GitHub Actions | `.github/workflows/*.y{a,}ml` | local composite actions (`./...`), reusable workflows in the repo | actions and reusable workflows in other repos (their *pin* is still checked) | 1 |
-| GitLab CI | `.gitlab-ci.yml` | `include: local`, `extends`, anchors, `!reference` | `include: project/remote/template`, CI/CD components | 3 |
-| Azure Pipelines | `azure-pipelines.yml`, `*.azure-pipelines.yml`, `.azure-pipelines/` | templates in the repo | templates from other repos (`resources.repositories`), task groups, classic (UI) pipelines | 3 |
-| Jenkins | `Jenkinsfile*` | declarative pipeline structure: stages, steps, `sh`/`bat`, `agent docker` | shared libraries (`@Library`), scripted pipeline logic | 3, best effort |
+All four readers are built (GitHub Actions in phase 1, the other three in phase 3). Every generated golden case of every CI system assesses at Level 3 except for gaps its own settings create, and except GP-MT-01 on GitLab, Azure DevOps and Jenkins: GP Studio writes Dependabot for GitHub only and no Renovate configuration yet (a Generate gap, listed in the clean test).
 
-Jenkins is Groovy, not YAML. The reader parses the declarative skeleton (`pipeline { stages { stage { steps { ... } } } }`) with a small tolerant parser and treats `sh` bodies as shell text for tool recognition. Scripted pipelines and shared libraries mostly yield *unknown*; the report says so rather than guess. Platform-specific rules (for example GitLab `rules:` on merge requests from forks, Jenkins credentials binding) are catalogue controls with a `platforms:` filter.
+| Platform | Entry files | Resolves locally | Unresolved (→ unknown) |
+|---|---|---|---|
+| GitHub Actions | `.github/workflows/*.y{a,}ml` | local composite actions (`./...`), reusable workflows in the repo | actions and reusable workflows in other repos (their *pin* is still checked) |
+| GitLab CI (`engine/assess/gitlab`) | `.gitlab-ci.yml` | `include: local` (globs, `spec:` headers), `extends`, `default:`, anchors, `!reference`, child pipelines from local files; GitLab's security templates and CI/CD components are recognised as tools | `include: project/remote`, other templates and components, downstream projects |
+| Azure Pipelines (`engine/assess/azure`) | `azure-pipelines.y{a,}ml` at the root and YAML in `.azure-pipelines/`, `.azuredevops/`, `.pipelines/`, `pipelines/` and similar folders whose top level is a pipeline; a file another one includes as a template is not a pipeline | local templates (stages, jobs, steps, `extends`), `${{ if }}`/`${{ each }}` blocks, deployment strategies, inline scripts and script files in task inputs | templates from other repositories, task groups, classic (UI) pipelines |
+| Jenkins (`engine/assess/jenkins`) | `Jenkinsfile`, `Jenkinsfile.*`, `*.Jenkinsfile`, `.jenkins/*.groovy` | declarative structure (nested and parallel stages, `when`, `agent docker`, `environment`, `input`, `options`), `sh`/`bat`/`powershell` bodies, wrappers such as `withCredentials`; stages of scripted pipelines | shared libraries (`@Library`, `library`) and steps from plugins or libraries that are not recognised (opaque) |
+
+How each platform maps onto the shared model:
+
+- **Pull requests.** GitLab: `workflow:rules` give the pipeline's sources; a job is kept off merge requests by its `rules:` (`$CI_COMMIT_BRANCH == ...`, `$CI_COMMIT_TAG`, protected refs, web or schedule sources) or `only:`. Azure: `trigger`/`pr` and stage, job and step `condition`s (`Build.SourceBranch`, `Build.Reason`). Jenkins: a multibranch job builds pull requests; `when { branch / buildingTag / expression on BRANCH_NAME }` keeps a stage off them. On GitLab and Azure, pushes to any branch count as unreviewed code too, so a source condition such as `$CI_PIPELINE_SOURCE == "push"` only counts when pushes are limited to protected branches.
+- **Job order.** GitLab: `needs`, else every job of the earlier stages. Azure: `dependsOn` (stages default to the previous one). Jenkins: stages run in order; parallel branches share what ran before.
+- **Environments and approvals.** GitLab `environment:` (not `action: stop`), Azure deployment jobs' `environment`, Jenkins stages named "Deploy to X". GitLab and Azure approvals are settings (confirm by hand); a Jenkins `input` with a `submitter` is an approval in the file, and its absence before a later environment fails GP-DP-02.
+- **Tokens and identities.** GitHub's `permissions:` has no file equivalent elsewhere: GP-PI-01 is a setting to confirm on GitLab (job token permissions) and Azure (job authorization scope), and n/a on Jenkins. GitLab `id_tokens` count as an OIDC scope for GP-PI-02. Azure service connections are logins whose kind (federation or stored keys) is a setting. Stored keys are recognised as CI variables (`$AWS_SECRET_ACCESS_KEY`, `$(...)`) unless the job sets them itself from a federated login, `aws configure set aws_secret_access_key`, and Jenkins AWS and Azure credential bindings.
+- **Pins.** GitLab `include: project` and components must name a commit SHA, a remote include an `integrity:` hash, a Jenkins library `@<sha>`. Azure repository resources take a branch or tag, not a commit, so a `refs/tags/` ref counts as pinned there.
+- **Concurrency.** GitLab `resource_group`, Jenkins `disableConcurrentBuilds()` or `lock`; on Azure an exclusive lock check on the environment is a setting.
+- **Injection.** Azure macros (`$(Build.SourceBranchName)`) and Jenkins Groovy interpolation (`"${env.BRANCH_NAME}"`) pasted into scripts fail GP-PI-06; GitLab passes such values as environment variables.
 
 ## 5. Control catalogue
 
@@ -384,6 +396,17 @@ Assess produces two things Modernize needs:
 
 2. **Suggested settings.** From `Detect` plus the observed model (language, registry and its host, deploy target, environments in order, whether the image is signed, scanners in use, threshold), Assess writes a `gpstudio.yaml` proposal into the report. Two Modernize paths follow from it: *patch in place* (small gaps, keep the team's pipeline) or *adopt the golden path* (generate alongside with these settings and show a side-by-side of old and new jobs). The report recommends one based on the number of `adopt-module` fixes.
 
+### 8.1 Modernize as built (phase 4, 2026-12-06)
+
+`gpstudio modernize --dir <repo>` previews; `--apply` writes after a confirmation (`--yes` skips it); `--control GP-PI-04` (repeatable) limits the fixes; `--format json` prints the change set (`gpstudio.modernize/v1`: files with their SHA-256 before the edit, a unified diff and the fixes in it, skipped findings with their fix hint, notes, and an id that hashes all of it). `engine.(*Catalog).Modernize` builds it; `engine.ApplyChangeSet` checks every file's hash before writing, so a file edited after the preview is never overwritten.
+
+- **Offline.** Pins come from GP Studio's own pinned versions in `templates/tools.yaml` (actions, images, base images); nothing is fetched. An action GP Studio does not pin is a note with the command to resolve it. An action is only pinned within the same major version.
+- **Fixes (GitHub Actions workflows and Dockerfiles):** `permissions: contents: read` at the top, plus `id-token: write` on jobs that log in with OIDC (GP-PI-01); actions pinned by SHA (PI-04); images and base images pinned by digest at the same tag (PI-05, CT-02); `persist-credentials: false` (PI-07) and `fetch-depth: 0` for the secret scan (CS-01); weakened gates restored (QG-01: `continue-on-error`, `|| true`, `--exit-code 0`, Trivy `exit-code: 0`); steps that push or use secrets kept off pull requests with a step-level `if:` (PI-08, CR-02); `concurrency` on deploy jobs (DP-04); a `gpstudio-code-scan` job for missing secrets, SAST, dependency and IaC scans (CS-01 to CS-04), added to the `needs` of jobs that publish (QG-04).
+- **Edits are line-based** on the original text, so comments and layout stay. An edited file that no longer parses as YAML is dropped from the change set with a note.
+- **Never edited:** files GP Studio generated (listed in `.gpstudio/lock`; `gpstudio upgrade` owns those), files behind symbolic links, and anything outside the repository.
+- **Skipped** (listed with their fix hint): `replace-credential`, `adopt-module` and `manual` fixes, settings that live in the CI system, and every finding on GitLab, Azure Pipelines and Jenkins for now.
+- Tests (`engine/modernize_test.go`, `server/modernize_test.go`): on every GitHub fixture, apply then assess again: no control gets worse, the fixed controls improve and a second run changes nothing (typical-team 41 to 65, k8s-kubeconfig 65 to 89); generated projects are left alone; the API refuses unapproved, stale and read-only applies.
+
 Migrate later reuses the readers and the observed model: read platform A, map the observed model to settings (as above) for the parts GP Studio models, generate platform B, and list everything it could not map (custom scripts, plugins, unresolved includes) as manual work. Assess's coverage figure is the honest estimate of how much of a migration is automatic.
 
 ## 9. Testing
@@ -405,7 +428,7 @@ As built in phase 1 (`engine/assess/assess_test.go`, `engine/assess/github/githu
 | 1 **(built 2026-12-06)** | Observed model, GitHub Actions reader, tool recognition, catalogue (35 controls), scoring and levels, `assess` CLI with text and JSON, profiles and exceptions, fixtures, the generated-assess-clean test | nothing new |
 | 2 | HTML and Markdown reports (first `gpstudio report`), SARIF, UI Assess screen and `/api/assess`, suggested settings and "Start golden path project from this"; `validate` uses the catalogue for its generic workflow rules (moved here from phase 1 so `validate`'s messages and tests change in one reviewed step) | phase 1 |
 | 3 | GitLab CI and Azure Pipelines readers, then Jenkins (best effort); platform-specific controls | phase 1; shares platform constants with milestone C's renderers, so start each reader after that platform's renderer lands |
-| 4 | Modernize: patch generation for `pin`, `set`, `add-step`, with diff and confirmation | phase 1 locations and fix hints |
+| 4 **(built 2026-12-06, GitHub Actions)** | Modernize: patch generation for `pin`, `set`, `add-step`, with diff and confirmation | phase 1 locations and fix hints |
 
 Phases 2 and 3 can overlap milestone C.
 

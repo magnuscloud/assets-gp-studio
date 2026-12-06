@@ -159,7 +159,6 @@ func (a *analysis) gitHubPipelines() []*Pipeline {
 var tokenSettings = map[string]string{
 	"gitlab-ci":       "GitLab: Settings > CI/CD > Job token permissions",
 	"azure-pipelines": "Azure DevOps: Project settings > Pipelines > Settings (limit job authorization scope)",
-	"jenkins":         "Jenkins: the credentials each stage binds",
 }
 
 // runsOnPR reports whether a job runs for pull requests.
@@ -400,7 +399,7 @@ var staticKeyInputs = []string{"aws-secret-access-key", "client-secret", "creds"
 
 // staticKeyVarRE finds stored cloud keys read as CI variables on GitLab
 // ($NAME), Azure Pipelines ($(NAME)) and Jenkins (credential bindings).
-var staticKeyVarRE = regexp.MustCompile(`\$\{?\(?(AWS_SECRET_ACCESS_KEY|AZURE_CLIENT_SECRET|ARM_CLIENT_SECRET|GCP_SA_KEY|GCP_CREDENTIALS|GOOGLE_CREDENTIALS|\w*SERVICE_ACCOUNT_KEY|\w*_SA_KEY)\b|aws\s+configure\s+set\s+aws_secret_access_key|AmazonWebServicesCredentialsBinding|withAWS\s*\(\s*credentials\s*:|azureServicePrincipal\s*\(`)
+var staticKeyVarRE = regexp.MustCompile(`\$\{?\(?(AWS_SECRET_ACCESS_KEY|AZURE_CLIENT_SECRET|ARM_CLIENT_SECRET|GCP_SA_KEY|GCP_CREDENTIALS|GOOGLE_CREDENTIALS|\w*SERVICE_ACCOUNT_KEY|\w*_SA_KEY)\b|aws\s+configure\s+set\s+aws_secret_access_key|AmazonWebServicesCredentialsBinding|withAWS\s*\(\s*credentials\s*:|azureServicePrincipal\s*\(|(?m)^(AWS_SECRET_ACCESS_KEY|AZURE_CLIENT_SECRET|ARM_CLIENT_SECRET): credentials\(`)
 
 // assignedRE finds a variable a script sets itself (from a federated login).
 func assigned(text, name string) bool {
@@ -1352,7 +1351,7 @@ func checkApprovals(a *analysis) outcome {
 		case j.Approval != "":
 			inFile = append(inFile, at(j.Pos, "%s: %s", j.Environment, j.Approval))
 		case j.Pipeline.Platform == "jenkins":
-			missing = append(missing, at(j.Pos, "job %s deploys to %s with no input step", j.ID, j.Environment))
+			missing = append(missing, at(j.Pos, "job %s deploys to %s with no input step that names its approvers (submitter)", j.ID, j.Environment))
 		default:
 			settings = true
 		}
@@ -1469,7 +1468,7 @@ var kubeOIDCRE = regexp.MustCompile(`aws\s+eks\s+update-kubeconfig|azure/aks-set
 // kubeVarRE finds cluster credentials kept as CI variables or Jenkins
 // credentials; kubeConnRE an Azure Kubernetes service connection, whose
 // kind (kubeconfig, service account or Azure login) is a setting.
-var kubeVarRE = regexp.MustCompile(`\$\{?\(?(KUBE_CONFIG|K8S_CONFIG|K8S_TOKEN|KUBE_TOKEN|CLUSTER_TOKEN|KUBECONFIG_\w+)\b|kubeconfigFile\s*\(|withKubeConfig\s*\(|kubeconfigContent\s*\(`)
+var kubeVarRE = regexp.MustCompile(`\$\{?\(?(KUBE_CONFIG|K8S_CONFIG|K8S_TOKEN|KUBE_TOKEN|CLUSTER_TOKEN|KUBECONFIG_\w+)\b|kubeconfigFile\s*\(|withKubeConfig\s*\(|kubeconfigContent\s*\(|(?i)credentialsId\s*:\s*['"][^'"]*kube[^'"]*['"]|variable\s*:\s*['"]KUBECONFIG['"]`)
 var kubeConnRE = regexp.MustCompile(`(?m)^kubernetesServiceConnection: \S`)
 
 func checkClusterCredentials(a *analysis) outcome {

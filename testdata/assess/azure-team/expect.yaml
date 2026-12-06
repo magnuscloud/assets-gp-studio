@@ -1,0 +1,20 @@
+# Azure Pipelines: every branch builds (trigger '*'), a local step template,
+# a template from another repository at a branch, service connections.
+level: 0
+unresolved: 1     # the template in the other repository
+opaque: 0
+results:
+  GP-PI-01: unknown   # job authorization scope is a project setting
+  GP-PI-03: n/a
+  GP-PI-04: fail      # template repository at refs/heads/main
+  GP-PI-06: fail      # $(Build.SourceBranchName) pasted into a script
+  GP-PI-07: fail      # persistCredentials: true
+  GP-PI-08: fail      # Docker@2 buildAndPush on every branch
+  GP-CR-01: unknown   # service connections: keys or federation is a setting
+  GP-CR-02: fail      # the DEV deploy logs in for any branch
+  GP-CR-03: fail      # one subscription connection for dev and prod
+  GP-CS-03: equivalent # Snyk task
+  GP-QG-01: fail      # failOnIssues: false
+  GP-DP-01: pass      # stages run in order
+  GP-DP-02: unknown
+  GP-DP-04: unknown   # exclusive lock check is a setting

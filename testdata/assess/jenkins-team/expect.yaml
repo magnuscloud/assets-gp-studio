@@ -1,0 +1,19 @@
+# Jenkins (declarative): a shared library at a tag, stored AWS keys, a
+# kubeconfig credential, a GString with the branch name in a shell step,
+# an input step that does not say who may approve.
+level: 0
+unresolved: 1     # the shared library
+opaque: 1         # notifyTeam, a step from the library
+results:
+  GP-PI-01: n/a       # Jenkins builds get no repository token
+  GP-PI-04: fail      # shared-pipeline@v3
+  GP-PI-05: fail      # agent image by tag
+  GP-PI-06: fail      # ${env.BRANCH_NAME} in sh "..."
+  GP-PI-08: fail      # push and the staging deploy run for pull requests
+  GP-CR-01: fail      # AWS keys from credentials()
+  GP-CS-03: equivalent # Dependency-Check plugin
+  GP-QG-01: fail      # no --failOnCVSS
+  GP-DP-01: pass      # stages run in order
+  GP-DP-02: fail      # input with no submitter
+  GP-DP-04: fail      # no lock or disableConcurrentBuilds
+  GP-DP-05: fail      # kubeconfig credential

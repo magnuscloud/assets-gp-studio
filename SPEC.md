@@ -512,3 +512,16 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - **Promote:** as for zips, plus share the AMI with `GPSTUDIO_AMI_SHARE_ACCOUNTS` and sign `ami.json` (`ami_id`, `region`, `package_sha256`) with the release key beside the package. **CD** verifies the package, then `ami.json`'s signature, and that it names the package's SHA-256 and the region, before it refreshes the group.
 - Jobs can now set their own time limit (bake 90 minutes, Auto Scaling deploy 150, in-place EC2 deploy 75; default 30) on GitHub Actions, GitLab CI and Azure DevOps.
 - Golden cases `gha-go-ec2-asg`, `gl-java-ec2-asg` (own base AMI and instance type), `az-python-ec2-asg`, `jk-dotnet-ec2-asg`. **To verify on real accounts:** a bake end to end, cross-account launch of the shared encrypted AMI (KMS grant for the Auto Scaling service-linked role), and an instance refresh with rollback.
+
+### 2026-12-06: Assess, phase 3 (GitLab, Azure Pipelines, Jenkins readers)
+
+- Readers `engine/assess/gitlab`, `azure`, `jenkins`; the controls are unchanged and learn each platform's equivalents (design `docs/design/assess.md` section 4). Tool recognition adds GitLab security templates and components, Azure tasks and Jenkins plugin steps.
+- Settings, not files: the job token's access (GitLab, Azure), service-connection kinds and exclusive locks (Azure), protected-environment approvals (GitLab, Azure). Jenkins approvals are `input` steps with a `submitter`, checked in the file.
+- Every generated case on every CI system assesses clean except the gaps its settings create and GP-MT-01 outside GitHub: **Generate gap:** no Renovate configuration for GitLab, Azure DevOps or Jenkins projects.
+- Fixtures `gitlab-team`, `azure-team`, `jenkins-team`. Not yet verified against large real-world pipelines; the Jenkins reader reads Groovy without running it (declarative structure, scripted stages best effort).
+
+### 2026-12-06: Modernize (Assess phase 4)
+
+- New command `gpstudio modernize --dir <repo>`: turns Assess findings into a reviewable change set (unified diffs) on the team's own files; `--apply` writes after confirmation. Offline: pins come from `templates/tools.yaml`. Design `docs/design/assess.md` section 8.1.
+- Fixes on GitHub Actions workflows and Dockerfiles: permissions, SHA pins (same major), image digests, checkout settings, weakened gates, pull-request guards, deploy concurrency, a scan job for missing scans. Other platforms and structural gaps are listed as skipped with the fix hint. Files GP Studio generated are never edited.
+- UI API: `POST /api/modernize` (preview) and `/api/modernize/apply` (needs `approved`, a matching id, and a writable folder; `--assess`/`--add` folders are read-only). `/api/assess` takes `profile` and `exceptions` YAML.

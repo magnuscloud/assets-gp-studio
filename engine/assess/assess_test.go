@@ -107,6 +107,9 @@ var allowedGaps = map[string][]string{
 	"gha-node-oci-partial-mirror": {"GP-MT-01", "GP-SC-02", "GP-SC-03"},                         // sign: false
 	"gha-node-warn-nosign":        {"GP-QG-01", "GP-CS-02", "GP-SC-01", "GP-SC-02", "GP-SC-03"}, // mode warn, no SAST, SBOM or signing
 	"gl-node-ecs-custom":          {"GP-QG-01"},                                                 // mode warn
+	"az-node-ecs-custom":          {"GP-QG-01"},                                                 // mode warn
+	"jk-node-ecs-custom":          {"GP-QG-01"},                                                 // mode warn
+	"jk-go-ec2":                   {"GP-DP-02"},                                                 // qa deploys without approval (Jenkins approvals are in the file)
 }
 
 // platformGaps are gaps every generated case of a CI system has: GP Studio
@@ -128,11 +131,6 @@ func TestGeneratedPipelinesAssessClean(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			cat, ts := load(t)
 			r, err := assess.Assess(dir, cat, ts, assess.Options{})
-			if err != nil && strings.Contains(err.Error(), "no pipeline files") {
-				// Generated for a platform that has no Assess reader yet
-				// (GitLab CI and the rest of milestone C: phase 3).
-				t.Skipf("no Assess reader for this case's platform yet: %v", err)
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -161,8 +159,11 @@ func TestGeneratedPipelinesAssessClean(t *testing.T) {
 				}
 				t.Errorf("gaps %v, want %v", gaps, want)
 			}
-			if len(want) == 0 && r.Level != 3 || len(want) == 1 && want[0] == "GP-MT-01" && r.Level != 2 {
+			switch {
+			case len(want) == 0 && r.Level != 3:
 				t.Errorf("level %d, want 3", r.Level)
+			case len(want) == 1 && want[0] == "GP-MT-01" && r.Level != 2:
+				t.Errorf("level %d, want 2 (only Renovate missing)", r.Level)
 			}
 			if r.Coverage != 100 {
 				t.Errorf("coverage %d%%, want 100%%", r.Coverage)

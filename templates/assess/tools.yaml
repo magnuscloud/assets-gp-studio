@@ -53,6 +53,61 @@ known_actions:
   - fluxcd/flux2
   - azure/setup-helm
   - azure/setup-kubectl
+  # Azure Pipelines: checkouts and built-in tasks that set up, cache, move
+  # files or log in (scripts in their inputs are still read).
+  - "checkout:"
+  - task:Bash
+  - task:CmdLine
+  - task:PowerShell
+  - task:ShellScript
+  - task:PythonScript
+  - task:Cache
+  - task:DownloadPipelineArtifact
+  - task:PublishPipelineArtifact
+  - task:DownloadBuildArtifacts
+  - task:PublishBuildArtifacts
+  - task:CopyFiles
+  - task:ArchiveFiles
+  - task:ExtractFiles
+  - task:DeleteFiles
+  - task:Maven
+  - task:Gradle
+  - task:Npm
+  - task:NodeTool
+  - task:UseNode
+  - task:UsePythonVersion
+  - task:UseDotNet
+  - task:DotNetCoreCLI
+  - task:NuGet
+  - task:NpmAuthenticate
+  - task:PipAuthenticate
+  - task:TwineAuthenticate
+  - task:MavenAuthenticate
+  - task:JavaToolInstaller
+  - task:GoTool
+  - task:Go
+  - task:AWSShellScript
+  - task:AWSCLI
+  - task:AWSPowerShellModuleScript
+  - task:S3Upload
+  - task:S3Download
+  - task:AzureCLI
+  - task:AzurePowerShell
+  - task:AzureKeyVault
+  - task:KubectlInstaller
+  - task:HelmInstaller
+  - task:DockerInstaller
+  - task:TerraformInstaller
+  - task:PublishTestResults
+  - task:PublishCodeCoverageResults
+  - task:SonarQubePrepare
+  - task:SonarQubePublish
+  - task:SonarCloudPrepare
+  - task:SonarCloudPublish
+  - task:ManualValidation
+  - task:Delay
+  - task:GitHubRelease
+  - task:AdvancedSecurity-Publish
 
 tools:
   # ---- secrets ----
@@ -494,3 +549,97 @@ tools:
         roles: [image-scan]
       - action: gitlab-component:components/container-scanning/container-scanning
         roles: [image-scan]
+
+  # ---- Azure Pipelines tasks ----
+  - id: azure-docker-task
+    title: Docker task
+    match:
+      - action: task:Docker
+        with_roles: { command: { buildandpush: [image-build, push], build: [image-build], push: [push] } }
+  - id: azure-kubernetes-task
+    title: Kubernetes task
+    match:
+      - action: task:KubernetesManifest
+        with_roles: { action: { deploy: [deploy], promote: [deploy] } }
+      - action: task:Kubernetes
+        with_roles: { command: { apply: [deploy], set: [deploy], rollout: [deploy] } }
+      - action: task:HelmDeploy
+        with_roles: { command: { upgrade: [deploy], install: [deploy] } }
+  - id: azure-app-deploy-task
+    title: Azure deploy task
+    match:
+      - action: task:AzureWebApp
+        roles: [deploy]
+      - action: task:AzureRmWebAppDeployment
+        roles: [deploy]
+      - action: task:AzureFunctionApp
+        roles: [deploy]
+      - action: task:AzureContainerApps
+        roles: [deploy]
+  - id: aws-deploy-task
+    title: AWS Toolkit deploy task
+    match:
+      - action: task:LambdaDeployFunction
+        roles: [deploy]
+      - action: task:CodeDeployDeployApplication
+        roles: [deploy]
+  - id: sonarqube-task
+    title: SonarQube / SonarCloud
+    gate: { mode: settings, fail: ['sonar\.qualitygate\.wait[= ]+true'] }
+    match:
+      - action: task:SonarQubeAnalyze
+        roles: [sast]
+      - action: task:SonarCloudAnalyze
+        roles: [sast]
+  - id: snyk-task
+    title: Snyk
+    gate: { mode: default, soft: ['(?i)failOnIssues: false'] }
+    match:
+      - action: task:SnykSecurityScan
+        roles: [sca]
+        with_roles: { testType: { container: [image-scan] } }
+  - id: ghazdo
+    title: GitHub Advanced Security for Azure DevOps
+    gate: { mode: settings }
+    match:
+      - action: task:AdvancedSecurity-Codeql-Analyze
+        roles: [sast]
+      - action: task:AdvancedSecurity-Dependency-Scanning
+        roles: [sca]
+  - id: msdo
+    title: Microsoft Security DevOps
+    gate: { mode: flag, fail: ['(?i)break: true'] }
+    match:
+      - action: task:MicrosoftSecurityDevOps
+        roles: [sast, iac]
+  - id: mend-task
+    title: Mend (WhiteSource)
+    gate: { mode: settings }
+    match:
+      - action: task:WhiteSource
+        roles: [sca]
+  - id: dependency-check-task
+    title: OWASP Dependency-Check
+    gate: { mode: flag, fail: ['(?i)failOnCVSS: \d'] }
+    match:
+      - action: task:dependency-check-build-task
+        roles: [sca]
+
+  # ---- Jenkins plugin steps ----
+  - id: dependency-check-jenkins
+    title: OWASP Dependency-Check
+    gate: { mode: flag, fail: ['--failOnCVSS'] }
+    match:
+      - action: jenkins:dependencyCheck
+        roles: [sca]
+  - id: snyk-jenkins
+    title: Snyk
+    gate: { mode: default, soft: ['failOnIssues\s*:\s*false'] }
+    match:
+      - action: jenkins:snykSecurity
+        roles: [sca]
+  - id: kubernetes-deploy-jenkins
+    title: Kubernetes deploy
+    match:
+      - action: jenkins:kubernetesDeploy
+        roles: [deploy]
