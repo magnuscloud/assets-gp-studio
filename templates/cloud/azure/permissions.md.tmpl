@@ -2,6 +2,8 @@
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $fn := and .P.CD (eq .P.CD.Target.ID "functions") -]]
 [[- $web := and .P.CD (eq .P.CD.Target.ID "app-service") -]]
+[[- $vmss := and .P.CD (eq .P.CD.Target.ID "vmss") -]]
+[[- $blob := and .P.CD .P.CD.Blob -]]
 [[- $root := . -]]
 [[- $gl := eq .P.CI.ID "gitlab-ci" -]]
 [[- $az := eq .P.CI.ID "azure-devops" -]]
@@ -20,7 +22,7 @@ secret or certificate exists anywhere.
 
 | Resource | Needed for | Value the pipeline uses |
 |---|---|---|
-| Managed identity for CI (`ci-push`) | [[ if $fn ]]upload packages to Blob Storage[[ if .Security.sign ]], [[ end ]][[ end ]][[ if $acr ]]push to ACR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Key Vault[[ end ]] | [[ if $az ]]service connection `[[ cloudConnection "" ]]` (client ID)[[ else ]][[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else ]]repository variable[[ end ]] `[[ .Brand.VarPrefix ]]_AZURE_CI_CLIENT_ID` (client ID)[[ if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]][[ end ]] |
+| Managed identity for CI (`ci-push`) | [[ if $blob ]]upload packages to Blob Storage[[ if $vmss ]], bake image versions[[ end ]][[ if .Security.sign ]], [[ end ]][[ end ]][[ if $acr ]]push to ACR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Key Vault[[ end ]] | [[ if $az ]]service connection `[[ cloudConnection "" ]]` (client ID)[[ else ]][[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else ]]repository variable[[ end ]] `[[ .Brand.VarPrefix ]]_AZURE_CI_CLIENT_ID` (client ID)[[ if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]][[ end ]] |
 [[- if $acr ]]
 [[- if .P.CD ]]
 | Azure Container Registry `[[ .P.RegistryHost ]]`, repositories `[[ .Repository ]]-candidate` and `[[ .Repository ]]` | candidates, deployed to [[ .P.CD.First.Title ]]; released images, deployed to [[ .P.CD.LaterTitles "and" ]] | the name, written into the workflow |
@@ -28,7 +30,7 @@ secret or certificate exists anywhere.
 | Azure Container Registry `[[ .P.RegistryHost ]]`, repository `[[ .Repository ]]` | image storage | the name, written into the workflow |
 [[- end ]]
 [[- end ]]
-[[- if $fn ]]
+[[- if $blob ]]
 | Storage account [[ if .P.CD.StorageAccount ]]`[[ .P.CD.StorageAccount ]]`[[ else ]](in `[[ .P.CD.StorageAccountVar ]]`)[[ end ]], containers `[[ .P.CD.CandidateBucket ]]` and `[[ .P.CD.ReleaseBucket ]]` | candidate packages, deployed to [[ .P.CD.First.Title ]]; released packages with their signatures, deployed to [[ .P.CD.LaterTitles "and" ]] | [[ if .P.CD.StorageAccount ]]the names, written into the pipeline[[ else ]]the variable `[[ .P.CD.StorageAccountVar ]]`; the container names, written into the pipeline[[ end ]] |
 [[- end ]]
 [[- if .Security.sign ]]
@@ -38,6 +40,8 @@ secret or certificate exists anywhere.
 [[- range .P.CD.Environments ]]
 [[- if $gitops ]]
 | [[ .Title ]]: existing AKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; managed identity `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- else if $vmss ]]
+| [[ .Title ]]: existing VM scale set (Rolling upgrade policy); managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else if $fn ]]
 | [[ .Title ]]: existing Function App with the slot `[[ $.P.CD.Slot ]]`; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else if $web ]]
@@ -128,7 +132,7 @@ Container Registry Repository Reader on the repository it runs
 ([[ .P.CD.First.Title ]]: `[[ .Repository ]]-candidate`; [[ .P.CD.LaterTitles "and" ]]: `[[ .Repository ]]`), as above.
 See `[[ .Brand.Dir ]]/kubernetes-setup.md` for the Git side.
 [[- end ]]
-[[- if $fn ]]
+[[- if $blob ]]
 
 ## Blob Storage
 
@@ -137,12 +141,17 @@ storage account key access* off (Entra sign-in only), public access off, soft
 delete on for blobs. Role assignments are scoped to one container each:
 
 - CI identity: **Storage Blob Data Contributor** on both containers.
-- [[ .P.CD.First.Title ]] deploy identity: **Storage Blob Data Reader** on `[[ .P.CD.CandidateBucket ]]`.
-- [[ .P.CD.LaterTitles "and" ]] deploy identities: **Storage Blob Data Reader** on `[[ .P.CD.ReleaseBucket ]]`.
+[[ if not $vmss ]]- [[ .P.CD.First.Title ]] deploy identity: **Storage Blob Data Reader** on `[[ .P.CD.CandidateBucket ]]`.
+[[ end ]]- [[ .P.CD.LaterTitles "and" ]] deploy identities: **Storage Blob Data Reader** on `[[ .P.CD.ReleaseBucket ]]`.
 
 Packages are named `[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip`; the signature and
 SBOM attestation sit beside each released one. A lifecycle rule may delete
 candidates after 30 days; keep releases as long as you may roll back to them.
+[[- if $vmss ]] The bake VM's own identity also gets **Storage Blob Data Reader** on
+`[[ .P.CD.CandidateBucket ]]`, to fetch the package it installs.
+[[- end ]]
+[[- end ]]
+[[- if $fn ]]
 
 ## Function Apps
 
@@ -204,4 +213,44 @@ Give each deploy identity **Container Apps Contributor** on its one app
 If your organisation prefers a custom role: `Microsoft.App/containerApps/read`,
 `Microsoft.App/containerApps/write`, `Microsoft.App/containerApps/revisions/read`
 and `Microsoft.App/managedEnvironments/join/action` on the app's environment.
+[[- end ]]
+[[- if $vmss ]]
+
+## Image bake
+
+CI bakes each candidate into an image version in an Azure Compute Gallery:
+a temporary VM from the base image `[[ .P.CD.BaseImage ]]` (size `[[ .P.CD.BakeInstanceType ]]`), no public IP and
+no inbound rules, installs the package through Run Command, is generalized,
+captured and deleted. Your IaC provides:
+
+- A **base image** with the Azure VM agent, the runtime the package needs
+  ([[ .P.Language.Title ]]) and a systemd unit `[[ .P.CD.Service ]]` that runs `[[ .P.CD.InstallDir ]]/current`.
+  With a marketplace image as is, the bake fails at the install step.
+- A **bake resource group** (`[[ .Brand.VarPrefix ]]_BAKE_RESOURCE_GROUP`) that holds
+  nothing else, a **subnet** (`[[ .Brand.VarPrefix ]]_BAKE_SUBNET`) with outbound HTTPS to
+  Azure Storage, and a user-assigned **bake identity** (`[[ .Brand.VarPrefix ]]_BAKE_IDENTITY`)
+  with Storage Blob Data Reader on `[[ .P.CD.CandidateBucket ]]` only.
+- An **Azure Compute Gallery image definition** (`[[ .Brand.VarPrefix ]]_GALLERY_IMAGE`): Linux,
+  generalized, the same security type and generation as the base image.
+  Versions are named `1.<date>.<time>` and tagged with the package's SHA-256;
+  a re-run reuses the version already baked from the same package. The bake
+  replicates to the gallery's region only: add target regions in your IaC
+  (or a gallery policy) if scale sets run elsewhere.
+
+## Scale sets
+
+Each environment's scale set exists already, made by your IaC, with:
+
+- **Upgrade policy Rolling**, and a health probe on its load balancer or the
+  Application Health extension, so a batch that does not come up healthy
+  stops the rollout. Consider *rollback failed instances on policy breach*.
+- Instances that start the service on boot from the image alone; settings
+  come from the IaC (custom data, app configuration), not from the package.
+
+Each deploy sets the scale set's image reference to the image version and
+waits for the rolling upgrade to complete. Give each deploy identity
+**Virtual Machine Contributor** on its one scale set (scope: its resource ID)
+and **Reader** on the gallery image definition. Scale sets in another
+subscription need the gallery shared with it. Tell the IaC to ignore the
+scale set's image reference, or its next run rolls the release back.
 [[- end ]]

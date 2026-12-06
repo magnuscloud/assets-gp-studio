@@ -1,0 +1,124 @@
+GP Studio architecture: portal-svc                                         template set 0.31.0
+────────────────────────────────────────────────────────────────────────────
+CI   Azure DevOps Pipelines · .NET (C#) · dotnet 10.0
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Set up .NET 10.0
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build package  (after build)
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Set up .NET 10.0
+   • Build package files
+   │
+ 4 Zip and scan package  (after package, code-scan)
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Zip package (reproducible)            python 3.13-slim-trixie
+   • Package scan (Trivy)                  trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 5 Upload candidate  (after package-scan)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to Azure (OIDC federated cred…
+   • Upload candidate package              azcli 2.94.0
+   │
+ 6 Bake image  (after upload-candidate)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to Azure (OIDC federated cred…
+   • Bake image (temporary VM, Run Comman… azcli 2.94.0
+   │
+ 7 Deploy to DEV  (after upload-candidate, bake)  [main only]  [environment dev]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-dev
+   • Log in to Azure as the DEV deploy id…
+   • Deploy the image (scale set model, r… azcli 2.94.0
+   • Smoke test DEV                                          gate: GET /health not 200 = FAIL
+   │
+ 8 Promote, sign and release  (after upload-candidate, deploy-dev, bake)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to Azure (OIDC federated cred…
+   • Check it is the package that was dep…
+   • Renew the Azure token (OIDC)
+   • Sign package (Cosign sign-blob, Azur… cosign v3.1.1
+   • Attest SBOM (Cosign attest-blob)      cosign v3.1.1
+   • Upload to the release container (the… azcli 2.94.0
+   • Write image.json (image version, pac…
+   • Sign image.json (Cosign sign-blob, A… cosign v3.1.1
+   • Put image.json and its signature bes… azcli 2.94.0
+
+CD   GP Studio CD, the later stages of the same pipeline: after promote on a push to main, or in a run started by hand with an earlier release
+     deploys the released package to INT, then PROD; never builds
+
+ 1 Release to deploy
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Release reference
+   │
+ 2 Deploy to INT  (after release)  [environment int, approval]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-int
+   • Log in to Azure as the INT deploy id…
+   • Check the package comes from the rel…
+   • Download the package and its signatu… azcli 2.94.0
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: package not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Download image.json and its signature azcli 2.94.0
+   • Verify image.json signature (Cosign)  cosign v3.1.1     gate: image.json not signed with the release key, or names another package = FAIL
+   • Check image.json names this package   jq 1.8.2
+   • Deploy the image (scale set model, r… azcli 2.94.0
+   • Smoke test INT                                          gate: GET /health not 200 = FAIL
+   │
+ 3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-prod
+   • Log in to Azure as the PROD deploy i…
+   • Check the package comes from the rel…
+   • Download the package and its signatu… azcli 2.94.0
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: package not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Download image.json and its signature azcli 2.94.0
+   • Verify image.json signature (Cosign)  cosign v3.1.1     gate: image.json not signed with the release key, or names another package = FAIL
+   • Check image.json names this package   jq 1.8.2
+   • Deploy the image (scale set model, r… azcli 2.94.0
+   • Smoke test PROD                                         gate: GET /health not 200 = FAIL
+
+Output
+   Candidate package https://examplepackages.blob.core.windows.net/candidate/portal-svc/<sha256>/package.zip, deployed to DEV; not signed
+   Release package  the same bytes in https://examplepackages.blob.core.windows.net/release/portal-svc/<sha256>/, with signature and SBOM attestation beside it; deployed to INT and PROD by CD
+   SBOM             SPDX JSON; build artifact, and a signed attestation beside the released package
+   Signature        Cosign, key in Azure Key Vault key gpstudio-cosign in example-signing-kv, no public transparency log
+
+Identities
+   ci-push (Azure managed identity), used by: upload-candidate, bake, promote
+     trust: OIDC: example-org/portal-svc, service connection gpstudio-azure-ci only (branch control: main)
+     can:   Storage Blob Data Contributor on the containers candidate and release of examplepackages only; Key Vault Crypto User on the key gpstudio-cosign in example-signing-kv only; Virtual Machine Contributor and Network Contributor (join the subnet) in the bake resource group in GPSTUDIO_BAKE_RESOURCE_GROUP; Network Contributor on the subnet in GPSTUDIO_BAKE_SUBNET (join only); Managed Identity Operator on the bake identity in GPSTUDIO_BAKE_IDENTITY only, to attach it to the bake VM; Contributor on the gallery image definition in GPSTUDIO_GALLERY_IMAGE only, to add image versions
+   deploy-dev (Azure managed identity (DEV)), used by: deploy-dev
+     trust: OIDC: example-org/portal-svc, service connection gpstudio-azure-deploy-dev only
+     can:   Virtual Machine Contributor on the DEV scale set only (scope: its resource ID), to change its model; Reader on the gallery image definition (in GPSTUDIO_GALLERY_IMAGE), so the scale set may use its versions
+   deploy-int (Azure managed identity (INT)), used by: deploy-int
+     trust: OIDC: example-org/portal-svc, service connection gpstudio-azure-deploy-int only
+     can:   Virtual Machine Contributor on the INT scale set only (scope: its resource ID), to change its model; Reader on the gallery image definition (in GPSTUDIO_GALLERY_IMAGE), so the scale set may use its versions; Storage Blob Data Reader on the container release of examplepackages only (release, to verify the signatures)
+   deploy-prod (Azure managed identity (PROD)), used by: deploy-prod
+     trust: OIDC: example-org/portal-svc, service connection gpstudio-azure-deploy-prod only
+     can:   Virtual Machine Contributor on the PROD scale set only (scope: its resource ID), to change its model; Reader on the gallery image definition (in GPSTUDIO_GALLERY_IMAGE), so the scale set may use its versions; Storage Blob Data Reader on the container release of examplepackages only (release, to verify the signatures)
+
+CI variables to set (not secrets)
+   GPSTUDIO_BAKE_RESOURCE_GROUP
+   GPSTUDIO_BAKE_SUBNET
+   GPSTUDIO_BAKE_IDENTITY
+   GPSTUDIO_GALLERY_IMAGE
+
+Deploy environments (variables are set on each, not in the repository)
+   dev   CI, no approval, role deploy-dev
+         GPSTUDIO_VMSS, GPSTUDIO_BASE_URL
+   int   CD, approval check on the environment, role deploy-int
+         GPSTUDIO_VMSS, GPSTUDIO_BASE_URL
+   prod  CD, approval check on the environment, role deploy-prod
+         GPSTUDIO_VMSS, GPSTUDIO_BASE_URL
+────────────────────────────────────────────────────────────────────────────
+Files: 11 generated, 2 user-owned (created once, never overwritten)

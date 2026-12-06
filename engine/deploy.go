@@ -140,6 +140,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	cd.Input, cd.Noun, cd.Example, cd.RefVar, cd.What = "image", "release image", "<registry>/"+p.Repository+"@sha256:<digest>", ev("IMAGE_REF"), "image"
 	zip := p.Zip
 	asg := sel.Deploy.ID == "ec2-asg"
+	vmss := sel.Deploy.ID == "vmss"
 	if zip {
 		zipBuckets(p, cd, cfg)
 		cd.Input, cd.Noun, cd.RefVar = "package", "release package", ev("PACKAGE_REF")
@@ -150,7 +151,16 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		}
 		cd.Alias = str("deploy.alias")
 		cd.CacheControl = str("deploy.cache_control")
-		if sel.Deploy.ID == "ec2" || asg {
+		if vmss {
+			cd.BaseImage = str("deploy.base_image")
+			cd.BakeInstanceType = str("deploy.vm_size")
+			p.Variables = append(p.Variables,
+				Variable{ev("BAKE_RESOURCE_GROUP"), "Resource group for the temporary bake VM (CI subscription, in the subnet's region); the CI identity may create and delete VMs there."},
+				Variable{ev("BAKE_SUBNET"), "Resource ID of the bake VM's subnet: outbound HTTPS to Azure Storage, no inbound rules needed."},
+				Variable{ev("BAKE_IDENTITY"), "Resource ID of the bake VM's user-assigned managed identity: Storage Blob Data Reader on the candidate container only."},
+				Variable{ev("GALLERY_IMAGE"), "Resource ID of the Azure Compute Gallery image definition the bake adds versions to (generalized Linux)."})
+		}
+		if sel.Deploy.ID == "ec2" || asg || vmss {
 			cd.Service = orDefault(str("deploy.service"), p.Project)
 			cd.InstallDir = orDefault(str("deploy.install_dir"), "/opt/"+p.Project)
 		}
@@ -218,6 +228,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	needsRole := func(verify bool) bool { return !gitops || verify }
 	lambdaVar := ev("LAMBDA_FUNCTION")
 	appVar := ev("CONTAINER_APP")
+	vmssVar := ev("VMSS")
 	funcVar := ev("FUNCTION_APP")
 	webVar := ev("WEB_APP")
 	ec2Var := ev("EC2_TARGET_TAG")
@@ -300,6 +311,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Env = append(j.Env, EnvVar{Name: funcVar, Var: funcVar})
 		case sel.Deploy.ID == "app-service":
 			j.Env = append(j.Env, EnvVar{Name: webVar, Var: webVar})
+		case vmss:
+			j.Env = append(j.Env, EnvVar{Name: vmssVar, Var: vmssVar})
+			if !verify {
+				j.Env = append(j.Env, EnvVar{Name: ev("IMAGE_ID"), Output: "bake.image"})
+			}
 		case !gitops:
 			j.Env = append(j.Env, EnvVar{Name: clusterVar, Var: clusterVar}, EnvVar{Name: serviceVar, Var: serviceVar})
 		}
@@ -309,7 +325,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		if verify && cd.Blob {
 			j.Env = append(j.Env, cd.blobEnv(cd.ReleaseBucket)...)
 			j.Steps = append(j.Steps, zipVerifySteps(cd, first.title, title, img, sbom)...)
-		} else if cd.Blob {
+			if vmss {
+				j.Steps = append(j.Steps, imageVerifySteps(cd, title, img)...)
+			}
+		} else if cd.Blob && !vmss {
 			// The first environment deploys the candidate: fetch it to push it.
 			j.Env = append(j.Env, cd.blobEnv(cd.CandidateBucket)...)
 			j.Steps = append(j.Steps, blobDownload(cd, cd.RefVar, "package.zip", img))
@@ -409,6 +428,15 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		} else if sel.Deploy.ID == "lambda-image" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to AWS Lambda (image by digest)", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("lambda-image-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
+		} else if vmss {
+			image := `"$` + ev("IMAGE_ID") + `"`
+			if verify {
+				image = `"$(cat image-id.txt)"`
+			}
+			j.Purpose = "Roll the image out to " + title + "'s scale set and smoke test it"
+			j.Timeout = 150 // the rolling upgrade may take up to two hours
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy the image (scale set model, rolling upgrade)", Kind: StepRun, Tool: "azcli",
+				Run: `sh ` + script("vmss-deploy.sh") + " " + image})
 		} else if sel.Deploy.ID == "app-service" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure App Service (" + cd.Slot + " slot, then swap)", Kind: StepRun, Tool: "azcli",
 				Run: `sh ` + script("webapp-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
@@ -448,7 +476,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 
 	// 2. The first environment, from CI, with the candidate (and its AMI).
 	firstNeeds := []string{candidateJob}
-	if asg {
+	if asg || vmss {
 		firstNeeds = append(firstNeeds, "bake")
 	}
 	deployFirst := deployJob(first, false, firstNeeds, candidateJob+".ref")
@@ -515,9 +543,18 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		promote.Steps = append(append(promote.Steps[:len(promote.Steps)-1:len(promote.Steps)-1],
 			amiPromoteSteps(stepByID(promote, "sign"), img)...), last)
 	}
+	if vmss {
+		promote.Needs = append(promote.Needs, "bake")
+		promote.Env = append(promote.Env, EnvVar{Name: ev("IMAGE_ID"), Output: "bake.image"})
+		last := promote.Steps[len(promote.Steps)-1] // hand the release to CD
+		promote.Steps = append(append(promote.Steps[:len(promote.Steps)-1:len(promote.Steps)-1],
+			imagePromoteSteps(cd, stepByID(promote, "sign"), img)...), last)
+	}
 	jobs := []Job{pushCandidate, deployFirst, promote}
 	if asg {
 		jobs = []Job{pushCandidate, amiBake(publish, region, script), deployFirst, promote}
+	} else if vmss {
+		jobs = []Job{pushCandidate, imageBake(publish, script), deployFirst, promote}
 	}
 	for i, j := range p.Jobs {
 		if j.ID == publish.ID {
@@ -620,6 +657,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			vars = append(vars,
 				Variable{ltVar, "Name of the " + e.title + " launch template; each deploy adds a version with the new AMI."},
 				Variable{asgVar, "Name of the " + e.title + " Auto Scaling group (it must already exist); each deploy refreshes its instances."})
+		} else if vmss {
+			vars = append(vars, Variable{vmssVar, "Resource ID of the " + e.title + " VM scale set (it must already exist, with a Rolling upgrade policy), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Compute/virtualMachineScaleSets/<name>."})
 		} else if sel.Deploy.ID == "app-service" {
 			vars = append(vars, Variable{webVar, "Resource ID of the " + e.title + " web app (it must already exist, with the slot " + cd.Slot + "), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>."})
 		} else if sel.Deploy.ID == "functions" {
@@ -651,6 +690,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				what = "Function App (its production host name)"
 			} else if sel.Deploy.ID == "app-service" {
 				what = "web app (its production host name)"
+			} else if vmss {
+				what = "service (the load balancer or Application Gateway in front of the scale set)"
 			}
 			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " " + what + ", e.g. https://" + host + "; the runner must be able to reach it."})
 		}
@@ -714,6 +755,14 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 			if verify {
 				perms = append(perms, "S3 read of "+cd.PackagePrefix+"/* in "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+" (release, to verify the signature; cross-account if needed)")
+			}
+		} else if vmss {
+			perms = []string{
+				"Virtual Machine Contributor on the " + e.title + " scale set only (scope: its resource ID), to change its model",
+				"Reader on the gallery image definition (in " + ev("GALLERY_IMAGE") + "), so the scale set may use its versions",
+			}
+			if verify {
+				perms = append(perms, "Storage Blob Data Reader on the container "+cd.ReleaseBucket+" of "+cd.accountText()+" only (release, to verify the signatures)")
 			}
 		} else if sel.Deploy.ID == "app-service" {
 			repo := p.Repository + "-candidate"

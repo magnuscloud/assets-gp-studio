@@ -1,15 +1,15 @@
 {
   "config_sha256": "245558896a1c393c88006b9693cdbcdef4f3083cb7909d657b8899a10b6e0af2",
   "files": {
-    ".github/workflows/gpstudio-cd.yml": "c6d51285b495dc14ae916f2fbad90bdb28563fc529cbb71939fb0fcec9ba6ee9",
-    ".github/workflows/gpstudio-ci.yml": "5170c008b7f694e2e35fcd678e29f2a2a14c31b195db7639502c0ab8c814a8dc",
-    ".gpstudio/NEXT_STEPS.md": "7bf1b7d44cef0b1a25b3227183daabcae9f0bfa08e13e28239386a0453e7edb7",
-    ".gpstudio/architecture.md": "c92e08d3fdb3f8a48cfbbaf81be5f98ad18574fef31267d0d7cc5ae1fd4f720c",
-    ".gpstudio/azure-permissions.md": "b193f13e4ee745c2fbdf2e6320955b0913534e69bd4c283d919f48863f1bf922",
+    ".github/workflows/gpstudio-cd.yml": "e9e05409b4b82e33de78fdb80241d13514fec92d330c806ea508a7225cc36c3d",
+    ".github/workflows/gpstudio-ci.yml": "4a80c61f75959c9ece6020823fbdd0007820466bab8f8b52c3f62ac5d2d894ee",
+    ".gpstudio/NEXT_STEPS.md": "b9c51bb2a67e097f4030c92903e12deba69fbb0384e719b9c83e3dcad57ce308",
+    ".gpstudio/architecture.md": "920c784e4d6275a2774eb88490f5812057f62d505fe34da506cf7025e603a1b5",
+    ".gpstudio/azure-permissions.md": "2a6ee74d7106dcb7475832923a31b6b237940d73ecc96131ccfd0eb76ffe66e1",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/functionapp-deploy.sh": "a462c60198d22ac395149a3c59a1d2997cd978dd0b1bcc56f20640eefb6c0d32",
-    ".gpstudio/deploy/smoke-test.sh": "913dabfa42f3d65597c4125056bc12e95f9d3c33261d09e274667dff62ad4ad3",
-    ".gpstudio/policy.yaml": "b96762ffb984a62f16b0e543dd65ccea5e75b86b5355c6b2f79eea306cc94e0a"
+    ".gpstudio/deploy/functionapp-deploy.sh": "4bd554308fdaf9194fbaa675c88fc5d82d358f29914b4e62a7d12b26f487f937",
+    ".gpstudio/deploy/smoke-test.sh": "bfd9b1e790e40eee8be95eff2317b71f54e21e1ad16d87dbcebb4623093db32a",
+    ".gpstudio/policy.yaml": "8b72ef230bb8bd45d76ef37796c6bba19abb8da8d0948967f37f5839b06c7fc6"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "python-uv@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.30.0"
+  "template_set": "0.31.0"
 }

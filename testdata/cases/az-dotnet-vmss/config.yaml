@@ -1,0 +1,19 @@
+# dotnet service on azure-devops to Azure VM Scale Sets: baked gallery image,
+# rolling upgrade, three environments.
+# Fake example data only: no real organisation, tenant or storage account.
+project:
+  name: portal-svc
+ci:
+  system: azure-devops
+  repository: example-org/portal-svc
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000aa
+language:
+  id: dotnet
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+deploy:
+  target: vmss
+  storage_account: examplepackages
+  vm_size: Standard_D4s_v5

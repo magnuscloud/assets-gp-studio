@@ -1,0 +1,17 @@
+# Go service on jenkins to Azure VM Scale Sets: baked gallery image, rolling
+# upgrade. Storage account left blank.
+# Fake example data only: no real organisation, tenant or storage account.
+project:
+  name: ledger-svc
+ci:
+  system: jenkins
+  repository: example-org/ledger-svc
+  jenkins_url: https://jenkins.example.com
+language:
+  id: go
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+deploy:
+  target: vmss

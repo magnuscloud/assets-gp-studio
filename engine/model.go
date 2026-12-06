@@ -219,6 +219,8 @@ type CD struct {
 	// BaseAMI and BakeInstanceType: the AMI the ec2-asg bake starts from
 	// (an AMI ID or resolve:ssm:<parameter>) and the bake instance's type.
 	BaseAMI, BakeInstanceType string
+	// BaseImage: the image the vmss bake starts from (URN or resource ID).
+	BaseImage string
 	// Handler is the Lambda handler a Lambda image starts (its CMD).
 	Handler string
 	// CacheControl is the static site's Cache-Control for files other than HTML.

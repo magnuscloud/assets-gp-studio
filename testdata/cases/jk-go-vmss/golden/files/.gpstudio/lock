@@ -1,0 +1,24 @@
+{
+  "config_sha256": "3e41c05dabdb0cc5aa631de6cdc7935d2992716e85227606ae6124ea5cc7114c",
+  "files": {
+    ".gpstudio/NEXT_STEPS.md": "9d869d71c03ed201eefd298c63d7fce9c10db18e052bc5e835d7c324ee25222f",
+    ".gpstudio/architecture.md": "137893dc6fecfa56f46063a22f90db20f8eb8a0a419027b63fd538b7149e5680",
+    ".gpstudio/azure-permissions.md": "37902a35817756b7c31c01f805aa2b9ae348edd013aec510b856089c1a2fcd74",
+    ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
+    ".gpstudio/deploy/image-bake.sh": "5e1ddc257dea58b047a384686522e2ca90bdc95494039bfbf6db8ed9eb8e3269",
+    ".gpstudio/deploy/smoke-test.sh": "1c2e5cc1be2a7afb632f35c7998de61d98536229c05bc273d961c847a5eba4db",
+    ".gpstudio/deploy/vm-install.sh": "697eece5345ed891cc6935b562b7b0f4eb81816d3eee2fca08c4041d956d6d65",
+    ".gpstudio/deploy/vmss-deploy.sh": "c9985d84c0504087b085d182b3eb1b5a2887362fd07d86eac87f1cfda42f79e4",
+    ".gpstudio/policy.yaml": "f6228f55385082575005dd494c1c894a5756bde1bb3ca507fb72ea6c11af35c9",
+    ".jenkins/gpstudio.Jenkinsfile": "2b6779a7522d2c5fcbc9e0931d61bc29fc2844d5b8be9cdcc8f1c85a3cf8fc3d"
+  },
+  "generator": "GP Studio",
+  "modules": {
+    "ci": "jenkins@0.9.0",
+    "cloud": "azure@0.1.0",
+    "deploy": "vmss@0.1.0",
+    "language": "go@0.3.0",
+    "registry": "ecr@0.2.0"
+  },
+  "template_set": "0.31.0"
+}

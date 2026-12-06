@@ -19,7 +19,7 @@ leaves your machine.
 > Azure on all four CI systems (Azure Container Registry, Key Vault signing,
 > managed identities with federated credentials; CD to AKS with GitOps, to
 > Azure Container Apps, to Azure Functions from signed zip packages in Blob Storage, and to Azure App
-> Service with slot swaps).
+> Service with slot swaps, and to VM Scale Sets from gallery images baked in CI).
 
 ## Download a release
 

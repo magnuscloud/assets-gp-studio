@@ -84,8 +84,8 @@ func acrHost(name string) string { return strings.ToLower(name) + ".azurecr.io" 
 
 // azureTargets are the deploy targets that work on Azure; azureOnlyTargets
 // work nowhere else.
-var azureTargets = map[string]bool{NoModule: true, "kubernetes": true, "container-apps": true, "functions": true, "app-service": true}
-var azureOnlyTargets = map[string]bool{"container-apps": true, "functions": true, "app-service": true}
+var azureTargets = map[string]bool{NoModule: true, "kubernetes": true, "container-apps": true, "functions": true, "app-service": true, "vmss": true}
+var azureOnlyTargets = map[string]bool{"container-apps": true, "functions": true, "app-service": true, "vmss": true}
 
 // awsOnly reports Azure deploy targets chosen with another cloud.
 func awsOnly(sel Selection) error {
@@ -99,7 +99,7 @@ func awsOnly(sel Selection) error {
 func azureOnly(sel Selection) error {
 	var probs []Problem
 	if sel.Deploy != nil && !azureTargets[sel.Deploy.ID] {
-		probs = append(probs, Problem{"deploy.target", "on Azure, deploy to AKS with GitOps (kubernetes), Azure Container Apps, Azure Functions or Azure App Service; " + sel.Deploy.Title + " is AWS only so far"})
+		probs = append(probs, Problem{"deploy.target", "on Azure, deploy to AKS with GitOps (kubernetes), Azure Container Apps, Azure Functions, Azure App Service or VM Scale Sets; " + sel.Deploy.Title + " is AWS only so far"})
 	}
 	if len(probs) > 0 {
 		return &ConfigError{probs}

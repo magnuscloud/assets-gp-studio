@@ -199,6 +199,9 @@ func (p *Pipeline) cdSummary() []string {
 	if p.CD.Target.ID == "ec2-asg" {
 		how = "verifies the package and ami.json, then refreshes the group to that AMI"
 	}
+	if p.CD.Target.ID == "vmss" {
+		how = "verifies the package and image.json, then rolls the scale set to that image"
+	}
 	return []string{
 		"CD: " + strings.Join(envs, " → "),
 		how,

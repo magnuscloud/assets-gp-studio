@@ -1,18 +1,18 @@
 {
   "config_sha256": "cbaad40025b17cb05835d9276a88c72e13935c944d0789af8033d1c2d373c043",
   "files": {
-    ".github/workflows/gpstudio-cd.yml": "5a84627fa069bd2df896188ccbf84537379e4ffe792064708e78d1336c334112",
-    ".github/workflows/gpstudio-ci.yml": "c149898a92282d9985268deb55b269c0efed10afc807ce631887fc3ceb3a90cd",
-    ".gpstudio/NEXT_STEPS.md": "1426ae0334dd7ae18547aa48161c7097f9593fa39d6a6c16696839fcb07fd612",
-    ".gpstudio/architecture.md": "cc2aeddd59097b10387f77781582ce17c80c80b79ea88089786522777077b35b",
-    ".gpstudio/aws-permissions.md": "7870a129a23bb1c9e6f868bb4f67d9fc5d6356ecda19b2b10cf7878d4a6903b8",
+    ".github/workflows/gpstudio-cd.yml": "291b9d14c6205ff6fdea259b9d2670b6f479c2e8f4ef785b93657c5bba1c2724",
+    ".github/workflows/gpstudio-ci.yml": "e8c36a20300f604e2efc05ebdb4ca1b05224fa75b61cd512b96b880aca60ac2e",
+    ".gpstudio/NEXT_STEPS.md": "59f8f91478cdcca0517793084fa1dbf7221df9e01c6c7a701458256a2b1df59e",
+    ".gpstudio/architecture.md": "776286482fac355f2d81eae56063e77537be06f74fea9338dbea148df8a9f134",
+    ".gpstudio/aws-permissions.md": "7df16b0dc9c05c23b53f3d84eba5f511589d8a6a83221f657006e9cddf6c791a",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ami-bake.sh": "318ba681bcfe129bc3ffdc52f9dc1bf7803782965998b9b699757b178891defb",
-    ".gpstudio/deploy/asg-deploy.sh": "1b61cc089d766b71ab92f901185a9d210445025892dda5f0f3f92810853ae203",
-    ".gpstudio/deploy/ec2-install.sh": "ff64d53ce7595ce4ef15c3153649361486fdd35fc6b226487c0fe95e8d60d984",
-    ".gpstudio/deploy/smoke-test.sh": "f900ed0cc760f13e93210d5393063cd5a0c27b59822a23eea470044f0d0cdd89",
+    ".gpstudio/deploy/ami-bake.sh": "5066e96b2e73054f6ff5eefd4898c9b6f761701170c8c69e86fa0d605e9467e7",
+    ".gpstudio/deploy/asg-deploy.sh": "7b536e711d820277d251fc5e249567bcfb2990bfe64dfc10dae4d9f6ae294cbc",
+    ".gpstudio/deploy/ec2-install.sh": "45c84bb9014650233851c8415e92b5df6638b6a005fbbdb267a4e8e5cac1a1bd",
+    ".gpstudio/deploy/smoke-test.sh": "57f1c50e4ea26e24b14dd1d8f43d26774bb9b84bad83cb6e6a52c023f71ff85d",
     ".gpstudio/ec2-asg-setup.md": "770076918f51b73a498928c5e3d3ba590d144c047ff099bf2791fb878f5a1ba0",
-    ".gpstudio/policy.yaml": "43883db3ecdfde33d3c45c1444c6ee6df7be0e5f6d73b639c1c465f3733a91a3"
+    ".gpstudio/policy.yaml": "e01d59d0587427ea36bee23613003e0705b3e2d0a2a840627258df6cedd4b790"
   },
   "generator": "GP Studio",
   "modules": {
@@ -22,5 +22,5 @@
     "language": "go@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.30.0"
+  "template_set": "0.31.0"
 }

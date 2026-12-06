@@ -1,0 +1,18 @@
+# Python service on GitHub Actions to Azure VM Scale Sets: zip package in Blob
+# Storage, baked into a gallery image version, signed with a Key Vault key,
+# rolled out with the scale set's Rolling upgrade policy.
+# Fake example data only: no real organisation, tenant or storage account.
+project:
+  name: orders-api
+ci:
+  system: github-actions
+  repository: example-org/orders-api
+language:
+  id: python-uv
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+deploy:
+  target: vmss
+  storage_account: examplepackages

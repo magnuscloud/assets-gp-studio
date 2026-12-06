@@ -1,0 +1,38 @@
+id: vmss
+kind: deploy
+version: 0.1.0
+title: Azure Virtual Machine Scale Sets (gallery image)
+# Bakes each candidate zip package into an Azure Compute Gallery image
+# version on a temporary VM (Azure CLI and Run Command, like the ec2-asg
+# bake), then rolls it out to an existing scale set with a rolling upgrade.
+# The Azure counterpart of ec2-asg (docs/design/azure.md, section 5).
+package_kind: zip
+# CD verifies the package's and image.json's signatures before every later
+# environment.
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/image-bake.sh"
+    template: image-bake.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/vmss-deploy.sh"
+    template: vmss-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/vm-install.sh"
+    template: ../ec2/ec2-install.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+
+features:
+  - {card: Deployment, text: "Azure VM Scale Sets from gallery images: the scale set's model gets the new image version, then a rolling upgrade (your policy's batch size and health checks)", tool: azcli}
+  - {card: Deployment, text: "Images baked in CI on a temporary VM with no public IP or inbound access (Run Command), generalized, kept as Azure Compute Gallery image versions tagged with the package's SHA-256"}
+  - {card: Supply chain, text: "image.json (image version, package SHA-256) signed beside the release; CD deploys only the image a verified record names"}
+
+tips:
+  - title: Bake from a base image your IaC owns.
+    text: >-
+      The bake only adds the release to the base image and enables the
+      service. Keep the runtime and the systemd unit in the base image, and
+      let a gallery policy or a scheduled job remove old image versions: the
+      pipeline never deletes one.

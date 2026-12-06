@@ -504,6 +504,12 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			perms = append(perms, "kms:Sign, kms:GetPublicKey on "+str("cloud.kms_key_alias"))
 		}
 	}
+	if sel.Deploy != nil && sel.Deploy.ID == "vmss" {
+		perms = append(perms,
+			"Virtual Machine Contributor and Network Contributor (join the subnet) in the bake resource group in "+ev("BAKE_RESOURCE_GROUP")+"; Network Contributor on the subnet in "+ev("BAKE_SUBNET")+" (join only)",
+			"Managed Identity Operator on the bake identity in "+ev("BAKE_IDENTITY")+" only, to attach it to the bake VM",
+			"Contributor on the gallery image definition in "+ev("GALLERY_IMAGE")+" only, to add image versions")
+	}
 	if sel.Deploy != nil && sel.Deploy.ID == "ec2-asg" {
 		perms = append(perms,
 			"EC2 bake: run one tagged instance in the bake subnet, stop, image and terminate it; tag and share the AMIs it makes",
@@ -522,7 +528,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		}}
 		if deploying {
 			p.Identities[0].UsedBy = map[bool]string{true: "upload-candidate", false: "push-candidate"}[p.Zip] + ", promote"
-			if sel.Deploy.ID == "ec2-asg" {
+			if sel.Deploy.ID == "ec2-asg" || sel.Deploy.ID == "vmss" {
 				p.Identities[0].UsedBy = "upload-candidate, bake, promote"
 			}
 		}
