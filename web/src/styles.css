@@ -16,15 +16,17 @@ h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing
 .small { font-size: 12px; }
 .bad { color: var(--fail); }
 
-.top { display: flex; gap: 24px; align-items: center; background: var(--navy); color: #fff; padding: 10px 20px; }
+/* Top bar: one line at any width. Name, version and the privacy badge never
+   wrap or shrink; the output path shortens with "…" first (a long project title too), and the
+   tagline, then the version, are dropped on narrow windows. */
+.top { display: flex; gap: 12px; align-items: center; background: var(--navy); color: #fff; padding: 10px 20px; white-space: nowrap; }
 .top code { background: rgba(255,255,255,.12); color: #fff; }
-.top { gap: 12px; }
-.brand { font-weight: 700; font-size: 16px; background: none; border: 0; color: #fff; padding: 0; cursor: pointer; }
-.ver { font-weight: 400; font-size: 12px; opacity: .7; }
-.crumb { font-weight: 600; }
+.brand { flex: none; font-weight: 700; font-size: 16px; background: none; border: 0; color: #fff; padding: 0; cursor: pointer; }
+.ver { flex: none; font-weight: 400; font-size: 12px; opacity: .7; }
+.crumb { flex: none; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .grow { flex: 1; }
-.repo { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.local { font-size: 12px; background: rgba(255,255,255,.12); padding: 4px 10px; border-radius: 12px; }
+.repo { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.local { flex: none; font-size: 12px; background: rgba(255,255,255,.12); padding: 4px 10px; border-radius: 12px; }
 
 .stepper { display: flex; gap: 4px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .stp { border: 0; background: none; padding: 6px 12px; border-radius: 16px; color: var(--muted); cursor: pointer; font: inherit; }
@@ -209,5 +211,6 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 /* Wordmark: Space Grotesk Bold (bundled), two-tone; gold only on navy. */
 .wordmark { font-family: "Space Grotesk", system-ui, sans-serif; font-weight: 700; font-size: 19px; letter-spacing: -0.01em; color: #fff; }
 .wordmark-2 { color: #e0b43a; }
-.tagline { font-size: 13px; color: #c9d1de; white-space: nowrap; }
-@media (max-width: 860px) { .tagline { display: none; } }
+.tagline { flex: none; font-size: 13px; color: #c9d1de; }
+@media (max-width: 1100px) { .tagline { display: none; } }
+@media (max-width: 760px) { .ver { display: none; } }
