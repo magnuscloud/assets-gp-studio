@@ -53,7 +53,7 @@ controls:
     fix: { kind: manual, text: "Use pull_request, or split privileged work into a workflow_run workflow that never runs the pull request's code." }
     refs: [OpenSSF-Scorecard:Dangerous-Workflow]
   - id: GP-PI-04
-    title: "Third-party actions pinned to a commit SHA"
+    title: "Third-party actions, templates and libraries pinned to a commit SHA"
     category: integrity
     severity: high
     level: 1

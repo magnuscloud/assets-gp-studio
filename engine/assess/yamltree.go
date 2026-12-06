@@ -20,6 +20,51 @@ type Node struct {
 	Seq     []*Node
 	Str     string
 	Null    bool
+	Tag     string // a custom tag such as GitLab's !reference
+	File    string // set by SetFile: the file the node was read from
+}
+
+// SetFile records file on n and every node under it.
+func (n *Node) SetFile(file string) {
+	seen := map[*Node]bool{}
+	var walk func(*Node, int)
+	walk = func(x *Node, depth int) {
+		if x == nil || seen[x] || depth > 100 {
+			return
+		}
+		seen[x] = true
+		x.File = file
+		for _, v := range x.Map {
+			walk(v, depth+1)
+		}
+		for _, v := range x.Seq {
+			walk(v, depth+1)
+		}
+	}
+	walk(n, 0)
+}
+
+// Merge deep-merges over onto base the way GitLab's extends and includes
+// do: mappings merge key by key, anything else is replaced. Neither input
+// is changed.
+func Merge(base, over *Node) *Node {
+	if base == nil || !base.IsMap() || over == nil || !over.IsMap() {
+		return over
+	}
+	out := &Node{Line: over.Line, File: over.File, Map: map[string]*Node{}, KeyLine: map[string]int{}}
+	for _, k := range base.Keys {
+		out.Keys = append(out.Keys, k)
+		out.Map[k] = base.Map[k]
+		out.KeyLine[k] = base.KeyLine[k]
+	}
+	for _, k := range over.Keys {
+		if _, ok := out.Map[k]; !ok {
+			out.Keys = append(out.Keys, k)
+		}
+		out.Map[k] = Merge(out.Map[k], over.Map[k])
+		out.KeyLine[k] = over.KeyLine[k]
+	}
+	return out
 }
 
 // IsMap reports whether n is a mapping.
@@ -60,6 +105,14 @@ func (n *Node) Strings() []string {
 	return nil
 }
 
+// Seqs returns a sequence's items (nil for other kinds and nil).
+func (n *Node) Seqs() []*Node {
+	if n == nil {
+		return nil
+	}
+	return n.Seq
+}
+
 // StringMap returns a mapping's scalar values by key.
 func (n *Node) StringMap() map[string]string {
 	if n == nil || n.Map == nil {
@@ -76,15 +129,32 @@ func (n *Node) StringMap() map[string]string {
 
 // ParseYAML parses the first document of b into a Node tree.
 func ParseYAML(b []byte) (*Node, error) {
+	docs, err := ParseYAMLDocs(b)
+	if err != nil {
+		return nil, err
+	}
+	return docs[0], nil
+}
+
+// ParseYAMLDocs parses every document of b (at least one, maybe null).
+func ParseYAMLDocs(b []byte) ([]*Node, error) {
 	f, err := parser.ParseBytes(b, 0)
 	if err != nil {
 		return nil, err
 	}
-	if len(f.Docs) == 0 || f.Docs[0].Body == nil {
-		return &Node{Null: true}, nil
+	var out []*Node
+	for _, d := range f.Docs {
+		if d == nil || d.Body == nil {
+			out = append(out, &Node{Null: true})
+			continue
+		}
+		c := &converter{anchors: map[string]*Node{}}
+		out = append(out, c.convert(d.Body, 0))
 	}
-	c := &converter{anchors: map[string]*Node{}}
-	return c.convert(f.Docs[0].Body, 0), nil
+	if len(out) == 0 {
+		out = append(out, &Node{Null: true})
+	}
+	return out, nil
 }
 
 type converter struct{ anchors map[string]*Node }
@@ -130,7 +200,13 @@ func (c *converter) convert(n ast.Node, depth int) *Node {
 		}
 		return &Node{Line: line(t), Null: true}
 	case *ast.TagNode:
-		return c.convert(t.Value, depth+1)
+		v := c.convert(t.Value, depth+1)
+		if tag := t.Start.Value; tag != "" && !strings.HasPrefix(tag, "!!") {
+			cp := *v
+			cp.Tag = tag
+			return &cp
+		}
+		return v
 	case *ast.NullNode:
 		return &Node{Line: line(t), Null: true}
 	case *ast.LiteralNode:

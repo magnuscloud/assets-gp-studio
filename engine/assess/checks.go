@@ -110,20 +110,56 @@ var prEvents = []string{"pull_request", "pull_request_target", "merge_request_ev
 
 func restricted(cond string) bool { return restrictRE.MatchString(cond) }
 
+// stepRestricted: the step never runs for pull requests.
+func stepRestricted(s *Step) bool { return s.NoPR || restricted(s.If) }
+
+// alwaysRE matches conditions that run a job even when a job it needs was
+// skipped or failed.
+var alwaysRE = regexp.MustCompile(`always\(\)|succeededOrFailed\(\)|failed\(\)|canceled\(\)`)
+
 // restrictedJob: the job (or a job it needs) never runs for pull requests.
 func (a *analysis) restrictedJob(j *Job) bool {
-	if restricted(j.If) {
+	if j.NoPR || restricted(j.If) {
 		return true
 	}
-	if strings.Contains(j.If, "always()") {
+	if alwaysRE.MatchString(j.If) {
 		return false
 	}
 	for _, anc := range a.ancestors(j) {
-		if restricted(anc.If) {
+		if anc.NoPR || restricted(anc.If) {
 			return true
 		}
 	}
 	return false
+}
+
+// platforms lists the platforms of the pipelines, sorted.
+func (a *analysis) platforms() []string {
+	var out []string
+	for _, p := range a.o.Pipelines {
+		out = append(out, p.Platform)
+	}
+	sort.Strings(out)
+	return dedupe(out)
+}
+
+// onlyGitHub keeps the GitHub Actions pipelines: token permissions,
+// pull_request_target and action pinning are GitHub concepts.
+func (a *analysis) gitHubPipelines() []*Pipeline {
+	var out []*Pipeline
+	for _, p := range a.o.Pipelines {
+		if p.Platform == "github-actions" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// tokenSettings names where each platform keeps its job token's access.
+var tokenSettings = map[string]string{
+	"gitlab-ci":       "GitLab: Settings > CI/CD > Job token permissions",
+	"azure-pipelines": "Azure DevOps: Project settings > Pipelines > Settings (limit job authorization scope)",
+	"jenkins":         "Jenkins: the credentials each stage binds",
 }
 
 // runsOnPR reports whether a job runs for pull requests.
@@ -299,13 +335,18 @@ func stepText(s *Step) string {
 }
 
 func isCheckout(s *Step) bool {
-	return strings.HasPrefix(strings.ToLower(actionName(s.Uses)), "actions/checkout")
+	n := strings.ToLower(actionName(s.Uses))
+	return strings.HasPrefix(n, "actions/checkout") || strings.HasPrefix(n, "checkout:")
 }
 
 // ---- cloud logins and keys ----
 
 var cloudLoginActions = []string{"aws-actions/configure-aws-credentials", "azure/login", "google-github-actions/auth", "oracle-actions/configure-oci-credentials"}
-var cloudLoginRunRE = regexp.MustCompile(`\baws\s+sts\s+assume-role|\baz\s+login\b|\bgcloud\s+auth\s+(login|activate-service-account)\b`)
+var cloudLoginRunRE = regexp.MustCompile(`\baws\s+sts\s+assume-role|\baz\s+login\b|\bgcloud\s+auth\s+(login|activate-service-account)\b|\bwithAWS\s*\(`)
+
+// serviceConnectionInputs are Azure Pipelines task inputs that name a
+// service connection to a cloud: the task logs in with it.
+var serviceConnectionInputs = []string{"awsCredentials", "azureSubscription", "connectedServiceNameARM", "azureResourceManagerConnection", "ConnectedServiceName"}
 
 func isCloudLogin(s *Step) bool {
 	n := strings.ToLower(actionName(s.Uses))
@@ -314,18 +355,70 @@ func isCloudLogin(s *Step) bool {
 			return true
 		}
 	}
+	if serviceConnection(s) != "" {
+		return true
+	}
 	return cloudLoginRunRE.MatchString(s.Run)
+}
+
+// serviceConnection is the cloud service connection an Azure task uses.
+func serviceConnection(s *Step) string {
+	if !strings.HasPrefix(s.Uses, "task:") {
+		return ""
+	}
+	for _, k := range serviceConnectionInputs {
+		if v := s.With[k]; v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// roleRunRE finds the role a shell login assumes.
+var roleRunRE = regexp.MustCompile(`(?:--role-arn|ROLE_ARN=|\brole\s*:)\s*["']?(\$\{?\w+\}?|\$\(\w[\w.]*\)|arn:aws:iam::\d+:role/[\w+=,.@/-]+)`)
+
+// loginRole is the role or identity a cloud login step uses.
+func loginRole(s *Step) string {
+	for _, k := range roleInputs {
+		if v := s.With[k]; v != "" {
+			return v
+		}
+	}
+	if c := serviceConnection(s); c != "" {
+		return c
+	}
+	for _, m := range roleRunRE.FindAllStringSubmatch(s.Run, -1) {
+		if v := m[1]; v != "$ROLE_ARN" && v != "${ROLE_ARN}" {
+			return v
+		}
+	}
+	return ""
 }
 
 var staticKeyRE = regexp.MustCompile(`(?i)secrets\.(AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AZURE_CREDENTIALS|AZURE_CLIENT_SECRET|ARM_CLIENT_SECRET|GCP_SA_KEY|GCP_CREDENTIALS|GOOGLE_CREDENTIALS|GOOGLE_APPLICATION_CREDENTIALS|\w*SERVICE_ACCOUNT_KEY|\w*_SA_KEY|OCI_\w*KEY)\b`)
 var staticKeyInputs = []string{"aws-secret-access-key", "client-secret", "creds", "credentials_json", "credentials-json"}
+
+// staticKeyVarRE finds stored cloud keys read as CI variables on GitLab
+// ($NAME), Azure Pipelines ($(NAME)) and Jenkins (credential bindings).
+var staticKeyVarRE = regexp.MustCompile(`\$\{?\(?(AWS_SECRET_ACCESS_KEY|AZURE_CLIENT_SECRET|ARM_CLIENT_SECRET|GCP_SA_KEY|GCP_CREDENTIALS|GOOGLE_CREDENTIALS|\w*SERVICE_ACCOUNT_KEY|\w*_SA_KEY)\b|aws\s+configure\s+set\s+aws_secret_access_key|AmazonWebServicesCredentialsBinding|withAWS\s*\(\s*credentials\s*:|azureServicePrincipal\s*\(`)
+
+// assignedRE finds a variable a script sets itself (from a federated login).
+func assigned(text, name string) bool {
+	return regexp.MustCompile(`(?m)(^|[\s;])(export\s+)?(\w+=\S*\s+)*` + regexp.QuoteMeta(name) + `=`).MatchString(text)
+}
 
 // ---- checks ----
 
 func checkPermissionsSet(a *analysis) outcome {
 	var fails, partials []Evidence
 	n := 0
-	for _, p := range a.o.Pipelines {
+	var elsewhere []string
+	for _, pl := range a.platforms() {
+		if t := tokenSettings[pl]; t != "" {
+			elsewhere = append(elsewhere, t)
+		}
+	}
+	for _, p := range a.gitHubPipelines() {
 		if p.CalledOnly {
 			continue // a called workflow gets at most its caller's permissions
 		}
@@ -340,6 +433,8 @@ func checkPermissionsSet(a *analysis) outcome {
 		}
 	}
 	switch {
+	case n == 0 && len(elsewhere) > 0:
+		return outcome{result: Unknown, settings: true, message: "the job token's access is set outside the pipeline files; confirm it is read-only by default (" + strings.Join(elsewhere, "; ") + ")"}
 	case n == 0:
 		return outcome{result: NA}
 	case len(fails) > 0:
@@ -400,8 +495,8 @@ func checkPullRequestTarget(a *analysis) outcome {
 	if len(bad) > 0 {
 		return outcome{result: Fail, message: "workflows run untrusted pull requests with secrets", evidence: bad}
 	}
-	if len(a.o.Pipelines) == 0 {
-		return outcome{result: NA}
+	if len(a.gitHubPipelines()) == 0 {
+		return outcome{result: NA, message: "no GitHub Actions workflows"}
 	}
 	return outcome{result: Pass, message: "no pull_request_target workflows"}
 }
@@ -423,18 +518,30 @@ func checkActionsPinned(a *analysis) outcome {
 		}
 	}
 	for _, j := range a.jobs {
+		if j.Pipeline.Platform != "github-actions" {
+			continue // task and step names elsewhere are not repository references
+		}
 		check(j.Calls, j.Pos)
 		for _, s := range j.Steps {
 			check(s.Uses, s.Pos)
 		}
 	}
+	for _, p := range a.o.Pipelines {
+		for _, inc := range p.Includes {
+			total++
+			if key := inc.Pos.File + " " + inc.Ref; !inc.Pinned && !seen[key] {
+				seen[key] = true
+				bad = append(bad, at(inc.Pos, "%s is not pinned to a commit SHA", inc.Ref))
+			}
+		}
+	}
 	switch {
 	case total == 0:
-		return outcome{result: NA, message: "no third-party actions"}
+		return outcome{result: NA, message: "no third-party actions, templates or libraries"}
 	case len(bad) > 0:
-		return outcome{result: Fail, message: fmt.Sprintf("%d action references are not pinned to a commit SHA", len(bad)), evidence: bad}
+		return outcome{result: Fail, message: fmt.Sprintf("%d action, template or library references are not pinned to a commit SHA", len(bad)), evidence: bad}
 	}
-	return outcome{result: Pass, message: fmt.Sprintf("all %d action references pinned by SHA", total)}
+	return outcome{result: Pass, message: fmt.Sprintf("all %d action, template or library references pinned by SHA", total)}
 }
 
 // Check runs the checks of the given controls on o and returns the
@@ -488,6 +595,11 @@ func checkImagesPinned(a *analysis) outcome {
 // injectionRE matches untrusted event data expanded into script text.
 var injectionRE = regexp.MustCompile(`\$\{\{[^}]*(github\.event\.(issue\.(title|body)|pull_request\.(title|body|head\.ref|head\.label|head\.repo\.default_branch)|comment\.body|review\.body|review_comment\.body|pages\.[^}]*page_name|commits[^}]*\.(message|author\.(email|name))|head_commit\.(message|author\.(email|name))|workflow_run\.(head_branch|head_commit\.(message|author\.(email|name))|display_title))|github\.head_ref)[^}]*\}\}`)
 
+// injectionOtherRE matches untrusted values that Azure Pipelines (macro
+// syntax) and Jenkins (Groovy string interpolation) paste into script text
+// before the shell runs it.
+var injectionOtherRE = regexp.MustCompile(`\$\((Build\.SourceBranch|Build\.SourceBranchName|Build\.SourceVersionMessage|Build\.RequestedFor|System\.PullRequest\.SourceBranch|System\.PullRequest\.SourceBranchName|System\.PullRequest\.PullRequestTitle)\)|\$\{\{\s*variables\[?'?\.?(Build\.SourceBranch|Build\.SourceBranchName|Build\.SourceVersionMessage|System\.PullRequest\.SourceBranch)|\$\{\s*env\.(CHANGE_TITLE|CHANGE_BRANCH|CHANGE_AUTHOR\w*|BRANCH_NAME|GIT_BRANCH|TAG_NAME)\s*\}`)
+
 func checkInjection(a *analysis) outcome {
 	var bad []Evidence
 	for _, j := range a.jobs {
@@ -495,6 +607,10 @@ func checkInjection(a *analysis) outcome {
 			for _, text := range []string{s.Run, s.With["script"]} {
 				if m := injectionRE.FindString(text); m != "" {
 					bad = append(bad, at(s.Pos, "%s", m))
+				} else if j.Pipeline.Platform != "github-actions" {
+					if m := injectionOtherRE.FindString(text); m != "" {
+						bad = append(bad, at(s.Pos, "%s", m))
+					}
 				}
 			}
 		}
@@ -545,7 +661,7 @@ func checkPRNeverPublishes(a *analysis) outcome {
 					continue
 				}
 				any = true
-				if a.runsOnPR(j) && !restricted(s.If) {
+				if a.runsOnPR(j) && !stepRestricted(s) {
 					bad = append(bad, at(s.Pos, "job %s: %s runs for pull requests", j.ID, r))
 				}
 				break
@@ -569,12 +685,40 @@ func checkNoStaticKeys(a *analysis) outcome {
 			bad = append(bad, at(p, "%s", m))
 		}
 	}
+	scanVars := func(text, jobText string, p Pos) {
+		for _, m := range staticKeyVarRE.FindAllStringSubmatch(text, -1) {
+			if m[1] != "" && assigned(jobText, m[1]) {
+				continue // set by the job itself, e.g. from a federated login
+			}
+			bad = append(bad, at(p, "%s", m[0]))
+		}
+	}
 	for _, p := range a.o.Pipelines {
 		scan(withLines(p.Env), p.Pos)
+		if p.Platform != "github-actions" {
+			scanVars(withLines(p.Env), "", p.Pos)
+		}
 	}
+	var settings []Evidence
 	for _, j := range a.jobs {
 		scan(withLines(j.Env), j.Pos)
+		other := j.Pipeline.Platform != "github-actions"
+		var jobText string
+		if other {
+			for _, s := range j.Steps {
+				jobText += stepText(s)
+			}
+			scanVars(withLines(j.Env), jobText, j.Pos)
+		}
 		for _, s := range j.Steps {
+			if other {
+				scanVars(stepText(s), jobText, s.Pos)
+			}
+			if c := serviceConnection(s); c != "" {
+				logins = true
+				settings = append(settings, at(s.Pos, "service connection %s", c))
+				continue
+			}
 			flagged := false
 			if isCloudLogin(s) {
 				logins = true
@@ -592,9 +736,11 @@ func checkNoStaticKeys(a *analysis) outcome {
 	}
 	switch {
 	case len(bad) > 0:
-		return outcome{result: Fail, message: "long-lived cloud keys stored as CI secrets", evidence: limit(bad)}
+		return outcome{result: Fail, message: "long-lived cloud keys stored as CI secrets", evidence: limit(dedupeEvidence(bad))}
 	case !logins:
 		return outcome{result: NA, message: "the pipeline does not log in to a cloud"}
+	case len(settings) > 0:
+		return outcome{result: Unknown, settings: true, message: "logins use service connections: confirm each uses workload identity federation (OIDC), not stored keys", evidence: limit(dedupeEvidence(settings))}
 	}
 	return outcome{result: Pass, message: "cloud logins use federation (OIDC); no stored cloud keys"}
 }
@@ -608,7 +754,7 @@ func checkCloudLoginOnPR(a *analysis) outcome {
 				continue
 			}
 			any = true
-			if a.runsOnPR(j) && !restricted(s.If) {
+			if a.runsOnPR(j) && !stepRestricted(s) {
 				bad = append(bad, at(s.Pos, "job %s logs in to the cloud on pull requests", j.ID))
 			}
 		}
@@ -635,16 +781,16 @@ func checkDeployIdentityPerEnv(a *analysis) outcome {
 			if !isCloudLogin(s) {
 				continue
 			}
-			role := ""
-			for _, k := range roleInputs {
-				if v := s.With[k]; v != "" {
-					role = v
-					break
-				}
-			}
+			role := loginRole(s)
 			// A ${{ vars.X }} or ${{ secrets.X }} in a job with an environment
-			// reads that environment's value, so it differs per environment.
-			if strings.Contains(role, "vars.") || strings.Contains(role, "secrets.") {
+			// reads that environment's value, so it differs per environment;
+			// so does a GitLab variable (environment scope) or an Azure
+			// variable (the environment's variable group).
+			envScoped := strings.Contains(role, "vars.") || strings.Contains(role, "secrets.")
+			if p := j.Pipeline.Platform; (p == "gitlab-ci" || p == "azure-pipelines") && strings.HasPrefix(role, "$") {
+				envScoped = true
+			}
+			if envScoped {
 				role = j.Environment + ":" + role
 			}
 			byEnv[j.Environment] = append(byEnv[j.Environment], role)
@@ -699,18 +845,29 @@ func checkSecretScan(a *analysis) outcome {
 	if out.result != Pass && out.result != Equivalent {
 		return out
 	}
+	hint := "set fetch-depth: 0"
 	for _, u := range a.uses("secrets") {
-		for _, s := range u.job.Steps {
+		j := u.job
+		switch j.Pipeline.Platform {
+		case "gitlab-ci":
+			if j.Env["GIT_DEPTH"] == "0" || (j.Env["GIT_DEPTH"] == "" && j.Pipeline.Env["GIT_DEPTH"] == "0") {
+				return out
+			}
+			hint = "set the job variable GIT_DEPTH: \"0\""
+		case "azure-pipelines":
+			hint = "set fetchDepth: 0 on the checkout step"
+		case "github-actions":
+		default:
+			return out // Jenkins: the clone depth is set in the job's SCM settings
+		}
+		for _, s := range j.Steps {
 			if isCheckout(s) && s.With["fetch-depth"] == "0" {
 				return out
 			}
 		}
-		if u.job.Pipeline.Platform != "github-actions" {
-			return out // other platforms: history depth is a settings matter
-		}
 	}
 	out.result = Partial
-	out.message += "; the checkout is shallow, so only the latest commit is scanned (set fetch-depth: 0)"
+	out.message += "; the checkout is shallow, so only the latest commit is scanned (" + hint + ")"
 	return out
 }
 
@@ -1184,8 +1341,44 @@ func checkApprovals(a *analysis) outcome {
 	if len(envs) > 1 {
 		later = envs[1:]
 	}
+	// Approvals written in the pipeline (Jenkins input steps).
+	inFile, missing := []Evidence{}, []Evidence{}
+	settings := false
+	for _, j := range deploys {
+		if !contains(later, j.Environment) {
+			continue
+		}
+		switch {
+		case j.Approval != "":
+			inFile = append(inFile, at(j.Pos, "%s: %s", j.Environment, j.Approval))
+		case j.Pipeline.Platform == "jenkins":
+			missing = append(missing, at(j.Pos, "job %s deploys to %s with no input step", j.ID, j.Environment))
+		default:
+			settings = true
+		}
+	}
+	switch {
+	case len(missing) > 0:
+		return outcome{result: Fail, message: "no approval before deploying to: " + strings.Join(later, ", "), evidence: missing}
+	case !settings && len(inFile) > 0:
+		return outcome{result: Pass, message: "a named approver group approves each later environment", evidence: inFile}
+	}
+	where := map[string]string{
+		"github-actions":  "confirm required reviewers on",
+		"gitlab-ci":       "confirm protected environments with approval rules on",
+		"azure-pipelines": "confirm approvals and checks on the environments",
+	}
+	var msgs []string
+	for _, pl := range a.platforms() {
+		if w := where[pl]; w != "" {
+			msgs = append(msgs, w)
+		}
+	}
+	if len(msgs) == 0 {
+		msgs = []string{"confirm approvals on"}
+	}
 	return outcome{result: Unknown, settings: true,
-		message: "confirm required reviewers on: " + strings.Join(later, ", ")}
+		message: strings.Join(msgs, "; ") + ": " + strings.Join(later, ", "), evidence: inFile}
 }
 
 func checkSmokeTests(a *analysis) outcome {
@@ -1249,13 +1442,19 @@ func checkDeployConcurrency(a *analysis) outcome {
 	if len(envJobs) == 0 {
 		return outcome{result: NA, message: "no environment deploys"}
 	}
-	var bad []Evidence
+	var bad, azure []Evidence
 	for _, j := range envJobs {
-		if !j.Concurrency && !j.Pipeline.Concurrency {
+		switch {
+		case j.Concurrency || j.Pipeline.Concurrency:
+		case j.Pipeline.Platform == "azure-pipelines":
+			azure = append(azure, at(j.Pos, "%s", j.Environment))
+		default:
 			bad = append(bad, at(j.Pos, "job %s (%s) has no concurrency group", j.ID, j.Environment))
 		}
 	}
 	switch {
+	case len(bad) == 0 && len(azure) > 0:
+		return outcome{result: Unknown, settings: true, message: "confirm an exclusive lock check on the environments", evidence: azure}
 	case len(bad) == 0:
 		return outcome{result: Pass, message: "deploys are serialised per environment"}
 	case len(bad) == len(envJobs):
@@ -1265,15 +1464,31 @@ func checkDeployConcurrency(a *analysis) outcome {
 }
 
 var kubeSecretRE = regexp.MustCompile(`(?i)secrets\.\w*(KUBECONFIG|KUBE_CONFIG|K8S_TOKEN|KUBE_TOKEN|CLUSTER_TOKEN|K8S_CONFIG)\w*`)
-var kubeOIDCRE = regexp.MustCompile(`aws\s+eks\s+update-kubeconfig|azure/aks-set-context|get-gke-credentials|gcloud\s+container\s+clusters\s+get-credentials`)
+var kubeOIDCRE = regexp.MustCompile(`aws\s+eks\s+update-kubeconfig|azure/aks-set-context|get-gke-credentials|gcloud\s+container\s+clusters\s+get-credentials|az\s+aks\s+get-credentials|kubectl\s+config\s+use-context\s+[\w./-]+:[\w.-]+|azureSubscriptionEndpoint`)
+
+// kubeVarRE finds cluster credentials kept as CI variables or Jenkins
+// credentials; kubeConnRE an Azure Kubernetes service connection, whose
+// kind (kubeconfig, service account or Azure login) is a setting.
+var kubeVarRE = regexp.MustCompile(`\$\{?\(?(KUBE_CONFIG|K8S_CONFIG|K8S_TOKEN|KUBE_TOKEN|CLUSTER_TOKEN|KUBECONFIG_\w+)\b|kubeconfigFile\s*\(|withKubeConfig\s*\(|kubeconfigContent\s*\(`)
+var kubeConnRE = regexp.MustCompile(`(?m)^kubernetesServiceConnection: \S`)
 
 func checkClusterCredentials(a *analysis) outcome {
 	kube := false
 	gitops := false
-	var bad, oidc []Evidence
+	var bad, oidc, conn []Evidence
 	for _, j := range a.jobs {
 		for _, s := range j.AllSteps() {
 			text := stepText(s)
+			if j.Pipeline.Platform != "github-actions" {
+				if m := kubeVarRE.FindString(text); m != "" {
+					kube = true
+					bad = append(bad, at(s.Pos, "%s", m))
+				}
+				if kubeConnRE.MatchString(withLines(s.With)) {
+					kube = true
+					conn = append(conn, at(s.Pos, "service connection %s", s.With["kubernetesServiceConnection"]))
+				}
+			}
 			for _, u := range s.Tools {
 				switch u.Tool {
 				case "kubectl", "helm":
@@ -1298,8 +1513,10 @@ func checkClusterCredentials(a *analysis) outcome {
 		return outcome{result: Fail, message: "cluster credentials stored as CI secrets", evidence: dedupeEvidence(bad)}
 	case gitops:
 		return outcome{result: Pass, message: "GitOps: the cluster pulls, the pipeline holds no cluster credentials"}
-	case len(oidc) > 0:
+	case len(oidc) > 0 && len(conn) == 0:
 		return outcome{result: Pass, message: "cluster access comes from a short-lived cloud login", evidence: oidc}
+	case len(conn) > 0:
+		return outcome{result: Unknown, settings: true, message: "confirm the Kubernetes service connections use an Azure login, not a stored kubeconfig or token", evidence: conn}
 	}
 	return outcome{result: Unknown, message: "cannot tell where the cluster credentials come from"}
 }

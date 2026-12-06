@@ -388,7 +388,7 @@ tools:
   - id: kubectl
     title: kubectl
     match:
-      - pattern: '\bkubectl\s+(apply|set\s+image|rollout|replace|create)\b'
+      - pattern: '\bkubectl\b(\s+-[-\w]+(=\S+|\s+[^-\s]\S*)?)*\s+(apply|set\s+image|rollout|replace|create)\b'
         roles: [deploy]
       - action: azure/k8s-deploy
         roles: [deploy]
@@ -437,3 +437,60 @@ tools:
         roles: [smoke]
       - pattern: '\bnewman\s+run\b|\bk6\s+run\b|\bplaywright\s+test\b'
         roles: [smoke]
+
+  # ---- GitLab security templates and CI/CD components ----
+  # Their findings go to the merge request and the security dashboard; a
+  # security policy (a GitLab setting), not the job, decides whether they
+  # block a merge.
+  - id: gitlab-secret-detection
+    title: GitLab Secret Detection
+    gate: { mode: settings }
+    match:
+      - action: gitlab-template:Jobs/Secret-Detection.gitlab-ci.yml
+        roles: [secrets]
+      - action: gitlab-template:Security/Secret-Detection.gitlab-ci.yml
+        roles: [secrets]
+      - action: gitlab-component:components/secret-detection/secret-detection
+        roles: [secrets]
+  - id: gitlab-sast
+    title: GitLab SAST
+    gate: { mode: settings }
+    match:
+      - action: gitlab-template:Jobs/SAST.gitlab-ci.yml
+        roles: [sast]
+      - action: gitlab-template:Security/SAST.gitlab-ci.yml
+        roles: [sast]
+      - action: gitlab-component:components/sast/sast
+        roles: [sast]
+  - id: gitlab-iac-sast
+    title: GitLab IaC scanning
+    gate: { mode: settings }
+    match:
+      - action: gitlab-template:Jobs/SAST-IaC.gitlab-ci.yml
+        roles: [iac]
+      - action: gitlab-template:Security/SAST-IaC.gitlab-ci.yml
+        roles: [iac]
+      - action: gitlab-component:components/sast/iac-sast
+        roles: [iac]
+  - id: gitlab-dependency-scanning
+    title: GitLab Dependency Scanning
+    gate: { mode: settings }
+    match:
+      - action: gitlab-template:Jobs/Dependency-Scanning.gitlab-ci.yml
+        roles: [sca]
+      - action: gitlab-template:Security/Dependency-Scanning.gitlab-ci.yml
+        roles: [sca]
+      - action: gitlab-component:components/dependency-scanning/main
+        roles: [sca]
+      - action: gitlab-component:components/dependency-scanning/dependency-scanning
+        roles: [sca]
+  - id: gitlab-container-scanning
+    title: GitLab Container Scanning
+    gate: { mode: settings }
+    match:
+      - action: gitlab-template:Jobs/Container-Scanning.gitlab-ci.yml
+        roles: [image-scan]
+      - action: gitlab-template:Security/Container-Scanning.gitlab-ci.yml
+        roles: [image-scan]
+      - action: gitlab-component:components/container-scanning/container-scanning
+        roles: [image-scan]
