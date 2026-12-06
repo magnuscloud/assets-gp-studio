@@ -86,7 +86,7 @@ export default function Architecture({ pipeline, text }: { pipeline: Pipeline; t
           <h2>Pipeline architecture: {p.Project}</h2>
           <p className="muted">
             {p.CI.Title} · {p.Language.Title} ({p.Runtime.Name} {p.Runtime.Version}) · {p.Cloud.Title}. Pull requests run every gate;
-            only pushes to <code>{p.DefaultBranch}</code> publish and sign.
+            only pushes to <code>{p.DefaultBranch}</code> publish{p.Artifacts.some((x) => x.Name === "Signature") ? " and sign" : ""}.
           </p>
           <p className="arch-note">
             GP Studio needs no cloud access: it only writes files into your repository. {(p.Identities ?? []).length > 0
