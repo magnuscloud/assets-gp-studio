@@ -31,13 +31,16 @@ func SafeJoin(root, rel string) (string, error) {
 	if err := checkRelPath(rel); err != nil {
 		return "", err
 	}
-	realRoot, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return "", fmt.Errorf("repository directory: %w", err)
-	}
-	realRoot, err = filepath.Abs(realRoot)
+	// Absolute first, then resolve: EvalSymlinks then treats the root exactly
+	// as it treats the existing ancestor below (on Windows it also expands
+	// 8.3 short names such as RUNNER~1, which must happen to both or neither).
+	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return "", err
+	}
+	realRoot, err := filepath.EvalSymlinks(absRoot)
+	if err != nil {
+		return "", fmt.Errorf("repository directory: %w", err)
 	}
 	target := filepath.Join(realRoot, filepath.FromSlash(rel))
 
