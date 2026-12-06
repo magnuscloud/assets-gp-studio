@@ -1,14 +1,14 @@
-# SecureFlow: Project Spec
+# GP Studio: Project Spec
 
 Handoff from a design discussion. Read this fully before writing code. Items marked **DECIDED** are settled; items marked **OPEN** need confirmation from the owner before you build on them.
 
 ## 1. What this is
 
-SecureFlow is a reusable DevSecOps asset for client engagements (owner works at Deloitte India). It **generates secure CI/CD pipeline templates** into an engineer's repo: pipeline files, policy config, and supporting setup (OIDC role, signing, SBOM).
+GP Studio (Golden Path Studio) is a reusable DevSecOps asset for client engagements (owner works at Deloitte India). It **generates secure CI/CD pipeline templates** into an engineer's repo: pipeline files, policy config, and supporting setup (OIDC role, signing, SBOM).
 
 It is a **cross-platform CLI with an optional local web UI**. It is not a hosted service. Nothing is sent off the user's machine.
 
-Name status: **DECIDED (2026-12-06, owner): GP Studio**, tagline *"The golden path to secure delivery."* (see the decisions log). SecureFlow was the working name and the code still uses it until the rename is done. Still to do before client use: trademark/npm/PyPI/GitHub conflict check and Deloitte naming rules. Alternatives considered: SecureFlow, Golden Path Studio, Sentrail, Gildway, Pathora, PipelineForge, GoldenPath Generator, SecureScaffold. Keep the name in one place (a constant / one config file) so it is easy to rename.
+Name status: **DECIDED (2026-12-06, owner): GP Studio**, tagline *"The golden path to secure delivery."* (see the decisions log). SecureFlow was the working name; the code was renamed on 2026-12-06, and older projects with SecureFlow files still load (see the decisions log). Still to do before client use: trademark/npm/PyPI/GitHub conflict check and Deloitte naming rules. Alternatives considered: SecureFlow, Golden Path Studio, Sentrail, Gildway, Pathora, PipelineForge, GoldenPath Generator, SecureScaffold. The name lives in one place, `internal/brand/brand.go`, so it is easy to rename.
 
 ## 2. Goals and non-goals
 
@@ -36,7 +36,7 @@ Non-goals (for now)
 | Reporting | Consolidated findings summary (HTML) |
 
 User inputs: CI system, language/runtime, repo location, container registry, target environments, severity thresholds, SBOM/signing on/off.
-Outputs: generated pipeline files, `.secureflow/policy.yaml`, `.secureflow/aws-permissions.md` (what the OIDC role, registry and signing key must provide; no infrastructure code), next-step instructions.
+Outputs: generated pipeline files, `.gpstudio/policy.yaml`, `.gpstudio/aws-permissions.md` (what the OIDC role, registry and signing key must provide; no infrastructure code), next-step instructions.
 
 **DECIDED (2026-12-04, owner):** CI systems: GitHub Actions, GitLab CI, Azure DevOps Pipelines, Jenkins. Deploy targets (AWS): EC2, Lambda, ECS, EKS. Languages for v1: Java (Maven) and Node; more later.
 
@@ -47,10 +47,10 @@ Delivered in milestones (see section 8); each milestone works end to end with go
 ## 4. Architecture
 
 ```
-secureflow (single binary)
+gpstudio (single binary)
 ├── engine/      template rendering, JSON-Schema validation, policy checks, diff
 ├── cli/         init, validate, upgrade, report, ui
-├── server/      HTTP server bound to 127.0.0.1 (started by `secureflow ui`)
+├── server/      HTTP server bound to 127.0.0.1 (started by `gpstudio ui`)
 ├── web/         built frontend, embedded in the binary
 └── templates/   versioned template set + schemas (separate dir, versioned)
 ```
@@ -58,18 +58,18 @@ secureflow (single binary)
 Rules
 - **One engine.** CLI, local UI, and any future plugin are thin front ends over `engine/`. No generation logic in front ends.
 - **Schema-driven.** Each template ships a JSON Schema. The CLI wizard and the UI forms are generated from it. Do not hand-build forms.
-- **Versioned templates.** Generated files record the template version (header comment + `.secureflow/lock` file). `secureflow upgrade` shows a diff between the recorded version and the latest.
+- **Versioned templates.** Generated files record the template version (header comment + `.gpstudio/lock` file). `gpstudio upgrade` shows a diff between the recorded version and the latest.
 - **Embed the frontend** into the binary so the user installs one file.
 
 ## 5. CLI behaviour
 
 Commands
-- `secureflow init`: interactive wizard (arrow-key prompts) when flags are missing; fully non-interactive with flags or a config file (`--yes`, `--config secureflow.yaml`).
-- `secureflow init --dry-run`: print the file tree and a diff, write nothing.
-- `secureflow validate`: check an existing pipeline against the standard.
-- `secureflow upgrade`: move to a newer template version, showing a diff.
-- `secureflow report`: produce an HTML summary of findings.
-- `secureflow ui`: start the local web UI and open the browser.
+- `gpstudio init`: interactive wizard (arrow-key prompts) when flags are missing; fully non-interactive with flags or a config file (`--yes`, `--config gpstudio.yaml`).
+- `gpstudio init --dry-run`: print the file tree and a diff, write nothing.
+- `gpstudio validate`: check an existing pipeline against the standard.
+- `gpstudio upgrade`: move to a newer template version, showing a diff.
+- `gpstudio report`: produce an HTML summary of findings.
+- `gpstudio ui`: start the local web UI and open the browser.
 
 Wizard example
 ```
@@ -79,14 +79,14 @@ Wizard example
 ? Registry:         ECR
 ? Fail build on:    High and above
 ? Generate SBOM:    Yes
-Preview: + .github/workflows/secureflow-build.yml
-         + .secureflow/policy.yaml
+Preview: + .github/workflows/gpstudio-ci.yml
+         + .gpstudio/policy.yaml
 Apply? (Y/n)
 ```
 
 ## 6. Local web UI
 
-`secureflow ui` picks a free port, starts a server, opens the browser.
+`gpstudio ui` picks a free port, starts a server, opens the browser.
 
 Screens
 1. Project: choose repo folder; auto-detect language, CI system, existing pipelines.
@@ -119,7 +119,7 @@ API (local only): `GET /schema`, `POST /preview`, `POST /apply`.
 2. Templates: GitHub Actions (Java/Maven), then Node, then one Jenkins template. Each with a JSON Schema and defaults.
 3. CLI: `init` (flags + wizard), `--dry-run` with diff.
 4. `validate` and `upgrade` with template version tracking.
-5. `secureflow ui`: server, token auth, `/schema` `/preview` `/apply`, minimal frontend.
+5. `gpstudio ui`: server, token auth, `/schema` `/preview` `/apply`, minimal frontend.
 6. Polish: update check, HTML `report`, packaging/release.
 
 Do step 1 and 2 first and show the owner generated output before building the UI.
@@ -144,11 +144,13 @@ Do step 1 and 2 first and show the owner generated output before building the UI
 3. Which CI systems and languages the first clients use (drives template order).
 4. Where the repo will live (approved GitHub Enterprise?) and how releases will be distributed.
 5. Which scanners to standardize on (e.g. Semgrep vs CodeQL for SAST, Trivy vs Grype for images).
-6. **DECIDED (2026-12-05, owner):** SecureFlow generates no Terraform or other infrastructure code. See the decisions log.
+6. **DECIDED (2026-12-05, owner):** GP Studio generates no Terraform or other infrastructure code. See the decisions log.
 7. **OPEN (2026-12-05):** Candidate stage details. Recommended defaults: candidate repository separate from the release repository (e.g. `<name>-candidate`, or an Artifactory `-candidate` repo); dev smoke test = HTTP health-check URL with an optional test command; CD starts automatically after CI promotes, with GitHub environment approvals before INT and before PROD.
 8. **OPEN (2026-12-05):** Build order for the targets. Recommended: ECS, then EKS (Argo CD, Flux), then zip packages with Lambda, EC2 and AMI, then static sites.
 
 ## 12. Decisions log
+
+Entries use the current names (`gpstudio`, `.gpstudio/`, `GPSTUDIO_*`), including those written before the 2026-12-06 rename; that entry lists the SecureFlow names that are still read.
 
 2026-12-04 (owner)
 - Go confirmed; React + rjsf frontend embedded in the binary.
@@ -184,7 +186,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - The view is generated by the engine from the same pipeline model that renders the files, so it cannot drift from the output.
 - It shows: CI and CD stages in order, tools and pinned versions, quality gates and thresholds, artifacts and how they are handed over (by digest), signing/verification points, identities and permissions per stage, environments, approvals and promotion, and the files to be generated.
 - CLI: text diagram in the terminal; `--arch-out` writes Mermaid/HTML. UI: rendered diagram (Mermaid bundled in the binary, works offline).
-- Optionally written to `.secureflow/architecture.md` (Mermaid renders natively on GitHub, GitLab and Azure DevOps).
+- Optionally written to `.gpstudio/architecture.md` (Mermaid renders natively on GitHub, GitLab and Azure DevOps).
 - Flow: options -> architecture (confirm) -> file tree + diff -> apply. Golden tests cover the architecture output too.
 
 2026-12-04: Milestone A notes
@@ -194,11 +196,11 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - **To verify on a real account:** ECR `IMMUTABLE_WITH_EXCLUSION` for Cosign's `sha256-*` tags; Terraform has not been run (`terraform validate` not yet executed).
 
 2026-12-04 (owner): local UI built ahead of milestone B
-- `secureflow ui` serves the embedded React app on 127.0.0.1 (random port), with a 32-byte one-time token passed in the URL fragment and sent as a custom header. Also enforced: Host check (DNS rebinding), Origin check, JSON-only POSTs, 1 MiB body limit, strict CSP (no eval), no CORS.
+- `gpstudio ui` serves the embedded React app on 127.0.0.1 (random port), with a 32-byte one-time token passed in the URL fragment and sent as a custom header. Also enforced: Host check (DNS rebinding), Origin check, JSON-only POSTs, 1 MiB body limit, strict CSP (no eval), no CORS.
 - The repo directory is fixed when the UI starts (`--dir`); the browser cannot choose arbitrary paths. Apply regenerates files on the server from the config; it never writes paths or content sent by the browser.
 - Forms are generated from the merged JSON Schema (rjsf). The server's engine is the only validator; the form uses a CSP-safe matcher instead of compiling schemas at runtime.
-- The UI draws the architecture natively from the pipeline model (clickable job cards with tools, gates, permissions and identities), plus the CLI text view; `.secureflow/architecture.md` keeps the Mermaid diagram for repos.
-- Apply also writes `secureflow.yaml`, so `secureflow init` reproduces the same output.
+- The UI draws the architecture natively from the pipeline model (clickable job cards with tools, gates, permissions and identities), plus the CLI text view; `.gpstudio/architecture.md` keeps the Mermaid diagram for repos.
+- Apply also writes `gpstudio.yaml`, so `gpstudio init` reproduces the same output.
 - Not yet in the UI: creating a branch and commit, and the Report screen.
 
 2026-12-05 (owner request; design to be confirmed): customer registries and image mirrors
@@ -216,13 +218,13 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 
 2026-12-05 (owner): settings on the home page, saved locally
 - The UI's first page holds every project setting (the schema-generated form; the old separate Project and Options steps are merged). Steps are now Project → Architecture → Files → Apply.
-- A Save button (and Ctrl+S) writes the settings to `<project folder>/secureflow.yaml`, the same file `init` reads. Incomplete settings can be saved; only a valid project name is needed (it names the folder). What is still missing is listed and blocks only generation.
+- A Save button (and Ctrl+S) writes the settings to `<project folder>/gpstudio.yaml`, the same file `init` reads. Incomplete settings can be saved; only a valid project name is needed (it names the folder). What is still missing is listed and blocks only generation.
 - A "Saved projects" picker lists project folders with saved settings and reopens them. The page shows unsaved changes and warns before leaving with them.
 - API: `GET /api/projects`, `POST /api/load {name}`, `POST /api/save {config}`. The browser sends only a project name, never a path; names are validated and symlinked folders refused.
 - Browser edition: settings are saved in the browser's local storage.
 
 2026-12-05 (owner): Node.js launcher for locked-down Windows laptops
-- Application-control policies can block a locally built `secureflow.exe` and `go run`, while allowing the signed `node.exe`. `node secureflow.cjs <command>` builds `cmd/secureflow-node` to WebAssembly (`dist-node/`, git-ignored) and runs it in Node.
+- Application-control policies can block a locally built `gpstudio.exe` and `go run`, while allowing the signed `node.exe`. `node gpstudio.cjs <command>` builds `cmd/gpstudio-node` to WebAssembly (`dist-node/`, git-ignored) and runs it in Node.
 - For `ui`, Node only listens on 127.0.0.1 and passes each request to the existing `server` handler, so the token, Host/Origin checks, headers, body limit and guarded writes are the same code as the binary. No generation logic in JavaScript.
 - Go's js/wasm port uses POSIX paths; on Windows the launcher maps `C:\x` to `/C:/x` for Go and back for Node's file calls.
 
@@ -231,9 +233,9 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - Settings are asked one section at a time (Project, Build, Cloud and registry, Image mirror, Security gates), then a Review page lists every value with Edit links. Pages are built from the schema's top-level sections, so new modules need no UI changes; a section no page claims gets an "Other" page.
 - Next saves (once the project has a valid name) and checks the section; it moves on only when that section has nothing to fix.
 - Every field has a default, except values only the engineer can know (project name, GitHub repository, Harbor/registry host and path). Those carry a schema `examples` value shown as a hint, never filled in, so a pipeline never trusts an example repository. New defaults: `language.id` java-maven, `cloud.region` us-east-1.
-- Starting settings: `output/secureflow-defaults.yaml`, saved from the Review page without project-specific values (project name, CI repository, registry repository, image name). Only offered with the default per-project output folder. API: `GET/POST /api/defaults` (an empty config clears them). Saved projects now carry a summary and last-saved time.
+- Starting settings: `output/gpstudio-defaults.yaml`, saved from the Review page without project-specific values (project name, CI repository, registry repository, image name). Only offered with the default per-project output folder. API: `GET/POST /api/defaults` (an empty config clears them). Saved projects now carry a summary and last-saved time.
 - Autosave: once a project is saved, every change is saved about a second after editing stops, and leaving the project saves instead of discarding. The first save (Next or Save) and renames are explicit, so half-typed names never create folders. Settings are saved with defaults filled in, so the file lists every value.
-- The start page lists every project folder in the output folder, newest first, including folders generated before settings files were saved (recovered from `.secureflow/lock`: project name from the folder, module choices from the lock). Opening a project goes to its overview (Review) with an Edit link per section. `init` now writes `secureflow.yaml` alongside the generated files, as the UI's Apply already did.
+- The start page lists every project folder in the output folder, newest first, including folders generated before settings files were saved (recovered from `.gpstudio/lock`, or `.secureflow/lock` for older projects: project name from the folder, module choices from the lock). Opening a project goes to its overview (Review) with an Edit link per section. `init` now writes `secureflow.yaml` alongside the generated files, as the UI's Apply already did.
 
 2026-12-05 (owner): fixed UI port
 - The local UI listens on 127.0.0.1:8000 by default (binary and Node launcher), so the address stays the same between runs. If the port cannot be used, an interactive terminal is offered the next free port or can type another; without a terminal the tool stops and names a free port for `--port`. `--port 0` still picks any free port. The one-time token is unchanged, so a predictable port does not weaken access control.
@@ -243,7 +245,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 
 2026-12-05 (owner): optional repository and registry host
 - `ci.repository` is optional. Left blank, the AWS Terraform declares a required input `github_repository` (validated as owner/name, no default) and the OIDC trust subject reads it: `repo:${var.github_repository}:ref:refs/heads/<branch>`. Terraform cannot apply without it, so the role never trusts an open or guessed repository. The CI module names this input (`oidc.repository_key`, `repository_input`, `repository_hint` in module.yaml), so other CI systems can do the same.
-- Harbor and OCI `host` and `repository` are optional. Left blank, the publish job reads them from the CI variables `SECUREFLOW_REGISTRY_HOST` and `SECUREFLOW_REGISTRY_REPOSITORY` (listed in NEXT_STEPS). ECR's repository still defaults to the project name. The model carries `RegistryHostVar`, `RepositoryVar` and `CIRepositoryInput`; `EnvVar.Var` renders as a CI variable reference.
+- Harbor and OCI `host` and `repository` are optional. Left blank, the publish job reads them from the CI variables `GPSTUDIO_REGISTRY_HOST` and `GPSTUDIO_REGISTRY_REPOSITORY` (listed in NEXT_STEPS). ECR's repository still defaults to the project name. The model carries `RegistryHostVar`, `RepositoryVar` and `CIRepositoryInput`; `EnvVar.Var` renders as a CI variable reference.
 - Golden case `gha-node-harbor-blank` covers all of these left blank.
 
 2026-12-05 (owner): CI/CD layout, packages and deploy targets
@@ -273,8 +275,8 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - Open items: section 11, questions 6-8.
 
 2026-12-05 (owner): no infrastructure code
-- SecureFlow generates no Terraform files (or any other IaC). `infra/secureflow/aws-ci.tf` is gone; the options `cloud.create_oidc_provider` and `registry.create_repository` are retired (saved settings that still hold them load and generate; the values are ignored).
-- Instead, when the pipeline needs AWS access, `.secureflow/aws-permissions.md` lists what the owning IaC must provide: the GitHub OIDC provider, the CI role's trust policy (exact subject, no wildcards) and permissions policy as JSON, the ECR repository settings and the KMS signing key spec. Account IDs and key IDs appear as `<ACCOUNT_ID>` / `<KEY_ID>` placeholders.
+- GP Studio generates no Terraform files (or any other IaC). `infra/secureflow/aws-ci.tf` is gone; the options `cloud.create_oidc_provider` and `registry.create_repository` are retired (saved settings that still hold them load and generate; the values are ignored).
+- Instead, when the pipeline needs AWS access, `.gpstudio/aws-permissions.md` lists what the owning IaC must provide: the GitHub OIDC provider, the CI role's trust policy (exact subject, no wildcards) and permissions policy as JSON, the ECR repository settings and the KMS signing key spec. Account IDs and key IDs appear as `<ACCOUNT_ID>` / `<KEY_ID>` placeholders.
 - A blank `ci.repository` now shows `<owner>/<name>` in the trust policy to fill in (supersedes the Terraform `github_repository` input of the earlier entry).
 - Template set 0.3.0 (aws 0.2.0, ecr 0.2.0, github-actions 0.2.0).
 - Earlier entries that mention Terraform describe the 0.2.0 template set.
