@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<!--
+  Static wireframes for docs/design/ui-redesign.md. Not product code: no
+  scripts, no network, fake names only (SPEC section 9). Each <div class="screen">
+  is one screen; scripts/ or a browser can screenshot them one at a time.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GP Studio UI redesign: wireframes</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #fff; --ink: #1d2430; --muted: #5d6675; --line: #dde1e7;
+  --accent: #0b6e4f; --navy: #14213d; --fail: #b42318; --fail-bg: #fdecea;
+  --warn: #8a5300; --warn-bg: #fff4e0; --add: #e6f6ec; --info: #1d4ed8; --info-bg: #e9f0ff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; color: var(--ink);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #cfd4dc; padding: 24px; }
+.screen { width: 1280px; background: var(--bg); margin: 0 auto 40px; border: 1px solid #b8bec8; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.caption { width: 1280px; margin: 0 auto 8px; font-weight: 700; color: #333; }
+code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+h2 { margin: 0 0 4px; font-size: 20px; } h3 { margin: 0 0 6px; font-size: 15px; }
+h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+.top { display: flex; gap: 14px; align-items: center; background: var(--navy); color: #fff; padding: 10px 20px; }
+.brand { font-weight: 700; font-size: 16px; } .ver { font-size: 12px; opacity: .7; }
+.grow { flex: 1; }
+.pill { font-size: 12px; background: rgba(255,255,255,.12); padding: 4px 10px; border-radius: 12px; }
+.gnav { display: flex; gap: 4px; margin-left: 18px; }
+.gnav span { padding: 6px 12px; border-radius: 6px; opacity: .8; }
+.gnav span.cur { background: rgba(255,255,255,.16); opacity: 1; font-weight: 600; }
+.content { padding: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+.row { display: flex; gap: 16px; } .col { flex: 1; min-width: 0; }
+.btn { display: inline-block; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--line); background: #fff; font-weight: 500; }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+.btn.sm { padding: 4px 10px; font-size: 12px; }
+.link { color: var(--accent); text-decoration: underline; }
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; }
+th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.lvl { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.dots i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #d5d9e0; margin-right: 2px; }
+.dots i.on { background: var(--accent); }
+.bar { height: 8px; border-radius: 4px; background: #e6e9ee; overflow: hidden; width: 120px; display: inline-block; vertical-align: middle; }
+.bar b { display: block; height: 100%; background: var(--accent); }
+.bar.low b { background: #c2410c; } .bar.mid b { background: #ca8a04; }
+.tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #eef0f3; color: var(--muted); white-space: nowrap; }
+.tag.fail { background: var(--fail-bg); color: var(--fail); } .tag.warn { background: var(--warn-bg); color: var(--warn); }
+.tag.ok { background: var(--add); color: var(--accent); } .tag.info { background: var(--info-bg); color: var(--info); }
+.tag.crit { background: var(--fail); color: #fff; }
+.crumbs { padding: 12px 20px 0; color: var(--muted); }
+.repohead { display: flex; gap: 24px; align-items: center; padding: 10px 20px 0; }
+.repohead .name { font-size: 20px; font-weight: 700; }
+.stat { display: flex; flex-direction: column; } .stat b { font-size: 18px; } .stat span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.tabs { display: flex; gap: 2px; padding: 14px 20px 0; border-bottom: 1px solid var(--line); background: var(--bg); }
+.tab { padding: 9px 16px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.tab.cur { background: var(--panel); border-color: var(--line); color: var(--ink); font-weight: 600; margin-bottom: -1px; }
+.tab .n { font-size: 11px; background: var(--fail-bg); color: var(--fail); padding: 1px 7px; border-radius: 9px; }
+.tab .n.ok { background: var(--add); color: var(--accent); }
+.stepper { display: flex; gap: 4px; padding: 10px 0 14px; }
+.stp { padding: 6px 12px; border-radius: 16px; color: var(--muted); }
+.stp .num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; font-size: 11px; margin-right: 4px; }
+.stp.cur { background: var(--accent); color: #fff; } .stp.done { color: var(--accent); }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: #fff; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.callout { border-radius: 8px; padding: 12px 14px; background: var(--info-bg); color: #1e3a8a; }
+.callout.warn { background: var(--warn-bg); color: var(--warn); }
+.files li { list-style: none; display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 4px; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
+.files { padding: 0; margin: 0; } .files li.sel { background: var(--add); }
+.diff { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: #fff; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.diff div { padding: 1px 10px; white-space: pre; }
+.diff .h { background: var(--info-bg); color: var(--info); } .diff .a { background: var(--add); } .diff .d { background: var(--fail-bg); }
+.chk { display: inline-block; width: 15px; height: 15px; border: 1.5px solid #8a93a3; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
+.chk.on { background: var(--accent); border-color: var(--accent); position: relative; }
+.chk.on::after { content: "✓"; color: #fff; font-size: 11px; position: absolute; left: 2px; top: -2px; }
+.side { width: 220px; flex: none; }
+.side div { padding: 8px 12px; border-radius: 6px; color: var(--muted); }
+.side div.cur { background: var(--panel); border: 1px solid var(--line); color: var(--ink); font-weight: 600; }
+.foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.arrow { text-align: center; color: var(--muted); font-size: 22px; }
+.map td:nth-child(2) { color: var(--muted); text-align: center; width: 30px; }
+.note { position: relative; border: 2px dashed #e11d48; border-radius: 8px; }
+.note::before { content: attr(data-n); position: absolute; top: -12px; left: -12px; width: 24px; height: 24px; border-radius: 50%; background: #e11d48; color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<!-- ===================================================================== -->
+<p class="caption">1. Home: the repositories in this workspace</p>
+<div class="screen" id="home">
+  <div class="top">
+    <span class="brand">GP Studio</span><span class="ver">v0.12 · templates 0.11.0</span>
+    <span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span>
+    <span class="grow"></span>
+    <code class="pill">~/work/client-sandbox</code>
+    <span class="pill">🔒 Local only · nothing leaves this machine</span>
+  </div>
+  <div class="content">
+    <div class="row" style="align-items:flex-end;margin-bottom:16px">
+      <div class="col">
+        <h2>Repositories</h2>
+        <div class="muted">Pick a repository to see its gaps, fix them, move it to another CI system or generate a golden-path pipeline.</div>
+      </div>
+      <span class="btn">Assess all</span>
+      <span class="btn">+ Add repository</span>
+      <span class="btn primary">+ New pipeline</span>
+    </div>
+
+    <div class="panel" style="padding:0">
+      <table>
+        <tr><th style="padding-left:18px">Repository</th><th>CI system</th><th>Golden path level</th><th>Score</th><th>Coverage</th><th>Next step</th><th>Last assessed</th></tr>
+        <tr><td style="padding-left:18px"><b>payments-api</b><div class="small muted">Java · Maven · Dockerfile</div></td><td>GitHub Actions</td>
+          <td><span class="lvl"><span class="dots"><i></i><i></i><i></i></span>Below baseline</span></td>
+          <td><span class="bar low"><b style="width:41%"></b></span> 41</td><td>96%</td>
+          <td><span class="tag fail">5 controls block Level 1</span></td><td class="muted">today 10:12</td></tr>
+        <tr><td style="padding-left:18px"><b>orders-web</b><div class="small muted">Node.js · Dockerfile</div></td><td>GitLab CI</td>
+          <td><span class="lvl"><span class="dots"><i class="on"></i><i></i><i></i></span>Baseline</span></td>
+          <td><span class="bar mid"><b style="width:68%"></b></span> 68</td><td>81%</td>
+          <td><span class="tag warn">Migrate preview ready</span></td><td class="muted">yesterday</td></tr>
+        <tr><td style="padding-left:18px"><b>catalog-service</b> <span class="tag ok">GP Studio project</span><div class="small muted">Java · Maven · ECS</div></td><td>GitHub Actions</td>
+          <td><span class="lvl"><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i></span>Golden path</span></td>
+          <td><span class="bar"><b style="width:100%"></b></span> 100</td><td>100%</td>
+          <td><span class="tag info">Template update 0.10 → 0.11</span></td><td class="muted">3 Dec</td></tr>
+        <tr><td style="padding-left:18px"><b>legacy-batch</b><div class="small muted">Java · no Dockerfile</div></td><td>Jenkins</td>
+          <td><span class="muted">Not assessed</span></td><td class="muted">–</td><td class="muted">–</td>
+          <td><span class="tag">Jenkins reader not built yet</span></td><td class="muted">never</td></tr>
+        <tr><td style="padding-left:18px"><b>inventory-api</b> <span class="tag ok">GP Studio project</span><div class="small muted">Node.js · EKS · Argo CD</div></td><td>GitHub Actions</td>
+          <td><span class="lvl"><span class="dots"><i class="on"></i><i class="on"></i><i></i></span>Hardened</span></td>
+          <td><span class="bar"><b style="width:92%"></b></span> 92</td><td>100%</td>
+          <td><span class="tag warn">2 files edited by hand</span></td><td class="muted">1 Dec</td></tr>
+      </table>
+    </div>
+
+    <div class="row" style="margin-top:16px">
+      <div class="col card"><h4>Workspace</h4>5 repositories · 2 GP Studio projects · profile <code>standard</code><div class="small muted" style="margin-top:6px">Repositories are folders inside the workspace, or ones added with <code>gpstudio ui --add &lt;path&gt;</code>.</div></div>
+      <div class="col card"><h4>Start something new</h4><span class="link">New pipeline from a starter sample</span> · <span class="link">New pipeline from scratch</span><div class="small muted" style="margin-top:6px">Same wizard as today: Settings, Architecture, Files, Apply.</div></div>
+      <div class="col card"><h4>How the modules fit</h4><b>Assess</b> finds gaps → <b>Modernize</b> fixes them in place → <b>Migrate</b> moves to another CI system → <b>Generate</b> starts from the golden path.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<p class="caption">2. Repository · Assess tab (the front door for an existing pipeline)</p>
+<div class="screen" id="assess">
+  <div class="top">
+    <span class="brand">GP Studio</span>
+    <span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span>
+    <span class="grow"></span><span class="pill">🔒 Local only</span>
+  </div>
+  <div class="crumbs"><span class="link">Repositories</span> / payments-api</div>
+  <div class="repohead">
+    <span class="name">payments-api</span><span class="tag">GitHub Actions · 1 pipeline</span><span class="tag">profile: standard</span>
+    <span class="grow"></span>
+    <div class="stat"><b>Below baseline</b><span>Level</span></div>
+    <div class="stat"><b>41 / 100</b><span>Score</span></div>
+    <div class="stat"><b>96%</b><span>Coverage</span></div>
+    <span class="btn">Re-assess</span><span class="btn">Export ▾</span>
+  </div>
+  <div class="tabs">
+    <span class="tab cur">Assess <span class="n">16 gaps</span></span>
+    <span class="tab">Modernize <span class="n">11 fixes</span></span>
+    <span class="tab">Migrate</span>
+    <span class="tab">Generate</span>
+  </div>
+  <div class="content">
+    <div class="row">
+      <div class="col" style="flex:0 0 330px">
+        <div class="panel">
+          <h4>Path to the next level</h4>
+          <div style="margin-bottom:8px"><b>Level 1 Baseline</b> is blocked by 5 controls.</div>
+          <div class="small" style="line-height:1.9">
+            <span class="tag crit">critical</span> OIDC, no long-lived cloud keys<br>
+            <span class="tag crit">critical</span> Token permissions read-only<br>
+            <span class="tag fail">high</span> Actions pinned to a commit SHA<br>
+            <span class="tag fail">high</span> Secret scanning on full history<br>
+            <span class="tag fail">high</span> Scanners fail the build
+          </div>
+          <div class="foot" style="justify-content:flex-start"><span class="btn primary">Fix these 5 in Modernize →</span></div>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <h4>By category</h4>
+          <table class="small">
+            <tr><td>Pipeline integrity</td><td><span class="bar mid"><b style="width:53%"></b></span></td><td>53</td></tr>
+            <tr><td>Credentials</td><td><span class="bar low"><b style="width:12%"></b></span></td><td>12</td></tr>
+            <tr><td>Code security</td><td><span class="bar mid"><b style="width:59%"></b></span></td><td>59</td></tr>
+            <tr><td>Quality gates</td><td><span class="bar mid"><b style="width:63%"></b></span></td><td>63</td></tr>
+            <tr><td>Container</td><td><span class="bar mid"><b style="width:56%"></b></span></td><td>56</td></tr>
+            <tr><td>Supply chain</td><td><span class="bar low"><b style="width:2%"></b></span></td><td>0</td></tr>
+            <tr><td>Deploy</td><td><span class="bar low"><b style="width:2%"></b></span></td><td>0</td></tr>
+          </table>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <h4>Confirm by hand (3)</h4>
+          <div class="small muted">Live in GitHub settings, so files cannot show them: required reviewers on prod, branch protection on main, code scanning merge rule.</div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="panel">
+          <div class="row" style="align-items:center;margin-bottom:10px">
+            <h3 class="col" style="margin:0">Gaps</h3>
+            <span class="tag fail">Fail 12</span><span class="tag warn">Partial 4</span><span class="tag ok">Pass 13</span><span class="tag">Unknown 1</span><span class="tag">Accepted 1</span>
+          </div>
+          <table>
+            <tr><th>Control</th><th>Severity</th><th>Result</th><th>Where</th><th>Fix</th></tr>
+            <tr style="background:#fafbfc"><td><b>GP-CR-01</b> Cloud access by OIDC, no long-lived cloud keys<div class="small muted">Long-lived keys stored as CI secrets.</div></td><td><span class="tag crit">critical</span></td><td><span class="tag fail">fail</span></td><td class="mono">build.yml:30, :43</td><td><span class="tag info">replace-credential</span></td></tr>
+            <tr><td colspan="5" style="padding:0 10px 12px">
+              <div class="diff small"><div class="h">.github/workflows/build.yml:30</div><div>      - uses: aws-actions/configure-aws-credentials@v4</div><div class="d">          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}</div></div>
+              <div class="small" style="margin-top:6px"><b>Why:</b> a stolen key works from anywhere until someone rotates it. <b>Golden path:</b> OIDC role per job; trust policy in <code>.gpstudio/aws-permissions.md</code> for the IaC team. <span class="link">Fix in Modernize</span> · <span class="link">Accept risk…</span></div>
+            </td></tr>
+            <tr><td><b>GP-PI-01</b> Token permissions read-only by default</td><td><span class="tag crit">critical</span></td><td><span class="tag fail">fail</span></td><td class="mono">build.yml:1</td><td><span class="tag info">set</span></td></tr>
+            <tr><td><b>GP-PI-04</b> Third-party actions pinned to a commit SHA</td><td><span class="tag fail">high</span></td><td><span class="tag fail">fail</span></td><td class="mono">build.yml (7)</td><td><span class="tag info">pin</span></td></tr>
+            <tr><td><b>GP-CS-02</b> Static analysis (SAST)</td><td><span class="tag fail">high</span></td><td><span class="tag ok">equivalent</span></td><td class="mono">codeql.yml:22</td><td class="muted">CodeQL</td></tr>
+            <tr><td><b>GP-QG-01</b> Scanners fail the build</td><td><span class="tag fail">high</span></td><td><span class="tag warn">partial</span></td><td class="mono">build.yml:58</td><td><span class="tag info">set</span></td></tr>
+            <tr><td><b>GP-DP-01</b> Environments deployed in order</td><td><span class="tag fail">high</span></td><td><span class="tag fail">fail</span></td><td class="mono">deploy.yml</td><td><span class="tag info">adopt-module</span></td></tr>
+            <tr><td><b>GP-MT-01</b> Dependabot or Renovate</td><td><span class="tag">medium</span></td><td><span class="tag">accepted</span></td><td class="muted small">until 31 Mar 2027</td><td class="muted">platform-team</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<p class="caption">3. Repository · Modernize tab (patch in place, or adopt the golden path)</p>
+<div class="screen" id="modernize">
+  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
+  <div class="crumbs"><span class="link">Repositories</span> / payments-api</div>
+  <div class="repohead"><span class="name">payments-api</span><span class="tag">GitHub Actions</span><span class="grow"></span>
+    <div class="stat"><b>Below baseline → Hardened</b><span>Level if all selected fixes apply</span></div><div class="stat"><b>41 → 84</b><span>Score</span></div></div>
+  <div class="tabs"><span class="tab">Assess <span class="n">16 gaps</span></span><span class="tab cur">Modernize <span class="n">11 fixes</span></span><span class="tab">Migrate</span><span class="tab">Generate</span></div>
+  <div class="content">
+    <div class="row" style="margin-bottom:14px">
+      <div class="col card" style="border:2px solid var(--accent)"><h4>Recommended · Patch in place</h4><b>Keep your pipeline, fix the gaps.</b><div class="small muted">9 of 11 fixes can be patched into your files. 2 structural gaps need GP Studio modules.</div></div>
+      <div class="col card"><h4>Alternative · Adopt the golden path</h4><b>Generate a GP Studio pipeline alongside yours.</b><div class="small muted">Opens Generate with suggested settings (Java, ECR, ECS, dev → int → prod) and a side-by-side of old and new jobs.</div><div style="margin-top:8px"><span class="btn sm">Open in Generate →</span></div></div>
+    </div>
+    <div class="row">
+      <div class="col" style="flex:0 0 470px">
+        <div class="panel">
+          <h3>Fixes <span class="muted small">(select, review, apply)</span></h3>
+          <table class="small">
+            <tr><td><span class="chk on"></span><b>pin</b> 7 actions to commit SHAs</td><td><span class="tag fail">high</span></td><td class="muted">GP-PI-04</td></tr>
+            <tr style="background:var(--add)"><td><span class="chk on"></span><b>set</b> top-level <code>permissions: contents: read</code></td><td><span class="tag crit">critical</span></td><td class="muted">GP-PI-01</td></tr>
+            <tr><td><span class="chk on"></span><b>set</b> remove <code>|| true</code> after Trivy</td><td><span class="tag fail">high</span></td><td class="muted">GP-QG-01</td></tr>
+            <tr><td><span class="chk on"></span><b>add-step</b> Gitleaks on full history</td><td><span class="tag fail">high</span></td><td class="muted">GP-CS-01</td></tr>
+            <tr><td><span class="chk on"></span><b>replace-credential</b> OIDC login, drop static keys</td><td><span class="tag crit">critical</span></td><td class="muted">GP-CR-01</td></tr>
+            <tr><td><span class="chk on"></span><b>add-step</b> SBOM (Syft) + Cosign sign</td><td><span class="tag fail">high</span></td><td class="muted">GP-SC-01/03</td></tr>
+            <tr><td><span class="chk"></span><b>set</b> <code>persist-credentials: false</code></td><td><span class="tag">medium</span></td><td class="muted">GP-PI-07</td></tr>
+            <tr><td colspan="3" style="background:#fafbfc"><b>Needs a GP Studio module</b> (adopt-module)</td></tr>
+            <tr><td class="muted">Ordered environments with approvals</td><td><span class="tag fail">high</span></td><td class="muted">GP-DP-01/02</td></tr>
+            <tr><td colspan="3" style="background:#fafbfc"><b>Manual</b>: no safe automatic fix</td></tr>
+            <tr><td class="muted">Rotate the AWS keys once OIDC works</td><td><span class="tag crit">critical</span></td><td class="muted">GP-CR-01</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="col">
+        <div class="panel note" data-n="S">
+          <div class="row" style="align-items:center"><h3 class="col" style="margin:0">Review changes</h3><span class="muted small">2 files · 6 fixes selected · nothing is written until you apply</span></div>
+          <div class="row" style="margin-top:10px">
+            <ul class="files" style="flex:0 0 250px">
+              <li class="sel">.github/workflows/build.yml <span class="tag">changed</span></li>
+              <li>.gpstudio/aws-permissions.md <span class="tag ok">new</span></li>
+            </ul>
+            <div class="col diff">
+              <div class="h">@@ -1,6 +1,9 @@  GP-PI-01</div>
+              <div> name: build</div><div> on: [push, pull_request]</div>
+              <div class="a">+permissions:</div><div class="a">+  contents: read</div>
+              <div class="h">@@ -28,8 +31,10 @@  GP-CR-01, GP-PI-04</div>
+              <div class="d">-      - uses: aws-actions/configure-aws-credentials@v4</div>
+              <div class="a">+      - uses: aws-actions/configure-aws-credentials@e3dd6a4… # v4.0.2</div>
+              <div>        with:</div>
+              <div class="d">-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}</div>
+              <div class="d">-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}</div>
+              <div class="a">+          role-to-assume: ${{ vars.GPSTUDIO_AWS_ROLE_ARN }}</div>
+            </div>
+          </div>
+          <div class="foot"><span class="btn">Download patch</span><span class="btn primary">Review and apply 6 fixes</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<p class="caption">4. Repository · Migrate tab (move to another CI system)</p>
+<div class="screen" id="migrate">
+  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
+  <div class="crumbs"><span class="link">Repositories</span> / orders-web</div>
+  <div class="repohead"><span class="name">orders-web</span><span class="tag">GitLab CI</span><span class="grow"></span>
+    <div class="stat"><b>Baseline</b><span>Level</span></div><div class="stat"><b>81%</b><span>Automatic (coverage)</span></div></div>
+  <div class="tabs"><span class="tab">Assess <span class="n">7 gaps</span></span><span class="tab">Modernize <span class="n">5 fixes</span></span><span class="tab cur">Migrate</span><span class="tab">Generate</span></div>
+  <div class="content">
+    <div class="row" style="align-items:center;margin-bottom:14px">
+      <div class="card" style="flex:0 0 260px"><h4>From</h4><b>GitLab CI</b><div class="small muted">.gitlab-ci.yml + 2 local includes</div></div>
+      <div class="arrow">→</div>
+      <div class="card" style="flex:0 0 340px"><h4>To</h4>
+        <span class="btn sm primary">GitHub Actions</span> <span class="btn sm">Azure DevOps</span> <span class="btn sm" style="opacity:.5">Jenkins (later)</span></div>
+      <div class="col callout">Migrate maps what GP Studio understands into golden-path settings, then generates the new pipeline. The result is the golden path on the new platform, not a line-by-line copy. Your old files are kept until you remove them.</div>
+    </div>
+    <div class="row">
+      <div class="col" style="flex:0 0 560px">
+        <div class="panel">
+          <h3>Mapping</h3>
+          <table class="small map">
+            <tr><th>GitLab CI today</th><th></th><th>GitHub Actions (golden path)</th><th></th></tr>
+            <tr><td>build (npm ci, npm test)</td><td>→</td><td>ci / build-and-test</td><td><span class="tag ok">mapped</span></td></tr>
+            <tr><td>sast (Semgrep template)</td><td>→</td><td>ci / code-scan (Semgrep)</td><td><span class="tag ok">mapped</span></td></tr>
+            <tr><td>docker-build + push</td><td>→</td><td>ci / image, publish by digest</td><td><span class="tag ok">mapped</span></td></tr>
+            <tr><td>—</td><td>+</td><td>ci / sbom, sign, verify</td><td><span class="tag info">added</span></td></tr>
+            <tr><td>deploy-dev, deploy-prod (ECS)</td><td>→</td><td>cd / dev → int → prod</td><td><span class="tag ok">mapped</span></td></tr>
+            <tr><td>scripts/notify-teams.sh</td><td>?</td><td>—</td><td><span class="tag warn">manual</span></td></tr>
+            <tr><td>include: project: platform/ci-lib</td><td>?</td><td>— (not read, outside repo)</td><td><span class="tag">unknown</span></td></tr>
+            <tr><td>CI/CD variables (12)</td><td>→</td><td>repo + environment variables</td><td><span class="tag warn">list to recreate</span></td></tr>
+          </table>
+          <div class="callout warn small" style="margin-top:12px">2 items need you: a custom notification script and a remote include GP Studio cannot read. They are listed in <code>.gpstudio/MIGRATION.md</code>.</div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="panel">
+          <h3>Suggested settings <span class="muted small">(from what Assess read)</span></h3>
+          <table class="small">
+            <tr><td class="muted">Language</td><td>Node.js 22</td></tr>
+            <tr><td class="muted">Registry</td><td>Amazon ECR</td></tr>
+            <tr><td class="muted">Deploy</td><td>Amazon ECS · dev, int, prod</td></tr>
+            <tr><td class="muted">Scanners</td><td>Gitleaks, Semgrep, Trivy (kept: Semgrep)</td></tr>
+            <tr><td class="muted">Gate</td><td>fail on high</td></tr>
+          </table>
+          <div class="foot"><span class="btn">Edit settings in Generate</span><span class="btn primary">Preview files →</span></div>
+          <div class="small muted">Preview opens the same review-and-apply step as Generate and Modernize.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<p class="caption">5. Repository · Generate tab (today's wizard, unchanged inside the tab)</p>
+<div class="screen" id="generate">
+  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
+  <div class="crumbs"><span class="link">Repositories</span> / catalog-service</div>
+  <div class="repohead"><span class="name">catalog-service</span><span class="tag ok">GP Studio project</span><span class="tag">GitHub Actions</span><span class="grow"></span>
+    <div class="stat"><b>Golden path</b><span>Level</span></div><div class="stat"><b>100</b><span>Score</span></div><span class="tag info">Template update 0.10 → 0.11 available</span></div>
+  <div class="tabs"><span class="tab">Assess <span class="n ok">0 gaps</span></span><span class="tab">Modernize</span><span class="tab">Migrate</span><span class="tab cur">Generate</span></div>
+  <div class="content">
+    <div class="panel">
+      <div class="stepper"><span class="stp cur"><span class="num">1</span>Settings</span><span class="stp done"><span class="num">2</span>Architecture</span><span class="stp done"><span class="num">3</span>Files</span><span class="stp done"><span class="num">4</span>Apply</span>
+        <span class="grow"></span><span class="small muted" style="align-self:center">Saved · 10:31</span></div>
+      <div class="row">
+        <div class="side">
+          <div>Project</div><div>CI</div><div>Language</div><div class="cur">Registry</div><div>Security</div><div>Deploy</div><div>Review</div>
+        </div>
+        <div class="col">
+          <h3>Registry</h3>
+          <div class="muted small" style="margin-bottom:10px">Forms come from each template's JSON Schema, exactly as today.</div>
+          <div class="card" style="margin-bottom:10px"><b>Where images are published</b><div style="margin-top:6px"><span class="btn sm primary">Amazon ECR</span> <span class="btn sm">Artifactory</span> <span class="btn sm">Harbor</span></div></div>
+          <div class="card" style="margin-bottom:10px"><b>Repository name</b><div class="mono" style="margin-top:6px;border:1px solid var(--line);padding:6px 8px;border-radius:4px">catalog-service</div></div>
+          <div class="card"><b>Pull-through mirror</b> <span class="muted small">(optional)</span></div>
+          <div class="foot"><span class="btn">Back</span><span class="btn primary">Next: Security</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<p class="caption">6. Shared Review and Apply step (Generate, Modernize, Migrate)</p>
+<div class="screen" id="apply">
+  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span class="cur">Repositories</span><span>Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
+  <div class="crumbs"><span class="link">Repositories</span> / payments-api / Modernize / Apply</div>
+  <div class="content">
+    <div class="panel">
+      <h2>Apply 6 fixes to payments-api</h2>
+      <div class="muted">1 changed · 1 new · 0 edited by hand. Files are written only inside <code>~/work/client-sandbox/payments-api</code>.</div>
+      <div class="row" style="margin-top:14px">
+        <div class="col card">
+          <h4>What will be written</h4>
+          <ul class="files"><li>~ .github/workflows/build.yml <span class="tag">changed</span></li><li>+ .gpstudio/aws-permissions.md <span class="tag ok">new</span></li></ul>
+        </div>
+        <div class="col card">
+          <h4>Before you apply</h4>
+          <div style="line-height:2"><span class="chk on"></span>I reviewed the diff<br>
+          <span class="chk"></span>Overwrite files edited by hand <span class="muted small">(none here)</span><br>
+          <span class="chk on"></span>Create branch <code>gpstudio/modernize-2026-12-06</code> and commit</div>
+        </div>
+        <div class="col card">
+          <h4>After apply</h4>
+          <div class="small">1. Send <code>.gpstudio/aws-permissions.md</code> to the team that owns IAM (GP Studio never creates infrastructure).<br>2. Set <code>GPSTUDIO_AWS_ROLE_ARN</code>.<br>3. Push the branch and open a pull request.<br>4. Re-assess: expected level <b>Hardened</b>.</div>
+        </div>
+      </div>
+      <div class="foot"><span class="btn">Back to review</span><span class="btn primary">Apply 2 files</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<p class="caption">7. Settings: profiles, control catalogue, accepted risks, starting settings</p>
+<div class="screen" id="settings">
+  <div class="top"><span class="brand">GP Studio</span><span class="gnav"><span>Repositories</span><span class="cur">Settings</span><span>Guide</span></span><span class="grow"></span><span class="pill">🔒 Local only</span></div>
+  <div class="content">
+    <div class="row">
+      <div class="side">
+        <div class="cur">Control catalogue</div><div>Client profiles</div><div>Accepted risks</div><div>Starting settings</div><div>Workspace</div><div>About and privacy</div>
+      </div>
+      <div class="col panel">
+        <div class="row" style="align-items:center"><h2 class="col">Control catalogue <span class="muted small">35 controls · template set 0.11.0</span></h2>
+          <span class="muted small">Active profile:</span> <span class="btn sm">standard ▾</span></div>
+        <div class="muted small" style="margin:4px 0 12px">Read only. A client profile (YAML kept outside this repository) can turn controls off or change severity; it is chosen with <code>--profile</code> or here, never stored in the tool.</div>
+        <table class="small">
+          <tr><th>Id</th><th>Control</th><th>Category</th><th>Severity</th><th>Level</th><th>Profile</th><th>Fix kind</th></tr>
+          <tr><td class="mono">GP-PI-01</td><td>Token permissions read-only by default</td><td>Pipeline integrity</td><td><span class="tag crit">critical</span></td><td>1</td><td class="muted">–</td><td>set</td></tr>
+          <tr><td class="mono">GP-PI-04</td><td>Third-party actions pinned to a commit SHA</td><td>Pipeline integrity</td><td><span class="tag fail">high</span></td><td>1</td><td class="muted">–</td><td>pin</td></tr>
+          <tr><td class="mono">GP-CR-01</td><td>Cloud access by OIDC, no long-lived keys</td><td>Credentials</td><td><span class="tag crit">critical</span></td><td>1</td><td class="muted">–</td><td>replace-credential</td></tr>
+          <tr><td class="mono">GP-CS-01</td><td>Secret scanning on full history</td><td>Code security</td><td><span class="tag fail">high</span></td><td>1</td><td><span class="tag warn">client-x: off</span></td><td>add-step</td></tr>
+          <tr><td class="mono">GP-SC-03</td><td>Release artifact signed</td><td>Supply chain</td><td><span class="tag fail">high</span></td><td>2</td><td class="muted">–</td><td>add-step</td></tr>
+          <tr><td class="mono">GP-DP-01</td><td>Environments deployed in order</td><td>Deploy</td><td><span class="tag fail">high</span></td><td>3</td><td class="muted">–</td><td>adopt-module</td></tr>
+          <tr><td class="mono">GP-MT-01</td><td>Dependabot or Renovate</td><td>Maintenance</td><td><span class="tag">medium</span></td><td>3</td><td><span class="tag warn">client-x: low</span></td><td>set</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

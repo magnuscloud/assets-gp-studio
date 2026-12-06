@@ -1,0 +1,170 @@
+# Design: UI redesign for four modules
+
+Status: **proposal, 2026-12-06.** Nothing here is built. Wireframes are static HTML in [`ui-redesign/wireframes.html`](ui-redesign/wireframes.html) (open it in a browser; no scripts, no network, fake names only) with screenshots beside it. Section 10 lists the questions for the owner.
+
+Related: SPEC.md section 6 (local UI and its security rules), [`assess.md`](assess.md) (Assess design; section 7 "UI" and section 8 "How findings feed Modernize").
+
+## 1. Why change the UI
+
+Today the UI is one tool: a start page with saved projects and a four-step Generate wizard (Settings, Architecture, Files, Apply). The roadmap adds three modules: **Assess** (built in the CLI, phase 1), **Modernize** (Assess phase 4) and **Migrate** (later). Bolting three more wizards onto the start page would give four separate tools that each ask "which repository?" and each render their own diff.
+
+The four modules are one journey over one repository:
+
+```
+Assess  ──finds gaps──▶  Modernize  ──fixes them in place
+   │                        │
+   │                        └─(structural gaps)──▶ Generate (adopt the golden path)
+   └──reads the pipeline──▶ Migrate ──▶ Generate on another CI system
+```
+
+So the redesign makes the **repository** the main object and gives it four tabs.
+
+## 2. Principles
+
+1. **Repository first.** Home lists repositories. Every module works on the repository you opened; none asks for a path again.
+2. **Assess is the front door for existing pipelines; Generate is the clean-slate path.** Most users arrive with a pipeline already. The first thing they see is their level and their gaps. A repository with no pipeline opens on Generate.
+3. **One review-and-apply step.** Generate, Modernize and Migrate all end in the same component: file list, diff, hand-edit protection, writes limited to the repository folder, nothing written without confirmation. Built once, tested once.
+4. **Every gap links to its fix.** An Assess finding links to its Modernize fix (or the Generate settings page that closes it); a Modernize fix names the control it closes; the repository header shows the level you reach if the selected fixes apply.
+5. **Engine stays the brain.** The UI renders `Report`, fix plans and previews from the engine (CLAUDE.md: one engine, thin front ends). No scoring, mapping or patching in TypeScript.
+6. **Nothing new leaves the machine, and GP Studio still creates no infrastructure.** Same token, 127.0.0.1, Host/Origin checks. Modernize and Migrate can write the `aws-permissions.md` hand-off, never IaC.
+7. **Today's Generate flow keeps working at every phase** (section 9).
+
+## 3. Navigation
+
+```
+Top bar:  GP Studio  [Repositories] [Settings] [Guide]          <workspace path>  🔒 Local only
+
+#/repos                              Home: repository list (+ Add repository, + New pipeline)
+#/repo/<id>/assess                   Assess tab (default for a repo with a pipeline)
+#/repo/<id>/modernize                Modernize tab
+#/repo/<id>/migrate                  Migrate tab
+#/repo/<id>/generate[/<step>]        Generate tab: today's wizard (settings|architecture|files|apply)
+#/repo/<id>/<module>/apply           Shared review-and-apply step
+#/settings/<section>                 catalogue | profiles | risks | starting | workspace | about
+#/guide                              Today's "About"/how-it-works content, moved off Home
+```
+
+- Hash routes, so the embedded file server and the browser edition need no server routing, and Back/Forward and reload work. The launch link's `#token=` is read and removed before the router starts (as `initToken` does today).
+- `<id>` is the folder name relative to the workspace (validated by the server against its own list; the browser never sends a path).
+- Tabs carry a count badge (gaps, fixes). A tab whose module cannot run yet for this repository stays visible with a short reason (e.g. "Jenkins reader not built yet") rather than disappearing, so users learn the roadmap.
+- Repository header (shared by all tabs): name, CI system, profile, level, score, coverage, Re-assess, Export. On Modernize it shows the level and score *if the selected fixes apply*.
+
+## 4. Where repositories come from
+
+The browser may not choose arbitrary paths (SPEC section 6), so the server owns the list. The UI already has two modes:
+
+| Started as | Today | Proposed |
+|---|---|---|
+| `gpstudio ui --dir <repo>` | one repository | Workspace of one: opens straight on that repository (Home still exists, with one row). |
+| `gpstudio ui` (no `--dir`) | default output folder, one GP Studio project per subfolder | Workspace: every subfolder that is a GP Studio project **or** contains a git repository (depth 1), plus any added with `--add`. |
+| Browser edition (WebAssembly) | projects in the browser, files as a zip | Unchanged for Generate. Assess/Modernize on a folder the user picks with the File System Access API, read-only, later (assess.md section 7). |
+
+**Add repository** in the UI explains the CLI way (`gpstudio ui --add <path>`, which records the path in a workspace file) rather than taking a typed path. See open question 1.
+
+Each row shows: name, CI system, language, GP Studio project or not, level, score, coverage, a **next step** hint (blocked controls, template update available, files edited by hand, migrate preview ready) and when it was last assessed.
+
+## 5. Screens
+
+### 5.1 Home: repositories
+![Home](ui-redesign/home.png)
+
+Replaces today's start page. "+ New pipeline" is today's "+ New project" (same wizard, same starter samples). Today's hero text, feature cards, tips and roadmap move to **Guide**; the starting-settings note moves to Settings. Saved GP Studio projects appear as rows with a "GP Studio project" tag, so nothing a user had disappears.
+
+### 5.2 Assess tab
+![Assess](ui-redesign/assess.png)
+
+Renders the `gpstudio.assess/v1` JSON report (assess.md section 7): level, score, coverage; **path to the next level** (the controls that block it, with one button to fix them in Modernize); per-category bars; settings to confirm by hand; a gap table filterable by result, severity and category. Expanding a gap shows the evidence snippet (file and line), why it matters, the golden-path setting, and two actions: **Fix in Modernize** and **Accept risk…** (writes an entry to the exceptions file after a preview, see 5.6). Export offers JSON, and HTML/Markdown/SARIF once phase 2 adds them.
+
+A repository with no pipeline shows an empty state: "No pipeline found. Start one with Generate", and the tab order puts Generate first in that case.
+
+### 5.3 Modernize tab
+![Modernize](ui-redesign/modernize.png)
+
+Two paths, with the report's recommendation highlighted (assess.md section 8):
+- **Patch in place**: a list of fixes from the findings (`pin`, `set`, `add-step`, `replace-credential`), each with its control and severity, selected by default when it unblocks the next level. Selecting fixes updates the diff (shared panel, marked **S**) and the projected level and score. `adopt-module` gaps are listed as "needs a GP Studio module" with a link to Generate; `manual` ones are listed as text.
+- **Adopt the golden path**: opens Generate with the suggested settings filled in and a side-by-side of old and new jobs.
+
+"Download patch" gives a unified diff for teams that want to apply it through their own review.
+
+### 5.4 Migrate tab
+![Migrate](ui-redesign/migrate.png)
+
+From (detected platform) → To (platforms GP Studio can generate). A mapping table shows each source job and what it becomes: mapped, added (golden path extras), manual (custom scripts, plugins), unknown (includes outside the repository), and variables to recreate. Coverage from Assess is shown as "how much is automatic". Suggested settings come from the observed model; **Preview files** opens the shared review step. The result is the golden path on the new platform, not a line-by-line copy, and the old files stay until the user removes them. Manual items go to `.gpstudio/MIGRATION.md`.
+
+### 5.5 Generate tab
+![Generate](ui-redesign/generate.png)
+
+Today's wizard, moved inside the tab with no behaviour change: schema-generated forms, autosave, Architecture, Files, Apply. Two additions: it can open pre-filled with suggested settings from Assess, Modernize or Migrate, and the header shows when a template update is available (`gpstudio upgrade`).
+
+### 5.6 Shared review-and-apply step
+![Apply](ui-redesign/apply.png)
+
+One component (the **S** panel in Modernize, Files and Apply in Generate, Preview in Migrate). It shows the file list with today's statuses (new, changed, unchanged, edited by hand and kept, to remove), Content/Diff/Copy, the overwrite-edited option, and the next steps after writing. The server side is one apply path that takes a change set, so path checks, symlink refusal and hand-edit protection live in one place. Accepting a risk from Assess uses the same step to write the exceptions file.
+
+### 5.7 Settings
+![Settings](ui-redesign/settings.png)
+
+- **Control catalogue**: the 35 controls, read-only, with the active profile's changes marked.
+- **Client profiles**: choose the active profile for this session from files the user passed with `--profile` (decision 6: profiles live outside this repository and are never stored in the tool).
+- **Accepted risks**: the exceptions of the open repository, with owner and expiry; expired ones highlighted.
+- **Starting settings**: today's "use as starting settings" defaults.
+- **Workspace** and **About and privacy**.
+
+## 6. API changes (server and WebAssembly)
+
+All under `/api/`, same token and Host/Origin checks. Read-only endpoints write nothing.
+
+| Endpoint | Purpose | Writes |
+|---|---|---|
+| `GET /api/repos` | Workspace list with detection and cached assess summary | no |
+| `POST /api/assess {repo}` | The JSON report (assess phase 2) | no |
+| `POST /api/modernize/plan {repo, fixes[]}` | Selected fixes as a change set + projected level | no |
+| `POST /api/migrate/plan {repo, target}` | Mapping, suggested settings, change set | no |
+| `POST /api/preview`, `/api/apply` | Extended to take a change set from any module, not only Generate settings | apply only |
+| `GET /api/catalogue`, `GET /api/profiles` | Settings screens | no |
+
+Existing endpoints (`/schema`, `/projects`, `/load`, `/save`, `/defaults`, ...) stay as they are, so today's UI keeps working while the new shell is built.
+
+## 7. Front-end structure
+
+- `App.tsx` (650 lines today) is split: `Shell` (top bar, router), `Home`, `RepoView` (header + tabs), `generate/` (today's wizard state moved as is), `assess/`, `modernize/`, `migrate/`, `settings/`, and `shared/ReviewApply` (from today's `Files.tsx`, `CodeView.tsx`, `Review.tsx` and the apply view).
+- A small hash router written in place (no new dependency; SPEC asks to keep the frontend minimal).
+- Styles stay in `styles.css`, extended with the tags, bars and level dots used in the wireframes; still no external fonts or CDNs.
+
+## 8. Testing
+
+- Existing server tests unchanged; new ones: `/api/repos` lists only workspace folders and never follows links; `/api/assess`, `/api/modernize/plan`, `/api/migrate/plan` need the token and write nothing; apply of a Modernize change set refuses paths outside the repository and keeps hand edits.
+- Engine tests own the content (scores, fixes, mappings); the UI tests only render.
+- A Playwright screenshot check per screen, like today's UI checks, on the fixture repositories in `testdata/assess/`.
+
+## 9. Phased plan (Generate keeps working at every step)
+
+| Phase | Delivers | Generate impact | Depends on |
+|---|---|---|---|
+| **UI-0 Shell** | Router, top bar with Repositories/Settings/Guide, repository view with tabs where only Generate is live (others show "coming"), today's wizard moved into the Generate tab unchanged, `ReviewApply` extracted from Files/Apply, Guide page from today's About | Same wizard, new frame. `--dir` mode opens straight on the repository | nothing |
+| **UI-1 Assess** (= Assess phase 2 UI part) | `/api/assess`, Assess tab, level/score on Home, "Start golden path project from this" into Generate, Assess as default tab when a pipeline exists | Gains pre-filled settings | Assess phase 2 |
+| **UI-2 Workspace** | `GET /api/repos`, git repositories as well as GP Studio projects on Home, `--add`, cached summaries, next-step hints | none | UI-0 |
+| **UI-3 Settings** | Catalogue, profiles, accepted risks (writes exceptions via ReviewApply), starting settings moved | Starting settings move from Review page to Settings (link left on Review) | UI-1 |
+| **UI-4 Modernize** | Fix list, projected level, patch preview and apply, download patch, adopt path | Opened from Modernize with suggested settings | Assess phase 4 (patch generation) |
+| **UI-5 Migrate** | Target picker, mapping table, MIGRATION.md, preview via ReviewApply | Generates on the target platform | Milestone C renderers + Assess phase 3 readers per platform |
+
+UI-0 is pure front-end restructuring and can start now; it is the step that proves Generate is unchanged (same server tests, same screenshots of the four steps).
+
+## 10. Open questions for the owner
+
+Each has a recommendation; nothing below is built until answered.
+
+1. **Adding repositories outside the workspace.** Browsers may not pick paths. *Recommend:* `gpstudio ui --add <path>` (repeatable) records paths in a workspace file in the user's config folder; the UI's "Add repository" shows that command. Alternative: a server-side folder picker limited to the user's home folder (more convenient, but widens what the local server can read).
+2. **Where assess summaries are cached for Home.** Assess must not write into the repository. *Recommend:* level, score, coverage and timestamp only (no snippets) in the user's cache folder, keyed by repository path; Home offers Re-assess. Alternative: no cache, assess on open (simple, but Home shows nothing until each repo is opened).
+3. **"Assess all" on Home.** Decision 4 put portfolio mode after phase 2. *Recommend:* allow "Assess all" for the local workspace only (it is a loop over repositories), and keep portfolio reports (cross-repo export, trends) for later.
+4. **Default tab.** *Recommend:* Assess when a pipeline exists; Generate when none does or the repository is a GP Studio project with no gaps.
+5. **Branch and commit on apply.** SPEC section 6 lists "optionally create a branch and commit". *Recommend:* offer it in the shared apply step for Modernize and Migrate (`gpstudio/<module>-<date>`), off by default for Generate as today.
+6. **Migrate keeps or removes the old pipeline.** *Recommend:* keep the old files and list them in MIGRATION.md; removing them is the user's own pull request.
+7. **Names in the UI.** Today's "project" becomes "repository" in navigation and "GP Studio project" as a tag. *Recommend:* yes; CLI words (`gpstudio.yaml`, `init`) unchanged.
+
+## 11. Non-goals
+
+- No server-side or hosted UI, accounts or sharing; still a local tool.
+- No editing of pipeline files by hand in the UI (users edit in their editor; hand edits are detected and kept).
+- No infrastructure: Modernize's credential fix writes the `aws-permissions.md` hand-off, never IAM, Terraform or cluster changes.
+- No new frontend frameworks or component libraries.
