@@ -545,3 +545,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - **Owner decision (2026-12-06):** publish releases as GitHub Releases of this repository, with an opt-in update check.
 - `.github/workflows/release.yml`: on a `vX.Y.Z` tag, tests, then `scripts/release-build.sh` builds static binaries (CGO off, `-trimpath`, version stamped into `brand.Version`) for Linux, macOS and Windows on amd64 and arm64, as `.tar.gz`/`.zip` with `SHA256SUMS`; the publish job (only `contents: write`) creates the release with `gh`. No signing yet (no release key is set up).
 - `gpstudio version [--check]`: `--check` asks the GitHub API for the latest release of `brand.Repository` and says whether it is newer; it sends only a fixed User-Agent (and `GH_TOKEN`/`GITHUB_TOKEN` when set, needed while the repository is private), downloads nothing and never runs by itself.
+
+### 2026-12-06: Migrate
+
+- New command `gpstudio migrate --dir <repo> --to <ci.system>` and UI API `POST /api/migrate(/apply)`: reads the old pipeline with the Assess readers, generates the golden path on the target CI system from the suggested settings, maps each old job (mapped, partial, manual, dropped), lists variables to recreate or that OIDC replaces, custom steps and outside references as manual work, and writes `.gpstudio/MIGRATION.md`. The old pipeline files are kept. Design and decisions (recommendations adopted): `docs/design/migrate.md`.

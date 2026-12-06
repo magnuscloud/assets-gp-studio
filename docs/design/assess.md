@@ -411,7 +411,7 @@ Assess produces two things Modernize needs:
 - **Skipped** (listed with their fix hint): `replace-credential`, `adopt-module` and `manual` fixes, settings that live in the CI system, pins of other teams' templates and libraries (a note names them), smoke tests, environment order, non-root containers and Renovate or Dependabot configuration.
 - Tests (`engine/modernize_test.go`, `server/modernize_test.go`): on every GitHub fixture, apply then assess again: no control gets worse, the fixed controls improve and a second run changes nothing (typical-team 41 to 65, k8s-kubeconfig 65 to 89, gitlab-team 48 to 55, azure-team 38 to 80, jenkins-team 27 to 62); generated projects are left alone; the API refuses unapproved, stale and read-only applies.
 
-Migrate later reuses the readers and the observed model: read platform A, map the observed model to settings (as above) for the parts GP Studio models, generate platform B, and list everything it could not map (custom scripts, plugins, unresolved includes) as manual work. Assess's coverage figure is the honest estimate of how much of a migration is automatic.
+Migrate (built 2026-12-06, `docs/design/migrate.md`) reuses the readers and the observed model: read platform A, map the observed model to settings (as above) for the parts GP Studio models, generate platform B, and list everything it could not map (custom scripts, plugins, unresolved includes) as manual work. Assess's coverage figure is the honest estimate of how much of a migration is automatic.
 
 ## 9. Testing
 

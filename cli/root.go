@@ -38,7 +38,7 @@ func newRoot(in io.Reader, out io.Writer) *cobra.Command {
 	}
 	root.SetIn(in)
 	root.SetOut(out)
-	root.AddCommand(newInit(), newUpgrade(), newValidate(), newAssess(), newModernize(), newReport(), newVersion(), newUI())
+	root.AddCommand(newInit(), newUpgrade(), newValidate(), newAssess(), newModernize(), newMigrate(), newReport(), newVersion(), newUI())
 	return root
 }
 

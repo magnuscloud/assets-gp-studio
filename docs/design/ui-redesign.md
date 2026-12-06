@@ -121,7 +121,7 @@ All under `/api/`, same token and Host/Origin checks. Read-only endpoints write 
 | `GET /api/repos` | Workspace list with detection and cached assess summary | no |
 | `POST /api/assess {repo}` | The JSON report (assess phase 2) | no |
 | `POST /api/modernize/plan {repo, fixes[]}` | Selected fixes as a change set + projected level | no |
-| `POST /api/migrate/plan {repo, target}` | Mapping, suggested settings, change set | no |
+| `POST /api/migrate {repo, to}` (built; apply: `POST /api/migrate/apply`, see `docs/design/migrate.md`) | Mapping, suggested settings, files and diffs | no |
 | `POST /api/preview`, `/api/apply` | Extended to take a change set from any module, not only Generate settings | apply only |
 | `GET /api/catalogue`, `GET /api/profiles` | Settings screens | no |
 
