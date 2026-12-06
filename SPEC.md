@@ -562,3 +562,9 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - **AKS GitOps:** as on EKS; the deploy identity of each later environment may only pull the release repository, to verify the signature; the release reference must be `<registry>.azurecr.io/<repository>@sha256:<64 hex>`. Kyverno and kubelet pulls documented for ACR.
 - Assess learns Azure federated logins (the token request, `--username "$AZURE_CLIENT_ID"`, identities exported to later steps).
 - Azure is refused with GitLab CI, Azure DevOps and Jenkins, and for other deploy targets, until they are built. Golden cases `gha-go-aks-argocd`, `gha-java-azure-acr`. **To verify on a real tenant:** Cosign reading the federated token for Key Vault, and ACR ABAC conditions.
+
+### 2026-12-06: Modernize replaces stored cloud keys with OIDC and adds update bots
+
+- GP-CR-01: long-lived AWS keys in GitHub Actions, GitLab CI and Jenkins pipelines become an OIDC role login; the role ARN comes from the CI variable `GPSTUDIO_AWS_ROLE_ARN` (never the repository) and the change set's notes give the trust policy the team's IaC creates. Azure Pipelines gets guidance (OIDC service connection is a setting). Accepted trade-off: a job that also runs for pull requests now holds `id-token: write`; the role must trust only the default branch.
+- GP-MT-01: a missing Dependabot (GitHub) or Renovate (other CI systems) configuration is created; Dependabot missing ecosystems gets them added; GP Studio projects are left to their settings. Change sets can create new files.
+- Fixed: a Dependabot file with no `updates:` crashed Assess.

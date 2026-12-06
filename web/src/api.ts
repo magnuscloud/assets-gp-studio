@@ -59,7 +59,7 @@ export interface AssessReport {
 /** POST /api/modernize: a change set (gpstudio.modernize/v1) for one repository. */
 export interface ChangeSet {
   schema: string; repo: string; id: string;
-  files: { path: string; before_sha256: string; diff: string; fixes: { control: string; line?: number; summary: string }[] }[];
+  files: { path: string; before_sha256?: string; create?: boolean; diff: string; fixes: { control: string; line?: number; summary: string }[] }[];
   skipped: { control: string; title: string; kind: string; why: string }[]; notes?: string[];
   writable: boolean; score: number; written?: string[];
 }
@@ -85,7 +85,9 @@ export interface Info { name: string; tagline?: string; version: string; templat
 /** A starter sample from the template catalog (fake data). */
 /** A repository with a pipeline GP Studio did not generate (GET /api/repos). */
 /** id is what POST /api/assess takes ("ws:<name>", "dir" or "repo:N"); the browser never sends a path. */
-export interface Repo { id: string; name: string; dir: string; added: boolean; kept?: boolean; demo?: boolean; title?: string; about?: string; project?: boolean; ci?: string; language?: string; repository?: string; pipelines: string[]; has_dockerfile: boolean; suggested: Config }
+/** The last Assess numbers the tool remembers for a folder (user cache; no findings). */
+export interface AssessSummary { level: number; level_title: string; score: number; coverage: number; at: string }
+export interface Repo { id: string; name: string; dir: string; added: boolean; kept?: boolean; demo?: boolean; title?: string; about?: string; last_assess?: AssessSummary; project?: boolean; ci?: string; language?: string; repository?: string; pipelines: string[]; has_dockerfile: boolean; suggested: Config }
 
 export interface Sample { id: string; title: string; text: string; summary: string; config: Config }
 
@@ -131,7 +133,7 @@ export interface Preview { ok: boolean; problems?: Problem[]; architecture?: str
 export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; removed?: string[]; kept?: string[]; dir: string }
 export interface SavedProject {
   name: string; dir: string; summary?: string; updated?: string; no_settings?: boolean;
-  modules?: Record<string, string>; template_set?: string; outdated?: boolean; edited?: string[]; missing?: string[];
+  modules?: Record<string, string>; template_set?: string; outdated?: boolean; edited?: string[]; missing?: string[]; last_assess?: AssessSummary;
 }
 /** ok=false: nothing saved, problems say why. ok=true: saved; problems must still be fixed before generating. */
 export interface SaveResult { ok: boolean; problems: Problem[]; file?: string }

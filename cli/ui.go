@@ -152,6 +152,7 @@ func NewUIServer(dir string) (*server.Server, string, error) {
 	// Sample existing pipelines: working copies in the user's cache folder.
 	if cache, err := os.UserCacheDir(); err == nil {
 		srv.UseDemos(filepath.Join(cache, brand.Command, "samples"))
+		srv.UseSummaries(filepath.Join(cache, brand.Command, "assess-summaries.json"))
 	}
 	return srv, abs, nil
 }

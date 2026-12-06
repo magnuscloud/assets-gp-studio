@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, BROWSER_EDITION, type AvailableSection, type Config, type MigratePlan } from "./api";
+import ReviewApply from "./ReviewApply";
 
 interface Props {
   repoId: string; // an id from /api/repos; never a path
@@ -12,17 +13,7 @@ interface Props {
 }
 
 const STATUS_CLASS: Record<string, string> = { mapped: "r-pass", partial: "r-partial", manual: "r-fail", dropped: "r-unknown", replaced: "r-pass", recreate: "r-partial", new: "r-accepted" };
-const FILE_MARK: Record<string, string> = { create: "+", update: "~", remove: "-", stale: "-", edited: "!", keep: "=", unchanged: "=" };
 
-function Diff({ text }: { text: string }) {
-  return (
-    <div className="evidence diff-view">
-      {text.split("\n").map((l, i) => (
-        <div key={i} className={l.startsWith("@@") ? "d-h" : l.startsWith("+") && !l.startsWith("+++") ? "d-a" : l.startsWith("-") && !l.startsWith("---") ? "d-d" : ""}>{l || " "}</div>
-      ))}
-    </div>
-  );
-}
 
 /**
  * Migrate (UI-5): move a pipeline to another CI system as the golden path.
@@ -36,8 +27,6 @@ export default function MigrateView({ repoId, name, dir, from, available, onAsse
   const [plan, setPlan] = useState<MigratePlan>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [file, setFile] = useState(0);
-  const [reviewed, setReviewed] = useState(false);
   const [overwrite, setOverwrite] = useState(false);
   const [done, setDone] = useState<MigratePlan>();
 
@@ -45,9 +34,7 @@ export default function MigrateView({ repoId, name, dir, from, available, onAsse
     setTo(target);
     setPlan(undefined);
     setError(undefined);
-    setReviewed(false);
     setOverwrite(false);
-    setFile(0);
     setBusy(true);
     try {
       setPlan(await api.migrate(repoId, target));
@@ -90,9 +77,6 @@ export default function MigrateView({ repoId, name, dir, from, available, onAsse
     );
   }
 
-  const files = (plan?.files ?? []).filter((f) => f.status !== "unchanged");
-  const edited = files.filter((f) => f.status === "edited");
-  const f = files[file];
   return (
     <section className="modernize migrate" aria-label={`Migrate ${name}`}>
       <div className="assess-head">
@@ -147,33 +131,21 @@ export default function MigrateView({ repoId, name, dir, from, available, onAsse
                 </>
               )}
 
-              <h3>Files</h3>
-              {files.length === 0 ? <p className="muted">Nothing to write.</p> : (
-                <>
-                  <div className="mod-files">
-                    {files.map((x, i) => (
-                      <button key={x.path} className={i === file ? "cur" : ""} onClick={() => setFile(i)} title={x.status}><span className={`mark st-${x.status === "stale" ? "remove" : x.status}`}>{FILE_MARK[x.status] ?? "~"}</span> <code>{x.path}</code></button>
-                    ))}
-                  </div>
-                  {f && (f.diff ? <Diff text={f.diff} /> : <p className="muted small">{f.status === "keep" ? "Kept as it is: yours." : "No diff."}</p>)}
-                </>
-              )}
-              {(plan.notes?.length ?? 0) > 0 && <div className="warnings">{plan.notes!.map((n, i) => <p key={i}>{n}</p>)}</div>}
-
-              {plan.writable ? (
-                <div className="savebar">
-                  <div className="status">
-                    <label><input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} /> I reviewed the plan and every file</label>
-                    {edited.length > 0 && <label style={{ marginLeft: 16 }}><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> Also overwrite {edited.length} file{edited.length === 1 ? "" : "s"} edited by hand</label>}
-                  </div>
-                  <button className="primary" disabled={!reviewed || busy || files.length === 0} onClick={apply}>{busy ? "Working…" : `Write the ${title(plan.to)} pipeline`}</button>
-                </div>
-              ) : (
-                <div className="callout">
-                  This folder was named on the command line, so the UI only shows the plan. To apply it, run{" "}
-                  <code>gpstudio migrate --dir {dir ?? "<folder>"} --to {plan.to} --apply</code>, or put the repository inside the output folder.
-                </div>
-              )}
+              <h3>Review and apply</h3>
+              <ReviewApply
+                key={plan.id}
+                files={plan.files.map((x) => ({ path: x.path, status: x.status, diff: x.diff }))}
+                hideUnchanged
+                intro={(plan.notes?.length ?? 0) > 0 && <div className="warnings">{plan.notes!.map((n, i) => <p key={i}>{n}</p>)}</div>}
+                writable={plan.writable}
+                readOnly={<>This folder was named on the command line, so the UI only shows the plan. To apply it, run <code>gpstudio migrate --dir {dir ?? "<folder>"} --to {plan.to} --apply</code>, or put the repository inside the output folder.</>}
+                overwrite={{ value: overwrite, onChange: setOverwrite }}
+                confirm="I reviewed the plan and every file"
+                applyLabel={`Write the ${title(plan.to)} pipeline`}
+                busy={busy}
+                onApply={apply}
+                patchName={`${name}-migrate-${plan.to}.patch`}
+              />
             </div>
 
             <div className="assess-side">

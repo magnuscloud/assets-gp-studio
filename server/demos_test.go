@@ -80,3 +80,40 @@ func TestDemos(t *testing.T) {
 		}
 	}
 }
+
+// Assess remembers each folder's level, score and coverage in the summaries
+// file (user cache), and /api/repos returns them; nothing else is kept.
+func TestAssessSummaries(t *testing.T) {
+	s, h := newTestServer(t, t.TempDir())
+	s.WritePerProject()
+	s.UseDemos(t.TempDir())
+	file := filepath.Join(t.TempDir(), "sums.json")
+	s.UseSummaries(file)
+	tok := withToken(s.Token())
+	if w := do(h, s, "POST", "/api/assess", `{"repo":"demo:jenkins-java"}`, tok); w.Code != http.StatusOK {
+		t.Fatalf("assess: %d %s", w.Code, w.Body)
+	}
+	var repos []engine.Repo
+	json.Unmarshal(do(h, s, "GET", "/api/repos", "", tok).Body.Bytes(), &repos)
+	for _, r := range repos {
+		if r.ID == "demo:jenkins-java" && (r.LastAssess == nil || r.LastAssess.Score == 0 || r.LastAssess.At.IsZero()) {
+			t.Fatalf("no summary: %+v", r.LastAssess)
+		}
+		if r.ID == "demo:gitlab-ci-java" && r.LastAssess != nil {
+			t.Fatal("summary for a folder never assessed")
+		}
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all map[string]map[string]any
+	if err := json.Unmarshal(b, &all); err != nil || len(all) != 1 {
+		t.Fatalf("file: %s", b)
+	}
+	for _, v := range all {
+		if len(v) != 5 {
+			t.Fatalf("kept more than the numbers: %v", v)
+		}
+	}
+}

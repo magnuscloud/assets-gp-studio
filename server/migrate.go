@@ -6,7 +6,6 @@ import (
 
 	"github.com/magnuscloud/assets-gp-studio/engine"
 	"github.com/magnuscloud/assets-gp-studio/engine/assess"
-	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 	"github.com/magnuscloud/assets-gp-studio/templates"
 )
 
@@ -82,18 +81,11 @@ func (s *Server) migrateApply(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	switch {
-	case !req.Approved:
-		writeErr(w, http.StatusBadRequest, "confirm the changes first (approved: true)")
-		return
-	case !s.writableFolder(req.Repo):
-		writeErr(w, http.StatusForbidden, "this folder was added read-only; run `"+brand.Command+" migrate --dir <folder> --to "+pl.To+" --apply` to change it")
-		return
-	case req.ID == "" || req.ID != pl.ID:
-		writeErr(w, http.StatusConflict, "the files changed since the preview; preview again")
+	if !s.applyGate(w, applyRequestGate{Module: "migrate", Repo: req.Repo, Approved: req.Approved, ID: req.ID, Current: pl.ID, CLI: "migrate --dir <folder> --to " + pl.To + " --apply"}) {
 		return
 	}
-	a, err := engine.ApplyMigration(dir, pl, req.OverwriteEdited)
+	var a engine.Applied
+	err := s.applying(func() (err error) { a, err = engine.ApplyMigration(dir, pl, req.OverwriteEdited); return err })
 	if err != nil {
 		writeErr(w, http.StatusConflict, err.Error())
 		return

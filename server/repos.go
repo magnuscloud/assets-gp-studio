@@ -46,7 +46,12 @@ func (s *Server) repos(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, append(out, demos...))
+	out = append(out, demos...)
+	sums := s.summaries.load()
+	for i := range out {
+		out[i].LastAssess = s.summaries.lookup(sums, out[i].Dir)
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // UseDemos turns on the sample existing pipelines. Their working copies

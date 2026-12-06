@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/goccy/go-yaml"
 
@@ -20,12 +21,13 @@ type Repo struct {
 	ID            string         `json:"id"`   // the id the Assess API takes for it (server-assigned)
 	Name          string         `json:"name"` // folder name
 	Dir           string         `json:"dir"`
-	Added         bool           `json:"added"`             // named on the command line or added on the start page, not found in the workspace
-	Kept          bool           `json:"kept,omitempty"`    // kept for later runs (ui --add or Add repository); removable
-	Demo          bool           `json:"demo,omitempty"`    // a sample existing pipeline shipped with the tool (a working copy)
-	Title         string         `json:"title,omitempty"`   // the sample's title
-	About         string         `json:"about,omitempty"`   // what the sample shows
-	Project       bool           `json:"project,omitempty"` // holds GP Studio settings (only for named folders)
+	Added         bool           `json:"added"`                 // named on the command line or added on the start page, not found in the workspace
+	Kept          bool           `json:"kept,omitempty"`        // kept for later runs (ui --add or Add repository); removable
+	Demo          bool           `json:"demo,omitempty"`        // a sample existing pipeline shipped with the tool (a working copy)
+	Title         string         `json:"title,omitempty"`       // the sample's title
+	About         string         `json:"about,omitempty"`       // what the sample shows
+	LastAssess    *AssessSummary `json:"last_assess,omitempty"` // the last Assess run in the UI, if remembered
+	Project       bool           `json:"project,omitempty"`     // holds GP Studio settings (only for named folders)
 	CI            string         `json:"ci,omitempty"`
 	Language      string         `json:"language,omitempty"`
 	Repository    string         `json:"repository,omitempty"`
@@ -182,4 +184,14 @@ func UpdateWorkspace(file string, add, remove []string) ([]string, error) {
 	}
 	header := "# Repository folders listed by `" + brand.Command + " ui` (added with --add, removed with --forget).\n"
 	return list, os.WriteFile(file, append([]byte(header), b...), 0o644)
+}
+
+// AssessSummary is what the UI remembers of an Assess run: no findings, no
+// file contents, only the headline numbers and when.
+type AssessSummary struct {
+	Level      int       `json:"level"`
+	LevelTitle string    `json:"level_title"`
+	Score      int       `json:"score"`
+	Coverage   int       `json:"coverage"`
+	At         time.Time `json:"at"`
 }

@@ -4,7 +4,7 @@ import validator from "./validator";
 import type { IconButtonProps } from "@rjsf/utils";
 import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type FileView, type Info, type LoadedFile, type Preview, type Problem, type Repo, type Sample, type SavedProject, type Schema } from "./api";
 import Architecture from "./Architecture";
-import Files from "./Files";
+import ReviewApply from "./ReviewApply";
 import CodeView from "./CodeView";
 import Home from "./Home";
 import About from "./About";
@@ -35,8 +35,8 @@ type View = Page | "settings" | "architecture" | "files" | "apply";
 const STEPS: { view: View; label: string }[] = [
   { view: "settings", label: "Settings" },
   { view: "architecture", label: "Architecture" },
-  { view: "files", label: "Files" },
-  { view: "apply", label: "Apply" },
+  { view: "files", label: "Review and apply" },
+  { view: "apply", label: "Done" },
 ];
 const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
@@ -504,8 +504,7 @@ export default function App() {
   const full = useMemo(() => (schema ? withDefaults(schema, config) : {}), [schema, config]);
   const willChange = (f: FileView) => f.status === "create" || f.status === "update" || f.status === "remove" || (f.status === "edited" && overwriteEdited);
   const pending = (preview?.files ?? []).filter(willChange).length;
-  const edited = (preview?.files ?? []).filter((f) => f.status === "edited");
-  const canGo = (v: View) => v === "settings" || (v === "architecture" && !!preview?.ok) || ((v === "files" || v === "apply") && approved && !!preview?.ok);
+  const canGo = (v: View) => v === "settings" || (v === "architecture" && !!preview?.ok) || (v === "files" && approved && !!preview?.ok) || (v === "apply" && !!result);
 
   const d = info?.detection;
   const where = BROWSER_EDITION ? "this browser" : info?.per_project ? `${d?.dir}/<project>/gpstudio.yaml` : `${d?.dir}/gpstudio.yaml`;
@@ -790,17 +789,36 @@ export default function App() {
 
         {module === "generate" && view === "files" && preview?.files && (
           <>
-            {preview.notes && preview.notes.length > 0 && (
-              <div className="warnings" role="note">
-                <b>Left over from SecureFlow (this tool's earlier name):</b>
-                <ul>{preview.notes.map((n) => <li key={n}>{n}</li>)}</ul>
-              </div>
-            )}
-            <Files files={preview.files} />
-            <div className="actions">
-              <button onClick={() => setView("architecture")}>Back to architecture</button>
-              <button className="primary" disabled={pending === 0 && edited.length === 0} onClick={() => setView("apply")}>{pending ? `Review and apply ${pending} changes` : edited.length ? "Review edited files" : "Nothing to change"}</button>
-            </div>
+            <h2>Review and apply</h2>
+            <ReviewApply
+              files={preview.files}
+              prefer="content"
+              intro={
+                <>
+                  {preview.notes && preview.notes.length > 0 && (
+                    <div className="warnings" role="note">
+                      <b>Left over from SecureFlow (this tool's earlier name):</b>
+                      <ul>{preview.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+                    </div>
+                  )}
+                  <p className="muted">
+                    {BROWSER_EDITION
+                      ? <>Applying downloads a ZIP with the {pending} changed files. Unpack it into the root of your repository and review it with <code>git diff</code> before committing.</>
+                      : pending === 0
+                        ? <>Nothing to change: the files in <code>{preview.dir ?? d?.dir}</code> already match these settings{preview.files.some((f) => f.status === "edited") ? ", apart from files edited by hand (tick below to overwrite them)" : ""}.</>
+                        : <>Applying changes {pending} file{pending === 1 ? "" : "s"} in <code>{preview.dir ?? d?.dir}</code>. Files you own (such as the exceptions list) are never overwritten. Nothing is committed or pushed.</>}
+                  </p>
+                </>
+              }
+              writable
+              overwrite={BROWSER_EDITION ? undefined : { value: overwriteEdited, onChange: setOverwriteEdited }}
+              confirm="I reviewed the files"
+              applyLabel={BROWSER_EDITION ? "Download ZIP" : pending ? `Write ${pending} file${pending === 1 ? "" : "s"}` : "Nothing to write"}
+              busy={busy}
+              disabled={pending === 0}
+              onApply={() => { setView("apply"); runApply(); }}
+              back={{ label: "Back to architecture", onClick: () => setView("architecture") }}
+            />
           </>
         )}
 
@@ -809,39 +827,8 @@ export default function App() {
             <h2>Apply</h2>
             {!result ? (
               <>
-                {BROWSER_EDITION ? (
-                  <p>
-                    This downloads a ZIP with <b>{pending}</b> files. Unpack it into the root of your repository and review the changes with
-                    <code>git diff</code> before committing. If you already have an exceptions list (<code>.gpstudio/trivyignore.yaml</code>), keep yours.
-                  </p>
-                ) : (
-                  <p>
-                    This changes <b>{pending}</b> files in <code>{preview.dir ?? d?.dir}</code>. Existing files you own (such as the exceptions list) are never overwritten.
-                    Nothing is committed or pushed.
-                  </p>
-                )}
-                <ul className="plain">
-                  {preview.files.filter(willChange).map((f) => (
-                    <li key={f.path}>
-                      <span className={`mark st-${f.status}`}>{f.status === "create" ? "+" : f.status === "remove" ? "-" : "~"}</span> <code>{f.path}</code>
-                      {f.status === "remove" && <span className="muted small"> deleted: no longer generated</span>}
-                    </li>
-                  ))}
-                </ul>
-                {!BROWSER_EDITION && edited.length > 0 && (
-                  <div className="warnings">
-                    <p>
-                      {edited.length === 1 ? "One generated file was" : `${edited.length} generated files were`} changed by hand since the last apply
-                      and {edited.length === 1 ? "is" : "are"} kept as {edited.length === 1 ? "it is" : "they are"}: {edited.map((f, i) => <span key={f.path}>{i ? ", " : ""}<code>{f.path}</code></span>)}.
-                      The Files step shows what would change.
-                    </p>
-                    <label><input type="checkbox" checked={overwriteEdited} onChange={(e) => setOverwriteEdited(e.target.checked)} /> Overwrite {edited.length === 1 ? "it" : "them"} with the generated version</label>
-                  </div>
-                )}
-                <div className="actions">
-                  <button onClick={() => setView("files")}>Back to files</button>
-                  <button className="primary" disabled={busy} onClick={runApply}>{busy ? "Preparing…" : BROWSER_EDITION ? "Download ZIP" : "Write files"}</button>
-                </div>
+                <p className="muted">{busy ? (BROWSER_EDITION ? "Preparing the ZIP…" : "Writing files…") : "The files were not written."}</p>
+                {!busy && <div className="actions"><button onClick={() => setView("files")}>Back to review</button></div>}
               </>
             ) : (
               <>

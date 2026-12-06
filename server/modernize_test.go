@@ -14,8 +14,9 @@ type modResp struct {
 	Score    int    `json:"score"`
 	Written  []string
 	Files    []struct {
-		Path string `json:"path"`
-		Diff string `json:"diff"`
+		Path   string `json:"path"`
+		Diff   string `json:"diff"`
+		Create bool   `json:"create"`
 	} `json:"files"`
 }
 
@@ -57,7 +58,14 @@ func TestModernizePreviewAndApply(t *testing.T) {
 	}
 
 	// A file edited after the preview changes the id.
-	p := filepath.Join(dir, prev.Files[0].Path)
+	edit := prev.Files[0]
+	for _, f := range prev.Files {
+		if !f.Create {
+			edit = f
+			break
+		}
+	}
+	p := filepath.Join(dir, edit.Path)
 	orig, _ := os.ReadFile(p)
 	os.WriteFile(p, append(append([]byte{}, orig...), []byte("\n# edited\n")...), 0o644)
 	if w := do(h, s, "POST", "/api/modernize/apply", `{"repo":"dir","id":"`+prev.ID+`","approved":true}`, tok); w.Code != 409 {

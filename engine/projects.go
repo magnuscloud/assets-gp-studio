@@ -33,6 +33,7 @@ type SavedProject struct {
 	Outdated    bool              `json:"outdated,omitempty"`     // generated with an older template set than this tool's
 	Edited      []string          `json:"edited,omitempty"`       // generated files changed by hand since the last apply
 	Missing     []string          `json:"missing,omitempty"`      // generated files deleted since the last apply
+	LastAssess  *AssessSummary    `json:"last_assess,omitempty"`  // the last Assess run in the UI, if remembered
 }
 
 // Status fills in p's template set and the generated files changed or

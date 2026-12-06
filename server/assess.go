@@ -214,6 +214,9 @@ func (s *Server) assess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep.Repo = filepath.Base(dir)
+	if req.Profile == "" && req.Exceptions == "" {
+		s.summaries.remember(dir, rep) // the standard view only, so pages compare like with like
+	}
 	if rep.Suggested, err = engine.SuggestSettings(dir, rep); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -322,21 +325,15 @@ func (s *Server) modernizeApply(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	switch {
-	case !req.Approved:
-		writeErr(w, http.StatusBadRequest, "confirm the changes first (approved: true)")
+	if !s.applyGate(w, applyRequestGate{Module: "modernize", Repo: req.Repo, Approved: req.Approved, ID: req.ID, Current: cs.ID, CLI: "modernize --dir <folder> --apply"}) {
 		return
-	case !s.writableFolder(req.Repo):
-		writeErr(w, http.StatusForbidden, "this folder was added read-only; run `"+brand.Command+" modernize --dir <folder> --apply` to change it")
-		return
-	case req.ID == "" || req.ID != cs.ID:
-		writeErr(w, http.StatusConflict, "the files changed since the preview; preview again")
-		return
-	case len(cs.Files) == 0:
+	}
+	if len(cs.Files) == 0 {
 		writeErr(w, http.StatusBadRequest, "nothing to apply")
 		return
 	}
-	written, err := engine.ApplyChangeSet(dir, cs)
+	var written []string
+	err := s.applying(func() (err error) { written, err = engine.ApplyChangeSet(dir, cs); return err })
 	if err != nil {
 		writeErr(w, http.StatusConflict, err.Error())
 		return

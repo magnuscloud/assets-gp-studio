@@ -460,7 +460,7 @@ func parseDockerfile(p string, b []byte) Dockerfile {
 func parseDependabot(p string, b []byte) *Dependabot {
 	d := &Dependabot{Path: p}
 	n, err := ParseYAML(b)
-	if err != nil {
+	if err != nil || n == nil || n.Get("updates") == nil {
 		return d
 	}
 	for _, u := range n.Get("updates").Seq {

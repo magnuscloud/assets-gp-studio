@@ -30,8 +30,9 @@ func newModernize() *cobra.Command {
 		Short: "Fix an existing pipeline in place: pins, settings and missing scans, shown as a diff first",
 		Long: "Assess the repository, then propose edits to its own pipeline files that close the gaps\n" +
 			"which can be fixed in place: actions and images pinned to what " + brand.Name + " pins, read-only\n" +
-			"token permissions, checkout settings, scanners that fail the build, deploy concurrency, and\n" +
-			"a job with the code scans that are missing. Works offline. Prints the change as a diff and\n" +
+			"token permissions, checkout settings, scanners that fail the build, deploy concurrency,\n" +
+			"a job with the code scans that are missing, an OIDC login instead of stored AWS keys, and\n" +
+			"a Dependabot or Renovate configuration. Works offline. Prints the change as a diff and\n" +
 			"writes nothing unless --apply is given and you confirm.\n\n" +
 			"Automatic fixes cover GitHub Actions, GitLab CI, Azure Pipelines, Jenkinsfiles and Dockerfiles;\n" +
 			"other findings are listed with their fix hint.",
