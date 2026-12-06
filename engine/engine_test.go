@@ -320,6 +320,41 @@ func TestMirrorRequiredPullsNothingPublic(t *testing.T) {
 	}
 }
 
+// security.ignore_unfixed (default on): an enforcing Trivy step lists every
+// finding without failing, then gates only on findings that have a fix.
+// Turned off, or in warn mode, each Trivy step is a single scan.
+func TestIgnoreUnfixed(t *testing.T) {
+	cfg, _ := os.ReadFile(filepath.Join(casesDir, "gha-node-aws", "config.yaml"))
+	trivyRuns := func(r *engine.Result) []string {
+		var runs []string
+		for _, j := range r.Pipeline.Jobs {
+			for _, s := range j.Steps {
+				if s.Tool == "trivy" {
+					runs = append(runs, s.Run)
+				}
+			}
+		}
+		if len(runs) != 2 {
+			t.Fatalf("want 2 Trivy steps (dependencies, image), got %d", len(runs))
+		}
+		return runs
+	}
+	for _, run := range trivyRuns(generate(t, string(cfg))) {
+		if strings.Count(run, "docker run") != 2 || !strings.Contains(run, "--exit-code 0") ||
+			!strings.Contains(run, "--ignore-unfixed --exit-code 1 --skip-db-update") {
+			t.Errorf("default: want a listing pass and an --ignore-unfixed gate:\n%s", run)
+		}
+	}
+	for name, extra := range map[string]string{"off": "  ignore_unfixed: false\n", "warn": "  mode: warn\n"} {
+		c := strings.Replace(string(cfg), "security:\n", "security:\n"+extra, 1)
+		for _, run := range trivyRuns(generate(t, c)) {
+			if strings.Count(run, "docker run") != 1 || strings.Contains(run, "--ignore-unfixed") {
+				t.Errorf("%s: want one scan without --ignore-unfixed:\n%s", name, run)
+			}
+		}
+	}
+}
+
 // Without a cloud identity (non-ECR registry, no signing) no AWS permissions
 // page is generated and no job can request an OIDC token.
 func TestNoCloudIdentityWithoutNeed(t *testing.T) {

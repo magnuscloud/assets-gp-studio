@@ -4,6 +4,7 @@ version: 1
 gates:
   mode: [[ .Security.mode ]]               # enforce | warn
   fail_on: [[ .Security.fail_on ]]          # lowest severity that fails the build
+  ignore_unfixed: [[ .Security.ignore_unfixed ]]   # findings with no fix yet are listed, not gated
   secrets: [[ .Security.secrets_scan ]]
   sast: [[ .Security.sast ]]
   dependencies: [[ .Security.sca ]]

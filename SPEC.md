@@ -145,8 +145,8 @@ Do step 1 and 2 first and show the owner generated output before building the UI
 4. Where the repo will live (approved GitHub Enterprise?) and how releases will be distributed.
 5. Which scanners to standardize on (e.g. Semgrep vs CodeQL for SAST, Trivy vs Grype for images).
 6. **DECIDED (2026-12-05, owner):** GP Studio generates no Terraform or other infrastructure code. See the decisions log.
-7. **OPEN (2026-12-05):** Candidate stage details. Recommended defaults: candidate repository separate from the release repository (e.g. `<name>-candidate`, or an Artifactory `-candidate` repo); dev smoke test = HTTP health-check URL with an optional test command; CD starts automatically after CI promotes, with GitHub environment approvals before INT and before PROD.
-8. **OPEN (2026-12-05):** Build order for the targets. Recommended: ECS, then EKS (Argo CD, Flux), then zip packages with Lambda, EC2 and AMI, then static sites.
+7. **DECIDED (2026-12-06, owner, recommended defaults adopted):** Candidate stage details: candidate repository separate from the release repository (e.g. `<name>-candidate`, or an Artifactory `-candidate` repo); dev smoke test = HTTP health-check URL with an optional test command; CD starts automatically after CI promotes, with GitHub environment approvals before INT and before PROD.
+8. **DECIDED (2026-12-06, owner, recommendation adopted):** Build order for the targets: ECS, then EKS (Argo CD, Flux), then zip packages with Lambda, EC2 and AMI, then static sites.
 
 ## 12. Decisions log
 
@@ -192,7 +192,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 2026-12-04: Milestone A notes
 - Generated pipelines run each scanner as a pinned container (`docker run image@digest`), which keeps the same commands portable to GitLab, Azure DevOps and Jenkins.
 - Cosign v3: private signing (no transparency log) uses a committed signing-config file without Rekor; `--tlog-upload=false` no longer works. Verification needs `--insecure-ignore-tlog=true`.
-- **OPEN (owner):** default base images. All current distroless images carry some HIGH OS findings on most days, so `fail_on: high` blocks fresh projects until upstream rebuilds. Options: keep distroless and accept, switch default (e.g. Chainguard/Wolfi: check licence for pinned tags; Red Hat UBI micro; Alpine), or default to `fail_on: critical` with `--ignore-unfixed`.
+- **DECIDED 2026-12-06 (see that day's base-image entry); was OPEN:** default base images. All current distroless images carry some HIGH OS findings on most days, so `fail_on: high` blocks fresh projects until upstream rebuilds. Options: keep distroless and accept, switch default (e.g. Chainguard/Wolfi: check licence for pinned tags; Red Hat UBI micro; Alpine), or default to `fail_on: critical` with `--ignore-unfixed`.
 - **To verify on a real account:** ECR `IMMUTABLE_WITH_EXCLUSION` for Cosign's `sha256-*` tags; Terraform has not been run (`terraform validate` not yet executed).
 
 2026-12-04 (owner): local UI built ahead of milestone B
@@ -210,7 +210,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - `mirror.registries` maps public registries (docker.io, ghcr.io, gcr.io, ...) to the client's pull-through cache or proxy (ECR pull-through cache, Harbor proxy project, Artifactory remote, Nexus proxy). Every scanner and base image is rewritten and keeps its digest pin. Trivy's vulnerability databases are fetched through the ghcr.io mirror. `mirror.required: true` fails generation if anything would still come from a public registry.
 - `mirror.login: basic` adds a pull-only robot-account login to every job that pulls images. Fork PRs get no secrets, so they cannot pull through an authenticated mirror.
 - Language modules declare their Dockerfile base images (`base_images` in module.yaml), so the engine knows every image a pipeline pulls.
-- **OPEN (owner):** an ECR pull-through cache with OIDC login would give the PR jobs (build, scan) a read-only cloud identity. Today only the publish job has one. Until decided, use `login: none` with runners that already have ECR pull access (self-hosted runners with an instance role and credential helper).
+- **DECIDED 2026-12-06: deferred, keep `login: none`; was OPEN:** an ECR pull-through cache with OIDC login would give the PR jobs (build, scan) a read-only cloud identity. Today only the publish job has one. Until decided, use `login: none` with runners that already have ECR pull access (self-hosted runners with an instance role and credential helper).
 - **To verify on a real registry:** Harbor proxy projects serving Trivy's OCI database artifacts; Cosign signatures and attestations stored in Harbor/Artifactory.
 
 2026-12-05 (owner): output location
@@ -310,3 +310,14 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages.
 - Test `TestActionsPinnedBySHA`: every tools.yaml action has a full 40-character SHA and an exact `vX.Y.Z` tag, and no golden workflow references an action by tag.
 - Template set 0.4.2 (github-actions 0.3.1).
 - Follow-up, not done: newer major versions exist (checkout v7, setup-java v6, setup-node v7, upload-artifact v7, download-artifact v8, configure-aws-credentials v6, docker/login-action v4, setup-go v7). Upgrading is a separate, reviewed change; upload- and download-artifact must move together.
+
+2026-12-06 (owner): open questions settled (recommendations adopted)
+- Candidate stage (section 11, Q7): candidates go to their own repository, separate from releases (`<name>-candidate` in ECR, or an Artifactory `-candidate` repository), so CI can push to candidate only and CD reads release only, and old candidates expire by lifecycle rule. DEV smoke test: an HTTP health-check URL that must return 200, plus an optional test command. CD starts automatically after CI promotes, with a GitHub environment approval before INT and before PROD.
+- Target order (section 11, Q8): ECS, then EKS (Argo CD, Flux), then zip packages with Lambda, EC2 and AMI, then static sites. Milestone B starts with ECS.
+- ECR pull-through cache for PR jobs: deferred. Mirrors keep `login: none` or `basic`; PR jobs get no cloud identity until a client needs one.
+- Default base images: keep distroless and `fail_on: high`; gate only on findings that have a fix.
+  - Scan of 2026-12-06 (Trivy 0.77.0, HIGH and CRITICAL): the pinned distroless Node 22/24 images had two OpenSSL findings *with* a fix (the pins were stale; today's images are clean), and the distroless Java 17/21/25 images (pins current) had nine libexpat/libuuid findings with *no* fix. So two changes: the Node runtime pins were refreshed, and a new setting `security.ignore_unfixed` (default true) was added.
+  - With `ignore_unfixed` and `mode: enforce`, each Trivy step runs twice: pass 1 lists every finding at or above the threshold, including unfixed ones, with exit code 0; pass 2 is the gate, `--ignore-unfixed --exit-code 1`, reusing pass 1's databases (`--cache-dir`, `--skip-db-update --skip-java-db-update`). The cache is in `${RUNNER_TEMP:-/tmp}/trivy-cache`, outside the workspace so the filesystem scan does not read it, and Trivy runs as the runner user so no root-owned files are left behind. In warn mode, or with the setting off, each step is a single scan as before. `trivy convert` cannot filter unfixed findings, so a single scan cannot both list and gate.
+  - Verified with Trivy 0.77.0 against the registries: the Java base image passes the gate with its nine findings listed; the old Node pin still fails (fix available).
+  - `policy.yaml` records `ignore_unfixed`. Gate labels read "HIGH or above with a fix available". Test `TestIgnoreUnfixed`. Template set 0.4.3 (github-actions 0.3.2).
+  - Pins go stale: refresh base-image digests when a scan finds fixable findings, and enable Dependabot or Renovate in client repos (already in NEXT_STEPS).

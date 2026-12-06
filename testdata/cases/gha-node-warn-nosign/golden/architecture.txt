@@ -1,4 +1,4 @@
-GP Studio architecture: legacy-portal                                      template set 0.4.2
+GP Studio architecture: legacy-portal                                      template set 0.4.3
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -16,7 +16,7 @@ CI   GitHub Actions · Node.js (npm) · node 24
  3 Build and scan image  (after build, code-scan)
    permissions: contents:read, no cloud access
    • Build image
-   • Image scan (Trivy)                    trivy 0.77.0      gate: MEDIUM or above (vulnerabilities and embedded secrets) = WARN
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities MEDIUM or above; any embedded secret = WARN
    │
  4 Publish and sign  (after image)  [main only]
    permissions: id-token:write, assumes ci-push

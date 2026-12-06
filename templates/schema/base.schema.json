@@ -109,6 +109,12 @@
           ],
           "default": "high"
         },
+        "ignore_unfixed": {
+          "title": "Fail only on vulnerabilities that have a fix",
+          "description": "Trivy findings with no fix available yet are still listed in the build log but do not fail the build. Turn off to fail on every finding at or above the threshold.",
+          "type": "boolean",
+          "default": true
+        },
         "mode": {
           "title": "Gate mode",
           "description": "enforce fails the build; warn reports findings without failing (use only while onboarding).",

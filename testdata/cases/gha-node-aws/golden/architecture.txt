@@ -1,4 +1,4 @@
-GP Studio architecture: orders-web                                         template set 0.4.2
+GP Studio architecture: orders-web                                         template set 0.4.3
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 22
      runs on: pull requests and pushes to release; publishes only from release
@@ -12,13 +12,13 @@ CI   GitHub Actions · Node.js (npm) · node 22
    permissions: contents:read, no cloud access
    • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
    • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
-   • Dependency scan (Trivy)               trivy 0.77.0      gate: CRITICAL or above = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: CRITICAL or above with a fix available = FAIL
    • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
    │
  3 Build and scan image  (after build, code-scan)
    permissions: contents:read, no cloud access
    • Build image
-   • Image scan (Trivy)                    trivy 0.77.0      gate: CRITICAL or above (vulnerabilities and embedded secrets) = FAIL
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities CRITICAL or above with a fix available; any embedded secret = FAIL
    • Generate SBOM (Syft, SPDX)            syft v1.57.2
    │
  4 Publish and sign  (after image)  [release only]

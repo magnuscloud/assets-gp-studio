@@ -5,7 +5,8 @@
 # client pipeline runs exactly what was reviewed. Update pins deliberately,
 # review the changelog, and bump the template set version.
 #
-# Container images were resolved from their registries on 2026-12-04.
+# Container images were resolved from their registries on 2026-12-04; the
+# distroless Node runtime images were refreshed on 2026-12-06 (OpenSSL fixes).
 # GitHub Actions are pinned by commit SHA (resolved 2026-12-06 from each
 # action's release tag, the latest release of the major version in use).
 # Generated workflows reference the SHA with the release tag as a comment,
@@ -32,8 +33,8 @@ base_images:
   distroless-java25:  {image: gcr.io/distroless/java25-debian13, tag: nonroot, digest: "sha256:4618e7a1a1f5177222985347e1ffd503076f6be5837b89c8fd02800bd8551bde"}
   node-22:            {image: docker.io/library/node, tag: 22-bookworm-slim, digest: "sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb"}
   node-24:            {image: docker.io/library/node, tag: 24-trixie-slim, digest: "sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143"}
-  distroless-node22:  {image: gcr.io/distroless/nodejs22-debian13, tag: nonroot, digest: "sha256:c73ddeb03e1dc2d579aa111c83d6699c6b8b487e35c0c631d4a3a20229fc25ee"}
-  distroless-node24:  {image: gcr.io/distroless/nodejs24-debian13, tag: nonroot, digest: "sha256:8beef58914f2d015cc01f24e8b004761363b7613163049cb7b751eb475cfe5a7"}
+  distroless-node22:  {image: gcr.io/distroless/nodejs22-debian13, tag: nonroot, digest: "sha256:df9874dc88ade797f8d64afe03815591fc71eb3d8d4a86bf2bda04275b21dab1"}
+  distroless-node24:  {image: gcr.io/distroless/nodejs24-debian13, tag: nonroot, digest: "sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6"}
 
 actions:
   checkout:         {repo: actions/checkout, tag: v4.4.0, sha: "11d5960a326750d5838078e36cf38b85af677262"}

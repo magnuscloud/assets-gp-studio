@@ -109,10 +109,44 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if to, ok := puller.mirrors["ghcr.io"]; ok {
 		trivyDB = " \\\n  --db-repository " + to + "/aquasecurity/trivy-db:2 --java-db-repository " + to + "/aquasecurity/trivy-java-db:1"
 	}
+	mirrorLogin := trivyDB != "" && str("mirror.login") == "basic"
+	// With ignore_unfixed (the default) an enforcing Trivy step scans twice:
+	// first it lists every finding, including those with no fix yet, without
+	// failing; then the gate fails only on findings that have a fix. Both
+	// passes share one database cache outside the workspace, written as the
+	// runner user so no root-owned files are left behind.
+	twoPass := enforce && flag("security.ignore_unfixed")
 	trivyRun := dockerRun("trivy", "/work")
-	if trivyDB != "" && str("mirror.login") == "basic" {
+	switch {
+	case twoPass:
+		extra := "\\\n  --user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"${RUNNER_TEMP:-/tmp}/trivy-cache:/cache\""
+		if mirrorLogin {
+			extra += " \\\n  -v \"$HOME/.docker:/dockercfg:ro\" -e DOCKER_CONFIG=/dockercfg"
+		}
+		trivyRun = dockerRun("trivy", "/work", extra+" \\\n ")
+	case mirrorLogin:
 		// Trivy reads the mirror login from the runner's docker config, read-only.
 		trivyRun = dockerRun("trivy", "/work", "\\\n  --user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"$HOME/.docker:/dockercfg:ro\" -e DOCKER_CONFIG=/dockercfg \\\n ")
+	}
+	trivyTail := func(target string) string {
+		return trivyDB + " \\\n  --ignorefile /work/" + brand.Dir + "/trivyignore.yaml --no-progress" + target
+	}
+	// trivyCmd renders a Trivy step: scan is the subcommand and its scanners,
+	// target the path to scan (empty for --input).
+	trivyCmd := func(scan, target string) string {
+		if !twoPass {
+			return trivyRun + " \\\n  " + scan + " --severity " + sev + " --exit-code " + exit + trivyTail(target)
+		}
+		return `mkdir -p "${RUNNER_TEMP:-/tmp}/trivy-cache"` + "\n" +
+			"# 1. List every finding at or above the threshold, including those with no fix yet. Never fails.\n" +
+			trivyRun + " \\\n  " + scan + " --cache-dir /cache --severity " + sev + " --exit-code 0" + trivyTail(target) + "\n" +
+			"# 2. Gate: fail only on findings that have a fix (--ignore-unfixed), reusing the databases from step 1.\n" +
+			trivyRun + " \\\n  " + scan + " --cache-dir /cache --severity " + sev +
+			" --ignore-unfixed --exit-code 1 --skip-db-update --skip-java-db-update" + trivyTail(target)
+	}
+	vulnRule := gateRule
+	if twoPass {
+		vulnRule += " with a fix available"
 	}
 
 	// Job 1: build and unit test.
@@ -159,10 +193,8 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if flag("security.sca") {
 		scan.Steps = append(scan.Steps, Step{
 			ID: "sca", Name: "Dependency scan (Trivy)", Kind: StepRun, Tool: "trivy",
-			Gate: gate("Dependencies", "trivy", gateRule, enforce),
-			Run: trivyRun +
-				" \\\n  fs --scanners vuln --severity " + sev + " --exit-code " + exit +
-				trivyDB + " \\\n  --ignorefile /work/" + brand.Dir + "/trivyignore.yaml --no-progress /work",
+			Gate: gate("Dependencies", "trivy", vulnRule, enforce),
+			Run:  trivyCmd("fs --scanners vuln", " /work"),
 		})
 	}
 	if flag("security.iac_scan") {
@@ -196,10 +228,8 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 				`docker save "$SF_IMAGE:$SF_COMMIT" --output image.tar`,
 			}, "\n")},
 			{ID: "image-scan", Name: "Image scan (Trivy)", Kind: StepRun, Tool: "trivy",
-				Gate: gate("Image", "trivy", gateRule+" (vulnerabilities and embedded secrets)", enforce),
-				Run: trivyRun +
-					" \\\n  image --input /work/image.tar --scanners vuln,secret --severity " + sev +
-					" --exit-code " + exit + trivyDB + " \\\n  --ignorefile /work/" + brand.Dir + "/trivyignore.yaml --no-progress"},
+				Gate: gate("Image", "trivy", "vulnerabilities "+vulnRule+"; any embedded secret", enforce),
+				Run:  trivyCmd("image --input /work/image.tar --scanners vuln,secret", "")},
 		},
 	}
 	if sbom {
