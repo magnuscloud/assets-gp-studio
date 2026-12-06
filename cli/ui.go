@@ -28,6 +28,7 @@ func newUI() *cobra.Command {
 	var port int
 	var noOpen bool
 	var assessDirs []string
+	var add, forget []string
 	cmd := &cobra.Command{
 		Use:   "ui",
 		Short: "Start the local web UI",
@@ -39,10 +40,14 @@ func newUI() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := srv.AllowAssess(assessDirs); err != nil {
+			out := cmd.OutOrStdout()
+			kept, err := workspaceRepos(add, forget, out)
+			if err != nil {
 				return err
 			}
-			out := cmd.OutOrStdout()
+			if err := srv.AllowAssess(append(kept, assessDirs...)); err != nil {
+				return err
+			}
 			ln, err := listen(srv, port, cmd.InOrStdin(), out)
 			if err != nil {
 				return err
@@ -62,8 +67,45 @@ func newUI() *cobra.Command {
 	cmd.Flags().StringVarP(&dir, "dir", "d", "", "output directory the UI may write into, created if missing (default "+brand.OutputDir+"/<project name>)")
 	cmd.Flags().IntVar(&port, "port", brand.DefaultPort, "port on 127.0.0.1; 0 picks any free port")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the link but do not open a browser")
-	cmd.Flags().StringArrayVar(&assessDirs, "assess", nil, "a repository the UI may assess, read-only (repeatable)")
+	cmd.Flags().StringArrayVar(&assessDirs, "assess", nil, "a repository the UI may assess, read-only, for this run (repeatable)")
+	cmd.Flags().StringArrayVar(&add, "add", nil, "like --assess, and keep listing the folder in later runs (recorded in your user config folder; the folder is never written to)")
+	cmd.Flags().StringArrayVar(&forget, "forget", nil, "stop listing a folder kept with --add (repeatable)")
 	return cmd
+}
+
+// workspaceRepos applies --add and --forget to the workspace file and
+// returns the folders it lists.
+func workspaceRepos(add, forget []string, out io.Writer) ([]string, error) {
+	file, err := engine.WorkspaceFile()
+	if err != nil {
+		if len(add)+len(forget) > 0 {
+			return nil, err
+		}
+		return nil, nil // no user config folder: nothing was ever added
+	}
+	if len(add)+len(forget) == 0 {
+		list, err := engine.LoadWorkspace(file)
+		return existing(list, out), err
+	}
+	list, err := engine.UpdateWorkspace(file, add, forget)
+	if err != nil {
+		return nil, err
+	}
+	fmt.Fprintf(out, "Workspace (%s): %d kept folder(s).\n", file, len(list))
+	return existing(list, out), nil
+}
+
+// existing drops kept folders that no longer exist, saying which.
+func existing(list []string, out io.Writer) []string {
+	var ok []string
+	for _, d := range list {
+		if fi, err := os.Stat(d); err == nil && fi.IsDir() {
+			ok = append(ok, d)
+		} else {
+			fmt.Fprintf(out, "Skipping %s: folder not found (remove it with --forget).\n", d)
+		}
+	}
+	return ok
 }
 
 // NewUIServer prepares the UI server for dir. An empty dir means the default

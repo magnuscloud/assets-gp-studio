@@ -47,12 +47,25 @@ export interface FeatureCard { title: string; items: { text: string; tool?: stri
 export interface Tip { title: string; text: string }
 /** The Assess control catalogue, for Settings > Control catalogue. */
 export interface Control { id: string; title: string; category: string; severity: string; level: number; evidence?: string; why: string; golden: string; fix: { kind: string; text: string }; refs?: string[] }
+/** POST /api/assess: the gpstudio.assess/v1 report. */
+export interface AssessFinding extends Omit<Control, "evidence"> { result: string; message: string; settings?: boolean; evidence?: { pos: { file: string; line?: number }; text?: string }[]; exception?: { control: string; reason: string; owner?: string; expires: string }; exception_expired?: boolean; effective_severity: string }
+export interface AssessReport {
+  schema: string; repo: string; platforms: { id: string; title: string; files: number }[]; profile: string; files: string[];
+  unresolved: { ref: string; pos: { file: string; line?: number }; why?: string }[]; opaque: { ref: string; pos: { file: string; line?: number }; why?: string }[];
+  score: number; coverage: number; level: number; level_title: string; blocked?: string[]; confirm?: string[];
+  categories: { id: string; title: string; score: number; pass: number; partial: number; fail: number; unknown: number }[];
+  findings: AssessFinding[]; recommendation?: string; recommendation_why?: string; suggested_settings?: Config;
+}
 export interface ControlsInfo { categories: { id: string; title: string }[]; controls: Control[]; weights: Record<string, number>; levels: Record<number, string> }
 /** A "Coming next" item; section is one of the Available sections (ci, language, cloud, registry, deploy). */
 export interface RoadmapItem { text: string; section: string }
 export interface Info { name: string; tagline?: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string; available?: AvailableSection[]; features?: FeatureCard[]; tips?: Tip[]; steps?: Tip[]; coming_next?: RoadmapItem[]; samples?: Sample[]; controls?: ControlsInfo }
 
 /** A starter sample from the template catalog (fake data). */
+/** A repository with a pipeline GP Studio did not generate (GET /api/repos). */
+/** id is what POST /api/assess takes ("ws:<name>", "dir" or "repo:N"); the browser never sends a path. */
+export interface Repo { id: string; name: string; dir: string; added: boolean; project?: boolean; ci?: string; language?: string; repository?: string; pipelines: string[]; has_dockerfile: boolean; suggested: Config }
+
 export interface Sample { id: string; title: string; text: string; summary: string; config: Config }
 
 export interface Gate { Stage: string; Tool: string; Rule: string; Enforce: boolean }
@@ -104,6 +117,11 @@ export const BROWSER_EDITION: boolean = __WASM__;
 
 const serverApi = {
   info: () => call<Info>("GET", "/api/info"),
+  /** Repositories with pipelines GP Studio did not generate; read only. */
+  repos: () => call<Repo[]>("GET", "/api/repos"),
+  /** Assess one repository by id (read only). */
+  assess: (repo: string) => call<AssessReport>("POST", "/api/assess", { repo }),
+  assessExport: (repo: string, format: "md" | "html" | "sarif") => call<{ format: string; filename: string; content: string }>("POST", "/api/assess", { repo, format }),
   schema: (config: Config) => call<Schema>("POST", "/api/schema", { config }),
   preview: (config: Config) => call<Preview>("POST", "/api/preview", { config }),
   /** original: the name the project was opened or last saved under; "" for a new project. */
@@ -164,6 +182,9 @@ const browserApi: typeof serverApi = {
     if (outcome !== "saved") throw new Error(outcome === "declined" ? "Download cancelled." : "Downloads are not available in this view. Open the page on claude.ai in a desktop browser, or copy files from the Files step.");
     return { ok: true, written: [z.filename], dir: "your Downloads folder" };
   },
+  repos: async () => [] as Repo[], // the browser edition sees no folders
+  assess: async (): Promise<AssessReport> => { throw new Error("Assess runs in the installed tool"); },
+  assessExport: async (): Promise<{ format: string; filename: string; content: string }> => { throw new Error("Assess runs in the installed tool"); },
   projects: async () =>
     Object.keys(localStorage)
       .filter((k) => k.startsWith(STORE_PREFIX))

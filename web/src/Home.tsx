@@ -1,12 +1,17 @@
 import { useState } from "react";
-import type { AvailableSection, Config, Sample, SavedProject } from "./api";
+import type { AvailableSection, Config, Repo, Sample, SavedProject } from "./api";
+import Repos from "./Repos";
 import NewPipeline from "./NewPipeline";
 import { SecondaryCards } from "./Modules";
 
 interface Props {
   name: string; // product name, from the server (kept in one place)
   samples: Sample[]; // starter samples, from the template catalog
-  available: AvailableSection[]; // catalog modules, for the sample filters
+  available: AvailableSection[]; // catalog modules, for the sample filters and repository list
+  repos: Repo[]; // repositories with pipelines GP Studio did not generate
+  perProject: boolean;
+  onFromRepo: (r: Repo) => void;
+  onAssessRepo: (r: Repo) => void;
   onSample: (s: Sample) => void;
   projects: SavedProject[];
   defaults: Config | null;
@@ -36,7 +41,7 @@ const when = (iso?: string) => {
  * saved pipelines and starter samples. The secondary modules (Assess,
  * Modernize, Migrate) follow in a smaller area. The guide is its own page.
  */
-export default function Home({ name, samples, available, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
+export default function Home({ name, samples, available, repos, perProject, onFromRepo, onAssessRepo, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
   // "+ New pipeline" asks: start blank or from a sample (with filters).
   const [choosing, setChoosing] = useState(false);
   return (
@@ -126,7 +131,9 @@ export default function Home({ name, samples, available, onSample, projects, def
         </p>
       )}
 
-      <SecondaryCards />
+      <SecondaryCards>
+        <Repos repos={repos} available={available} folder={folder} perProject={perProject} busy={busy} onStart={onFromRepo} onAssess={onAssessRepo} />
+      </SecondaryCards>
     </section>
   );
 }

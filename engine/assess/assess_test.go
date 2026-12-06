@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -105,6 +106,16 @@ var allowedGaps = map[string][]string{
 	"gha-node-aws":                {"GP-QG-02"},                                                 // fail_on: critical
 	"gha-node-oci-partial-mirror": {"GP-MT-01", "GP-SC-02", "GP-SC-03"},                         // sign: false
 	"gha-node-warn-nosign":        {"GP-QG-01", "GP-CS-02", "GP-SC-01", "GP-SC-02", "GP-SC-03"}, // mode warn, no SAST, SBOM or signing
+	"gl-node-ecs-custom":          {"GP-QG-01"},                                                 // mode warn
+}
+
+// platformGaps are gaps every generated case of a CI system has: GP Studio
+// writes a Dependabot configuration for GitHub only; GitLab, Azure DevOps
+// and Jenkins projects need Renovate, which GP Studio does not generate yet.
+var platformGaps = map[string][]string{
+	"gl-": {"GP-MT-01"},
+	"az-": {"GP-MT-01"},
+	"jk-": {"GP-MT-01"},
 }
 
 func TestGeneratedPipelinesAssessClean(t *testing.T) {
@@ -138,6 +149,9 @@ func TestGeneratedPipelinesAssessClean(t *testing.T) {
 			}
 			sort.Strings(gaps)
 			want := append([]string(nil), allowedGaps[name]...)
+			if pg := platformGaps[name[:3]]; len(pg) > 0 && !slices.Contains(want, pg[0]) {
+				want = append(want, pg...)
+			}
 			sort.Strings(want)
 			if strings.Join(gaps, ",") != strings.Join(want, ",") {
 				for _, f := range r.Findings {
@@ -147,7 +161,7 @@ func TestGeneratedPipelinesAssessClean(t *testing.T) {
 				}
 				t.Errorf("gaps %v, want %v", gaps, want)
 			}
-			if len(want) == 0 && r.Level != 3 {
+			if len(want) == 0 && r.Level != 3 || len(want) == 1 && want[0] == "GP-MT-01" && r.Level != 2 {
 				t.Errorf("level %d, want 3", r.Level)
 			}
 			if r.Coverage != 100 {

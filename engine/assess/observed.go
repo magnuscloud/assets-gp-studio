@@ -85,6 +85,18 @@ type Pipeline struct {
 	Concurrency bool
 	Env         map[string]string
 	Jobs        []*Job
+	// Includes are templates, components and libraries from outside the
+	// repository the pipeline pulls in (GitLab include, Azure template
+	// repositories, Jenkins shared libraries), with whether each is pinned
+	// to a commit.
+	Includes []Include
+}
+
+// Include is an external template or library a pipeline uses.
+type Include struct {
+	Ref    string
+	Pos    Pos
+	Pinned bool
 }
 
 // HasTrigger reports whether the pipeline runs on any of events.
@@ -136,13 +148,21 @@ func (p *Permissions) Writes() []string {
 
 // Job is a unit of work.
 type Job struct {
-	ID          string
-	Name        string
-	Pos         Pos
-	Pipeline    *Pipeline `json:"-"`
-	Needs       []string
-	If          string
+	ID       string
+	Name     string
+	Pos      Pos
+	Pipeline *Pipeline `json:"-"`
+	Needs    []string
+	If       string
+	// NoPR: the reader found that the job never runs for pull or merge
+	// requests (or unreviewed branches), from rules the shared condition
+	// patterns do not read (GitLab rules, Azure conditions, Jenkins when).
+	NoPR        bool
 	Environment string
+	// Approval describes an approval written in the pipeline itself before
+	// the job runs (a Jenkins input step with submitters); empty when
+	// approvals, if any, live in the CI system's settings.
+	Approval    string
 	Permissions *Permissions
 	Concurrency bool
 	Env         map[string]string
@@ -161,6 +181,7 @@ type Step struct {
 	Uses            string // action, task or template reference, with its pin
 	Run             string // shell text as written
 	If              string
+	NoPR            bool // like Job.NoPR, for one step
 	With            map[string]string
 	Env             map[string]string
 	ContinueOnError bool

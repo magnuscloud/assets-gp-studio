@@ -1,0 +1,22 @@
+# GitLab CI: includes (GitLab templates, another project, a local file),
+# extends, no workflow rules (every branch push runs everything).
+level: 0
+unresolved: 1     # the include from another project
+opaque: 0         # GitLab's SAST and Secret Detection templates are recognised
+results:
+  GP-PI-01: unknown   # the job token is a project setting
+  GP-PI-03: n/a       # GitHub only
+  GP-PI-04: fail      # project include at a tag
+  GP-PI-05: fail      # images by tag
+  GP-PI-08: fail      # any branch push publishes and deploys
+  GP-CR-01: fail      # aws configure set aws_secret_access_key
+  GP-CR-02: n/a       # stored keys, no federated login
+  GP-CS-01: partial   # Secret Detection on a shallow clone
+  GP-CS-02: equivalent # GitLab SAST
+  GP-CS-03: pass      # Trivy
+  GP-QG-01: partial   # Trivy --exit-code 0, allow_failure; templates gate in settings
+  GP-DP-01: fail      # staging and production in one stage, no needs
+  GP-DP-02: unknown   # protected environments are settings
+  GP-DP-04: fail      # no resource_group
+  GP-DP-05: fail      # $KUBE_CONFIG
+  GP-MT-01: fail

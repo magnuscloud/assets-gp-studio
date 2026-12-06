@@ -77,6 +77,8 @@ func (s *Server) assessFolder(id string) (string, error) {
 		return s.dir, nil
 	case strings.HasPrefix(id, "project:") && s.perProject:
 		return engine.ProjectDirFor(s.dir, strings.TrimPrefix(id, "project:"))
+	case strings.HasPrefix(id, "ws:") && s.perProject:
+		return engine.WorkspaceRepoDir(s.dir, strings.TrimPrefix(id, "ws:"))
 	}
 	for _, r := range s.assessRepos {
 		if r.ID == id {

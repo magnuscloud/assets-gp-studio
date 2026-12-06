@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 // The four modules. Generate is the primary module (owner decision,
 // docs/design/ui-redesign.md section 12): it is the first and default tab.
 // Assess, Modernize and Migrate are secondary; until their UI phases land
@@ -12,7 +14,7 @@ export const SECONDARY: Secondary[] = [
     id: "assess",
     title: "Assess",
     text: "See how an existing pipeline compares with the golden path: a level, a score, coverage and the gaps, with the file and line of each.",
-    status: "Available in the command line now; this screen comes next.",
+    status: "Open it from a repository below, or a saved pipeline's Assess tab. Also in the command line.",
     cli: "gpstudio assess --dir <repository>",
   },
   {
@@ -70,13 +72,14 @@ export function ModulePlaceholder({ module, dir, onGenerate }: { module: Exclude
 }
 
 /** The "Already have a pipeline?" area on the start page. */
-export function SecondaryCards() {
+export function SecondaryCards({ children }: { children?: ReactNode }) {
   return (
     <div className="secondary">
       <div className="projects-head">
         <h3>Already have a pipeline?</h3>
         <span className="muted small">These modules work on pipelines GP Studio did not generate.</span>
       </div>
+      {children}
       <div className="secondary-grid">
         {SECONDARY.map((m) => (
           <div key={m.id} className="secondary-card">
