@@ -33,8 +33,8 @@ func newModernize() *cobra.Command {
 			"token permissions, checkout settings, scanners that fail the build, deploy concurrency, and\n" +
 			"a job with the code scans that are missing. Works offline. Prints the change as a diff and\n" +
 			"writes nothing unless --apply is given and you confirm.\n\n" +
-			"Automatic fixes cover GitHub Actions workflows and Dockerfiles; other findings are listed\n" +
-			"with their fix hint.",
+			"Automatic fixes cover GitHub Actions, GitLab CI, Azure Pipelines, Jenkinsfiles and Dockerfiles;\n" +
+			"other findings are listed with their fix hint.",
 		Example: "  " + brand.Command + " modernize --dir ../orders-api\n" +
 			"  " + brand.Command + " modernize --dir ../orders-api --control GP-PI-04 --control GP-PI-07 --apply",
 		Args: cobra.NoArgs,

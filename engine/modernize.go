@@ -18,7 +18,8 @@ import (
 // Studio's own pinned versions (templates/tools.yaml), and returns a change
 // set to review; nothing is written until ApplyChangeSet is called with it.
 //
-// Automatic fixes cover GitHub Actions workflows and Dockerfiles. Other
+// Automatic fixes cover GitHub Actions, GitLab CI, Azure Pipelines and
+// Jenkins files and Dockerfiles (modernize_ci.go for the last three). Other
 // findings are listed as skipped, with the catalogue's fix hint.
 
 // ModernizeSchema versions the change set's JSON.
@@ -94,6 +95,14 @@ func (c *Catalog) Modernize(dir string, r *assess.Report, only []string) (*Chang
 	m.prSteps()
 	m.concurrency()
 	m.scanJob()
+	// GitLab CI, Azure Pipelines and Jenkins (modernize_ci.go)
+	m.azureCheckouts()
+	m.gatesOther()
+	m.injection()
+	m.prOther()
+	m.concurrencyOther()
+	m.gitlabScanJobs()
+	m.otherNotes()
 	return m.result()
 }
 
@@ -114,6 +123,9 @@ type modernizer struct {
 	// through gpstudio.yaml and upgrade, never edited here
 	generated   map[string]string
 	keptGenFile map[string]bool
+	// branch: the default branch, for Azure and Jenkins conditions
+	branch        string
+	jenkinsLocked map[string]bool
 }
 
 type withSet struct{ key, value, control, why string }
@@ -868,11 +880,6 @@ func (m *modernizer) result() (*ChangeSet, error) {
 		switch fd.Fix.Kind {
 		case "adopt-module":
 			why = "structural: generate this part with GP Studio (see the suggested settings). " + why
-		case "manual", "replace-credential":
-		default:
-			if len(m.gitHub()) == 0 {
-				why = "automatic fixes cover GitHub Actions and Dockerfiles so far. " + why
-			}
 		}
 		cs.Skipped = append(cs.Skipped, ModSkip{Control: fd.ID, Title: fd.Title, Kind: fd.Fix.Kind, Why: why})
 	}

@@ -534,3 +534,8 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 ### 2026-12-06: `gpstudio report` (milestone F, build order step 6)
 
 - New command `gpstudio report [project] [-d dir] [-c settings] [-o file] [--no-assess]`: a self-contained HTML page (no scripts, nothing loaded from the network) built by the engine (`Result.ReportHTML`) for reviewers: summary tiles, warnings, the text architecture (Mermaid source folded), quality gates, cloud identities with trust and permissions, environments with their settings, pipeline variables and secrets, artifacts, pinned images and generated files. Unless `--no-assess`, the CLI assesses the project folder and the page shows its level, score, gaps and the settings to confirm in the CI system. Release packaging and the update check wait on open question 4 (asked 2026-12-06).
+
+### 2026-12-06: Modernize on GitLab CI, Azure Pipelines and Jenkins
+
+- The same command and API now fix the other three CI systems (design `docs/design/assess.md` section 8.1): publish and deploy only from the default branch (GitLab `rules`, Azure `condition`, Jenkins `when { branch }`), one deploy at a time (GitLab `resource_group`, Jenkins `disableConcurrentBuilds()`; Azure's exclusive lock stays a setting), scanners that fail the build again, untrusted values read from the environment instead of pasted into scripts, Azure checkouts that do not keep the token, and missing scans as GitLab `.pre` jobs with pinned images. GitHub Actions gains the script-injection fix (expressions moved to `env:`).
+- Score on the fixtures after Modernize: gitlab-team 48 to 55, azure-team 38 to 80, jenkins-team 27 to 62.
