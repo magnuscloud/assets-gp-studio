@@ -1,0 +1,18 @@
+# .NET on Jenkins to EC2 Auto Scaling from AMIs.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: quote-svc
+ci:
+  system: jenkins
+  repository: example-org/quote-svc
+  jenkins_url: https://jenkins.example.com
+language:
+  id: dotnet
+  project: src/Quote/Quote.csproj
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: ec2-asg
+  candidate_bucket: example-packages-candidate
+  release_bucket: example-packages-release

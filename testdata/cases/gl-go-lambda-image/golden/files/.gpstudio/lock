@@ -1,23 +1,23 @@
 {
   "config_sha256": "fca99b59727e22e81515a7ba283478eab3d4e57c7b0e15ecd7f3df130d5db7c1",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "4e5d99d9fe20e650310c361907a40da80e9758e6a04d19f47bdba8240dadb1a9",
-    ".gpstudio/NEXT_STEPS.md": "c40de0aa1c47bc8392da4a267f087baa15d9ea1851b0f795f7a7a1b327016d1a",
-    ".gpstudio/architecture.md": "a89be0333810483c588fc4830459de76c876e3366e75f9383ab8b3ca690355bf",
-    ".gpstudio/aws-permissions.md": "330a90a1bd663a5ece50c6dfa288fe9aa24199d1d9cebbfcbc30ccc6e7209949",
+    ".gitlab/gpstudio-ci.yml": "e2834635ca36f7f84b8e4e9b780b935452578f70487c424ec2c63b2e4b262daa",
+    ".gpstudio/NEXT_STEPS.md": "be5b384a68919b7c388ea7f408ec34f7809822757f5ceceee60e56fd5ae159fb",
+    ".gpstudio/architecture.md": "ad5e58defd19d25192396b16de0e7b122d43502c14f0bb165de0e2842f765377",
+    ".gpstudio/aws-permissions.md": "1cdf980bc47a60dbf9b8f909064d7300220995238ae5839f3a550956b47c9b26",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-image-deploy.sh": "6708b7be506de5bc5f4c9cf7af969df87aae84eecd5d801a72aba769b9a1eaed",
-    ".gpstudio/deploy/smoke-test.sh": "be9f8515482b5675fcd83299a9c5e4fbbcf2eb40e7911bd9a4b3c9d8fa881711",
-    ".gpstudio/policy.yaml": "68aa380f72756635601063af0f33847a517ee60f4dd5a3a36f7e6f866414dee9",
-    "Dockerfile": "4bb86e9c9433acf7fc635923d5497823d99e6569b69c8f1565fce62a60e5ef14"
+    ".gpstudio/deploy/lambda-image-deploy.sh": "4fef82e48aad328ddd81c1634a881cacfeee2c58e446606ee58138be598ce77f",
+    ".gpstudio/deploy/smoke-test.sh": "6d1a0d3dbff8ee8502889df639e1eb024acb2e5100c67a1605a1545b218b6fe3",
+    ".gpstudio/policy.yaml": "88b9db0bd5dfa3f111baea7714174b8013d4c92a498fc23ba901fe63d65c794f",
+    "Dockerfile": "d283c1a6aa37fc508466f63b562bd7fb51751aea7f29061cac901c63e8047118"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "gitlab-ci@0.6.0",
-    "cloud": "aws@0.11.0",
+    "ci": "gitlab-ci@0.7.0",
+    "cloud": "aws@0.12.0",
     "deploy": "lambda-image@0.1.0",
     "language": "go@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.21.0"
+  "template_set": "0.22.0"
 }

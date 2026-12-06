@@ -1,0 +1,18 @@
+# Java (Maven) on GitLab CI to EC2 Auto Scaling from AMIs; own base AMI and
+# instance type, buckets from CI variables.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: billing-svc
+ci:
+  system: gitlab-ci
+  repository: example-org/billing-svc
+language:
+  id: java-maven
+cloud:
+  provider: aws
+  region: eu-central-1
+deploy:
+  target: ec2-asg
+  base_ami: ami-0abc1234def567890
+  instance_type: m7g.large
+  service: billing

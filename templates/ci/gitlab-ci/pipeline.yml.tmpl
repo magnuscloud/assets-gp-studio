@@ -120,7 +120,7 @@ variables:
   resource_group: deploy-[[ .Environment ]] # one deploy at a time per environment
 [[- end ]]
   interruptible: [[ eq .Kind "ci" ]]
-  timeout: 30m
+  timeout: [[ .TimeoutMin ]]m
 [[- if $root.CI.runner_tags ]]
   tags:
 [[- range $root.CI.runner_tags ]]

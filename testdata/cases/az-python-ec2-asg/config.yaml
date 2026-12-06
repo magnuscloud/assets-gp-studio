@@ -1,0 +1,17 @@
+# Python (pip) on Azure DevOps to EC2 Auto Scaling from AMIs.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: report-worker
+ci:
+  system: azure-devops
+  repository: example-org/report-worker
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000af
+language:
+  id: python-pip
+cloud:
+  provider: aws
+  region: us-east-2
+deploy:
+  target: ec2-asg
+  candidate_bucket: example-packages-candidate
+  release_bucket: example-packages-release

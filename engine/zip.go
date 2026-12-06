@@ -59,6 +59,9 @@ type zipTools struct {
 // planPackage returns the package and package-scan jobs.
 func planPackage(p *Pipeline, cfg map[string]any, sel Selection, t zipTools) ([]Job, error) {
 	cmds := sel.Language.PackageCmds[sel.Deploy.ID]
+	if cmds == nil && sel.Deploy.ID == "ec2-asg" {
+		cmds = sel.Language.PackageCmds["ec2"] // the same files, baked into an AMI
+	}
 	if cmds == nil {
 		cmds = sel.Language.PackageCmds["all"]
 	}

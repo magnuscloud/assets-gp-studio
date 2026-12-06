@@ -260,7 +260,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - **Packages:**
   - Container image → container registry (ECR, Harbor, other OCI). Signed with Cosign (KMS key).
   - Zip → Amazon S3 (candidate and release buckets the client owns; owner decision 2026-12-06, was Artifactory). Signed with `cosign sign-blob` (KMS key); signature, SBOM attestation and checksum stored next to the zip.
-  - AMI → baked by Packer from the released zip, in CD; records the zip's checksum. An AMI is a package, not a deploy target.
+  - AMI → baked in CI from the candidate zip with the AWS CLI and SSM Run Command (owner decision 2026-12-06, replaces Packer), shared and recorded in a signed ami.json after the first environment; deploy target `ec2-asg`.
   - Static site bundle → zip in S3 (same signing as zips; owner decision 2026-12-06 moved zips from Artifactory to S3).
   - Optional: Helm chart as an OCI artifact for EKS.
 - **Deploy targets (AWS):**
@@ -503,3 +503,12 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - **Settings:** CI variables `GPSTUDIO_SITE_BUCKET` and `GPSTUDIO_CLOUDFRONT_DISTRIBUTION`, set per deploy environment (the client's IaC owns both; GP Studio creates neither). Deploy roles may list, write and delete in the site bucket, create and read invalidations of the distribution, and read packages.
 - **Assess:** the `zip-package` tool pattern now matches only zips opened for writing, so a deploy script that reads a zip does not count as a build step.
 - Golden cases `gha-node-static-site`, `gl-pnpm-static-site`. **To verify on real accounts:** a site bucket behind CloudFront with origin access control.
+
+### 2026-12-06: Amazon EC2 Auto Scaling from baked AMIs (template set 0.22.0)
+
+- **Design:** `docs/design/ec2-ami.md`, owner chose option A (temporary bake instance in the CI account). **Owner decision (2026-12-06):** bake with the AWS CLI and SSM Run Command instead of Packer (Packer needs the Session Manager plugin, which its image lacks).
+- New deploy target `ec2-asg` (`package_kind: zip`), on all four CI systems; it uses the language's `ec2` package. CI: package, scan, candidate upload, then **bake** (`ami-bake.sh`): one instance from `deploy.base_ami` (an AMI ID or `resolve:ssm:<parameter>`, default Amazon Linux 2023) in `GPSTUDIO_BAKE_SUBNET` with `GPSTUDIO_BAKE_INSTANCE_PROFILE`, no key pair or inbound rule, root volume encrypted with `GPSTUDIO_AMI_KMS_KEY`; `ec2-install.sh` (with `bake=1`: install and enable, no start) through SSM; stop, `create-image`, terminate (always, by trap). The AMI and snapshot are tagged with the project, commit and package SHA-256; a package baked before is reused.
+- **Deploy (`asg-deploy.sh`):** new version of `GPSTUDIO_LAUNCH_TEMPLATE` with the AMI, then `start-instance-refresh` of `GPSTUDIO_ASG_NAME` to that version (min healthy 90%, auto rollback, skip matching), waiting up to two hours.
+- **Promote:** as for zips, plus share the AMI with `GPSTUDIO_AMI_SHARE_ACCOUNTS` and sign `ami.json` (`ami_id`, `region`, `package_sha256`) with the release key beside the package. **CD** verifies the package, then `ami.json`'s signature, and that it names the package's SHA-256 and the region, before it refreshes the group.
+- Jobs can now set their own time limit (bake 90 minutes, Auto Scaling deploy 150, in-place EC2 deploy 75; default 30) on GitHub Actions, GitLab CI and Azure DevOps.
+- Golden cases `gha-go-ec2-asg`, `gl-java-ec2-asg` (own base AMI and instance type), `az-python-ec2-asg`, `jk-dotnet-ec2-asg`. **To verify on real accounts:** a bake end to end, cross-account launch of the shared encrypted AMI (KMS grant for the Auto Scaling service-linked role), and an instance refresh with rollback.

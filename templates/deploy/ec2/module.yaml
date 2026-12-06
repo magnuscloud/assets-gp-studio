@@ -1,6 +1,6 @@
 id: ec2
 kind: deploy
-version: 0.1.0
+version: 0.1.1
 title: Amazon EC2 (zip package, SSM)
 # Deploys a zip package kept in S3 (owner decision 2026-12-06) to existing
 # instances, in place, through SSM Run Command, one instance at a time. No

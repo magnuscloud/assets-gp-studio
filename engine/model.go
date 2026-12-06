@@ -129,10 +129,13 @@ type Job struct {
 	// to. GitHub Actions maps it to a GitHub environment: its variables,
 	// approvals and branch rules apply, and its OIDC token names it.
 	Environment string
-	StartsCD    bool // first CD job: runs only after a successful CI run on the default branch, or by hand
-	Outputs     []JobOutput
-	Env         []EnvVar
-	Steps       []Step
+	// Timeout in minutes; 0 means the default, 30. Jobs that wait on AWS
+	// (an AMI bake, an instance refresh) need longer.
+	Timeout  int
+	StartsCD bool // first CD job: runs only after a successful CI run on the default branch, or by hand
+	Outputs  []JobOutput
+	Env      []EnvVar
+	Steps    []Step
 }
 
 // JobOutput is a value later jobs read: the content of a step's output file.
@@ -206,6 +209,9 @@ type CD struct {
 	// EC2: the systemd unit restarted on each instance and the folder that
 	// holds releases/<sha256> and the current link.
 	Service, InstallDir string
+	// BaseAMI and BakeInstanceType: the AMI the ec2-asg bake starts from
+	// (an AMI ID or resolve:ssm:<parameter>) and the bake instance's type.
+	BaseAMI, BakeInstanceType string
 	// Handler is the Lambda handler a Lambda image starts (its CMD).
 	Handler string
 	// CacheControl is the static site's Cache-Control for files other than HTML.
@@ -397,4 +403,12 @@ func capFirst(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// TimeoutMin is the job's time limit in minutes.
+func (j Job) TimeoutMin() int {
+	if j.Timeout > 0 {
+		return j.Timeout
+	}
+	return 30
 }

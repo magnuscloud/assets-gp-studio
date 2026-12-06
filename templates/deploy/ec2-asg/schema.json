@@ -1,0 +1,101 @@
+{
+  "properties": {
+    "environments": {
+      "title": "Environments",
+      "description": "In deploy order. The first gets every package that passes CI, from CI, before it is signed and released; CD then deploys the release to each later one in turn, verifying its signature first. Each name is a GitHub environment (with its own variables and reviewers). Names use lowercase letters, digits and hyphens (qa, uat, preprod). Required reviewers: a person approves each deploy (set up on the GitHub environment); usually off for the first. Default: dev, int, prod.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "default": [
+        {
+          "name": "dev",
+          "approval": false
+        },
+        {
+          "name": "int",
+          "approval": true
+        },
+        {
+          "name": "prod",
+          "approval": true
+        }
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "title": "Name",
+            "description": "Lowercase letters, digits and hyphens, e.g. qa, uat, preprod.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,19}$"
+          },
+          "approval": {
+            "title": "Required reviewers",
+            "description": "Set up required reviewers on this GitHub environment, so a person approves each deploy. Usually off for the first environment, which every push to the default branch deploys.",
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
+    "service": {
+      "title": "Service",
+      "description": "The systemd unit the package runs as. The bake enables it in the AMI; the base AMI must have it (see ec2-asg-setup.md). Default: the project name.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([A-Za-z0-9][A-Za-z0-9_.@-]{0,99})?$"
+    },
+    "install_dir": {
+      "title": "Install folder",
+      "description": "Absolute folder in the AMI for releases/<sha256> and the current link the service runs from. Default: /opt/<project>.",
+      "type": "string",
+      "default": "",
+      "pattern": "^(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "base_ami": {
+      "title": "Base AMI",
+      "description": "The AMI each bake starts from: an AMI ID, or resolve:ssm:<parameter> for one AWS keeps current. It needs the SSM agent, python3, the AWS CLI, the runtime and the systemd unit (see ec2-asg-setup.md). Default: the latest Amazon Linux 2023 (x86_64).",
+      "type": "string",
+      "default": "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64",
+      "pattern": "^(ami-[0-9a-f]{8,17}|resolve:ssm:/[A-Za-z0-9_./-]+)$"
+    },
+    "instance_type": {
+      "title": "Bake instance type",
+      "description": "Instance type of the temporary bake instance; match the base AMI's architecture.",
+      "type": "string",
+      "default": "t3.small",
+      "pattern": "^[a-z][a-z0-9-]*\\.[a-z0-9]+$"
+    },
+    "candidate_bucket": {
+      "title": "Candidate bucket",
+      "description": "S3 bucket for candidate packages (every build of the default branch, deployed to the first environment). Leave blank to set it as the CI variable GPSTUDIO_CANDIDATE_BUCKET.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$"
+    },
+    "release_bucket": {
+      "title": "Release bucket",
+      "description": "S3 bucket for released packages (signed, deployed by CD). Leave blank to set it as the CI variable GPSTUDIO_RELEASE_BUCKET.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$"
+    },
+    "smoke_path": {
+      "title": "Smoke test path",
+      "description": "Checked after each deploy at the environment's base URL (CI variable GPSTUDIO_BASE_URL: the load balancer in front of the Auto Scaling group); must return HTTP 200. Leave blank to skip the HTTP check (not recommended).",
+      "type": "string",
+      "default": "/health",
+      "pattern": "^(/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?$"
+    },
+    "smoke_command": {
+      "title": "Extra smoke test command",
+      "description": "Optional shell command run after the HTTP check, from the repository root, with GPSTUDIO_BASE_URL and GPSTUDIO_ENVIRONMENT set. A non-zero exit fails the deploy.",
+      "type": "string",
+      "default": ""
+    }
+  }
+}

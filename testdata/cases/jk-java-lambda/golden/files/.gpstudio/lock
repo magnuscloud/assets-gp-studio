@@ -1,22 +1,22 @@
 {
   "config_sha256": "fddbe3e3a7d6c374f7774496d5cf920db75d92ae308a5d467335c2ba2a5e2cf8",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "a3d66b07adeca581c95f9ec4f250df3212b5bd605b57685b9ceb4c43fcd4bfc3",
-    ".gpstudio/architecture.md": "162e9485c46cac115188df6ae2e382cf3d4521afdd435428960e451a6a9efa35",
-    ".gpstudio/aws-permissions.md": "ba185d5eeae0a84eb13c1ed8b5674774c2d823e2e5dca90e9643864bccf02c80",
+    ".gpstudio/NEXT_STEPS.md": "8d39871fe7ef9b2576f83cf99ff803a8efe8a20a2af7ad43a2349a779c0620c7",
+    ".gpstudio/architecture.md": "e201bb81c8eb23ae9255d070706570b840f0e0986dce79158e86a666199c3477",
+    ".gpstudio/aws-permissions.md": "b1dbc7db1d0c2746f78f6526103e5e49d5c3006a8ee198c006ddea446ae19265",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-deploy.sh": "b50ca7d12d498550026df2008ff0e385888cdad182a24539bd588305ecb78b55",
-    ".gpstudio/deploy/smoke-test.sh": "0db5a859b554b7588a71fefb07a95ae8c1bcba05e283436b1ac024f34861cc99",
-    ".gpstudio/policy.yaml": "2c3e5a19531fff2e61e707882a2d48c5a6c94021bb54265eb7f2703e5891b042",
-    ".jenkins/gpstudio.Jenkinsfile": "666074422a095328b8d7f129032f21d46b9c7127e38dc7c7eb7e9f214684c8b6"
+    ".gpstudio/deploy/lambda-deploy.sh": "97fe711edb231cf7e52a187ddac2fa305d2b7db84ca91ccaf7cd52abdcb80f76",
+    ".gpstudio/deploy/smoke-test.sh": "3d96a9af01a226f57030eb803632f628a11fd652742a40df3efcff587729ed56",
+    ".gpstudio/policy.yaml": "9dab459cd98710a57c137a5023bdd238a480dc287b68ee6bdb28a11a1d1c3548",
+    ".jenkins/gpstudio.Jenkinsfile": "1c265a2b66de2da1968630a0d2f6113ea648a274de7de3e32485fb3093aa6916"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "jenkins@0.6.0",
-    "cloud": "aws@0.11.0",
+    "ci": "jenkins@0.7.0",
+    "cloud": "aws@0.12.0",
     "deploy": "lambda@0.1.1",
     "language": "java-maven@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.21.0"
+  "template_set": "0.22.0"
 }

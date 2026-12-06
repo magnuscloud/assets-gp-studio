@@ -1,0 +1,16 @@
+# Go service on GitHub Actions, baked into AMIs and rolled out to EC2 Auto Scaling.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: orders-api
+ci:
+  system: github-actions
+  repository: example-org/orders-api
+language:
+  id: go
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: ec2-asg
+  candidate_bucket: example-packages-candidate
+  release_bucket: example-packages-release

@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.21.0
+template_set: 0.22.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -33,6 +33,7 @@ modules:
     lambda: deploy/lambda
     lambda-image: deploy/lambda-image
     ec2: deploy/ec2
+    ec2-asg: deploy/ec2-asg
     static-site: deploy/static-site
 
 # Files every pipeline gets, independent of the chosen modules.
@@ -171,11 +172,26 @@ roadmap:
   - text: Deploy to Amazon EC2
     section: deploy
     id: ec2
-  - text: "Amazon EC2 from an AMI baked by Packer"
+  - text: "Amazon EC2 Auto Scaling from baked AMIs"
     section: deploy
+    id: ec2-asg
   - text: Static sites
     section: deploy
     id: static-site
+  - text: "Microsoft Azure (ACR, AKS, App Service, Functions)"
+    section: cloud
+    id: azure
+  - text: "Google Cloud (Artifact Registry, GKE, Cloud Run)"
+    section: cloud
+    id: gcp
+  - text: "Oracle Cloud (OCIR, OKE)"
+    section: cloud
+    id: oci
+  - text: "Any Kubernetes cluster with GitOps (no cloud account)"
+    section: deploy
+  - text: Red Hat OpenShift
+    section: deploy
+    id: openshift
 
 # Starter samples on the UI start page (and `init --sample <id>`). Each is a
 # complete settings file in samples/<id>.yaml with fake data only; a test

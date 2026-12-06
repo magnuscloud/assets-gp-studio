@@ -1,0 +1,25 @@
+{
+  "config_sha256": "246b95840b671a3b3aacfdf190b4b26b9891ec7ce421fdae7da9923fc9ac5481",
+  "files": {
+    ".azure-pipelines/gpstudio-ci.yml": "7b8fc23420a5bb38a9cc2c8cfd3407be928d7457ab531bc1a3e6f33cb89cfee8",
+    ".gpstudio/NEXT_STEPS.md": "b9a81dfcbe6d3a494922c679e7a5708b68fbf66d59cf75d3b0403d4de99522ab",
+    ".gpstudio/architecture.md": "539793d15b99b4b7fe59ee107b61fa2ee97461de6676d4e4024f6a3f0af6cb5b",
+    ".gpstudio/aws-permissions.md": "1f6f66f2850049960cc4838fc562321602ea38d7d7c6af265595c7ac5c869dc4",
+    ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
+    ".gpstudio/deploy/ami-bake.sh": "e8466619b60ce917d223f881efd1b5b1fc7e9e97b2b2de6ca28941f207c3f415",
+    ".gpstudio/deploy/asg-deploy.sh": "ef00eaddd6789425024d7395a481f80a9163c6643b7898b2e7bef86647bffb1d",
+    ".gpstudio/deploy/ec2-install.sh": "5c2a987ea8a2a54a86c110963a0f34cfffde1f90daf06aa94e08a1c22ed57bda",
+    ".gpstudio/deploy/smoke-test.sh": "54d9f60da4f27abaccd0e5640c8e27cdf1e82fc6d0b723d6a0c25b5ba786b284",
+    ".gpstudio/ec2-asg-setup.md": "db6630bf8b9eb1e5f438acc3eb8c924022c4a3a0270582225c1acdaf19c86611",
+    ".gpstudio/policy.yaml": "3c35990ae05903e0ec3386bd2ecefd5f35ea0e26729c7edbca1f5a8c7387b1b6"
+  },
+  "generator": "GP Studio",
+  "modules": {
+    "ci": "azure-devops@0.7.0",
+    "cloud": "aws@0.12.0",
+    "deploy": "ec2-asg@0.1.0",
+    "language": "python-pip@0.3.0",
+    "registry": "ecr@0.2.0"
+  },
+  "template_set": "0.22.0"
+}

@@ -1,0 +1,124 @@
+GP Studio architecture: report-worker                                      template set 0.22.0
+────────────────────────────────────────────────────────────────────────────
+CI   Azure DevOps Pipelines · Python (pip) · python 3.13
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Set up Python 3.13
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build package  (after build)
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Set up Python 3.13
+   • Build package files
+   │
+ 4 Zip and scan package  (after package, code-scan)
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Zip package (reproducible)            python 3.13-slim-trixie
+   • Package scan (Trivy)                  trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 5 Upload candidate  (after package-scan)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Upload candidate package              awscli 2.43.3
+   │
+ 6 Bake AMI  (after upload-candidate)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Bake AMI (temporary instance, SSM Ru… awscli 2.43.3
+   │
+ 7 Deploy to DEV  (after upload-candidate, bake)  [main only]  [environment dev]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-dev
+   • Log in to AWS as the DEV deploy role…
+   • Deploy the AMI (launch template vers… awscli 2.43.3
+   • Smoke test DEV                                          gate: GET /health not 200 = FAIL
+   │
+ 8 Promote, sign and release  (after upload-candidate, deploy-dev, bake)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Check it is the package that was dep…
+   • Sign package (Cosign sign-blob, AWS … cosign v3.1.1
+   • Attest SBOM (Cosign attest-blob)      cosign v3.1.1
+   • Copy to the release bucket (same byt… awscli 2.43.3
+   • Share the AMI with the later accounts awscli 2.43.3
+   • Write ami.json (AMI, region, package…
+   • Sign ami.json (Cosign sign-blob, AWS… cosign v3.1.1
+   • Put ami.json and its signature besid… awscli 2.43.3
+
+CD   GP Studio CD, the later stages of the same pipeline: after promote on a push to main, or in a run started by hand with an earlier release
+     deploys the released package to INT, then PROD; never builds
+
+ 1 Release to deploy
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Release reference
+   │
+ 2 Deploy to INT  (after release)  [environment int, approval]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-int
+   • Log in to AWS as the INT deploy role…
+   • Check the package comes from the rel…
+   • Download the package and its signatu… awscli 2.43.3
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: package not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Download ami.json and its signature   awscli 2.43.3
+   • Verify ami.json signature (Cosign)    cosign v3.1.1     gate: ami.json not signed with the release key, or names another package or region = FAIL
+   • Check ami.json names this package     jq 1.8.2
+   • Deploy the AMI (launch template vers… awscli 2.43.3
+   • Smoke test INT                                          gate: GET /health not 200 = FAIL
+   │
+ 3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-prod
+   • Log in to AWS as the PROD deploy rol…
+   • Check the package comes from the rel…
+   • Download the package and its signatu… awscli 2.43.3
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: package not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Download ami.json and its signature   awscli 2.43.3
+   • Verify ami.json signature (Cosign)    cosign v3.1.1     gate: ami.json not signed with the release key, or names another package or region = FAIL
+   • Check ami.json names this package     jq 1.8.2
+   • Deploy the AMI (launch template vers… awscli 2.43.3
+   • Smoke test PROD                                         gate: GET /health not 200 = FAIL
+
+Output
+   Candidate package s3://example-packages-candidate/report-worker/<sha256>/package.zip, deployed to DEV; not signed
+   Release package  the same bytes in s3://example-packages-release/report-worker/<sha256>/, with signature and SBOM attestation beside it; deployed to INT and PROD by CD
+   SBOM             SPDX JSON; build artifact, and a signed attestation beside the released package
+   Signature        Cosign, key in AWS KMS (alias/gpstudio-cosign), no public transparency log
+
+Identities
+   ci-push (AWS IAM role), used by: upload-candidate, bake, promote
+     trust: OIDC: example-org/report-worker, service connection gpstudio-aws-ci only (branch control: main)
+     can:   S3 write of report-worker/* in example-packages-candidate and example-packages-release, S3 read of report-worker/* in the candidate bucket; kms:Sign, kms:GetPublicKey on alias/gpstudio-cosign; EC2 bake: run one tagged instance in the bake subnet, stop, image and terminate it; tag and share the AMIs it makes; SSM: run AWS-RunShellScript on the tagged bake instance only; iam:PassRole on the bake instance profile's role only; KMS: use the AMI key for EBS (through EC2 only)
+   deploy-dev (AWS IAM role (DEV account)), used by: deploy-dev
+     trust: OIDC: example-org/report-worker, service connection gpstudio-aws-deploy-dev only
+     can:   EC2: new versions of the DEV launch template only; launch instances from it (needed to refresh the group); Auto Scaling: start and read instance refreshes of the DEV group only; iam:PassRole on the instance profile's role of that launch template only
+   deploy-int (AWS IAM role (INT account)), used by: deploy-int
+     trust: OIDC: example-org/report-worker, service connection gpstudio-aws-deploy-int only
+     can:   EC2: new versions of the INT launch template only; launch instances from it (needed to refresh the group); Auto Scaling: start and read instance refreshes of the INT group only; iam:PassRole on the instance profile's role of that launch template only; S3 read of report-worker/* in example-packages-release (release, to verify the signatures; cross-account if needed); KMS: use the AMI key for the group's volumes (grant to the Auto Scaling service-linked role)
+   deploy-prod (AWS IAM role (PROD account)), used by: deploy-prod
+     trust: OIDC: example-org/report-worker, service connection gpstudio-aws-deploy-prod only
+     can:   EC2: new versions of the PROD launch template only; launch instances from it (needed to refresh the group); Auto Scaling: start and read instance refreshes of the PROD group only; iam:PassRole on the instance profile's role of that launch template only; S3 read of report-worker/* in example-packages-release (release, to verify the signatures; cross-account if needed); KMS: use the AMI key for the group's volumes (grant to the Auto Scaling service-linked role)
+
+CI variables to set (not secrets)
+   GPSTUDIO_BAKE_SUBNET
+   GPSTUDIO_BAKE_INSTANCE_PROFILE
+   GPSTUDIO_AMI_KMS_KEY
+   GPSTUDIO_AMI_SHARE_ACCOUNTS
+
+Deploy environments (variables are set on each, not in the repository)
+   dev   CI, no approval, role deploy-dev
+         GPSTUDIO_LAUNCH_TEMPLATE, GPSTUDIO_ASG_NAME, GPSTUDIO_BASE_URL
+   int   CD, approval check on the environment, role deploy-int
+         GPSTUDIO_LAUNCH_TEMPLATE, GPSTUDIO_ASG_NAME, GPSTUDIO_BASE_URL
+   prod  CD, approval check on the environment, role deploy-prod
+         GPSTUDIO_LAUNCH_TEMPLATE, GPSTUDIO_ASG_NAME, GPSTUDIO_BASE_URL
+────────────────────────────────────────────────────────────────────────────
+Files: 12 generated, 1 user-owned (created once, never overwritten)

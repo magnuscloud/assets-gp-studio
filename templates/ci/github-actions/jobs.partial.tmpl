@@ -21,7 +21,7 @@
   [[ .ID ]]:
     name: [[ quote .Name ]]
     runs-on: [[ $root.CI.runner ]]
-    timeout-minutes: 30
+    timeout-minutes: [[ .TimeoutMin ]]
 [[- if .Needs ]]
     needs: [ [[ join .Needs ", " ]] ]
 [[- end ]]

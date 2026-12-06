@@ -1,0 +1,138 @@
+#
+# Bakes one candidate zip package into an encrypted AMI:
+#   sh [[ .Brand.Dir ]]/deploy/ami-bake.sh s3://<bucket>/[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip
+#
+# Starts one temporary instance from [[ .P.CD.BaseAMI ]]
+# in [[ .Brand.VarPrefix ]]_BAKE_SUBNET, with the instance profile [[ .Brand.VarPrefix ]]_BAKE_INSTANCE_PROFILE and no
+# key pair or inbound rule, and its root volume encrypted with [[ .Brand.VarPrefix ]]_AMI_KMS_KEY.
+# Sends [[ .Brand.Dir ]]/deploy/ec2-install.sh through SSM Run Command (the instance
+# downloads the package with its own role and checks its SHA-256), enables
+# [[ .P.CD.Service ]], stops the instance, images it and terminates it, whatever
+# happens. Leaves only the AMI and its snapshot, tagged with the package's
+# SHA-256; a package baked before is not baked again. Writes ami-id.txt.
+set -eu
+
+ref="${1:?usage: ami-bake.sh s3://<bucket>/<project>/<sha256>/package.zip}"
+subnet="${[[ .Brand.VarPrefix ]]_BAKE_SUBNET:?set [[ .Brand.VarPrefix ]]_BAKE_SUBNET (subnet of the bake instance)}"
+profile="${[[ .Brand.VarPrefix ]]_BAKE_INSTANCE_PROFILE:?set [[ .Brand.VarPrefix ]]_BAKE_INSTANCE_PROFILE (name of the bake instance profile)}"
+key="${[[ .Brand.VarPrefix ]]_AMI_KMS_KEY:?set [[ .Brand.VarPrefix ]]_AMI_KMS_KEY (ARN of the KMS key for the AMIs)}"
+commit="${[[ .Brand.VarPrefix ]]_COMMIT:-unknown}"
+base='[[ .P.CD.BaseAMI ]]' # schema pattern: no quotes or spaces
+here=$(dirname "$0")
+
+path="${ref#s3://}"
+bucket="${path%%/*}"
+object="${path#*/}"
+sha=$(printf '%s\n' "$object" | sed -n 's#^[[ .P.CD.PackagePrefix ]]/\([0-9a-f]\{64\}\)/package\.zip$#\1#p')
+if [ -z "$sha" ] || [ "$ref" != "s3://$bucket/$object" ] ||
+  ! printf '%s\n' "$bucket" | grep -Eqx '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'; then
+  echo "Refusing $ref: not s3://<bucket>/[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip." >&2
+  exit 1
+fi
+printf '%s\n' "$subnet" | grep -Eqx 'subnet-[0-9a-f]{8,17}' || { echo "[[ .Brand.VarPrefix ]]_BAKE_SUBNET is not a subnet ID: $subnet" >&2; exit 1; }
+printf '%s\n' "$profile" | grep -Eqx '[A-Za-z0-9+=,.@_-]{1,128}' || { echo "[[ .Brand.VarPrefix ]]_BAKE_INSTANCE_PROFILE is not an instance profile name: $profile" >&2; exit 1; }
+printf '%s\n' "$key" | grep -Eqx 'arn:aws[a-z-]*:kms:[a-z0-9-]+:[0-9]{12}:(key|alias)/[A-Za-z0-9/_-]+' || { echo "[[ .Brand.VarPrefix ]]_AMI_KMS_KEY is not a KMS key ARN: $key" >&2; exit 1; }
+printf '%s\n' "$commit" | grep -Eqx '[A-Za-z0-9._-]{1,64}' || commit=unknown
+
+aws() {
+  docker run --rm -i -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \
+    [[ toolRef "awscli" ]] "$@"
+}
+tags="{Key=[[ .Brand.Command ]]:project,Value=[[ .P.Project ]]},{Key=[[ .Brand.Command ]]:package-sha256,Value=$sha},{Key=[[ .Brand.Command ]]:commit,Value=$commit}"
+
+# Baked before (a re-run, or the same package from another commit): reuse it.
+ami=$(aws ec2 describe-images --owners self \
+  --filters "Name=tag:[[ .Brand.Command ]]:project,Values=[[ .P.Project ]]" "Name=tag:[[ .Brand.Command ]]:package-sha256,Values=$sha" Name=state,Values=available \
+  --query 'Images[0].ImageId' --output text)
+if printf '%s\n' "$ami" | grep -Eqx 'ami-[0-9a-f]{8,17}'; then
+  echo "Package $sha is already baked into $ami."
+  echo "$ami" > ami-id.txt
+  exit 0
+fi
+
+image="$base"
+case "$base" in
+resolve:ssm:*)
+  image=$(aws ssm get-parameter --name "${base#resolve:ssm:}" --query Parameter.Value --output text)
+  ;;
+esac
+printf '%s\n' "$image" | grep -Eqx 'ami-[0-9a-f]{8,17}' || { echo "Base AMI $base resolved to $image, not an AMI ID." >&2; exit 1; }
+root=$(aws ec2 describe-images --image-ids "$image" --query 'Images[0].RootDeviceName' --output text)
+echo "Baking package $sha on $image ([[ .P.CD.BakeInstanceType ]]) ..."
+
+instance=""
+cleanup() {
+  if [ -n "$instance" ]; then
+    aws ec2 terminate-instances --instance-ids "$instance" > /dev/null || echo "Could not terminate the bake instance $instance: terminate it by hand." >&2
+  fi
+}
+trap cleanup EXIT
+
+instance=$(aws ec2 run-instances --image-id "$image" --instance-type [[ shq .P.CD.BakeInstanceType ]] \
+  --subnet-id "$subnet" --iam-instance-profile "Name=$profile" --count 1 \
+  --metadata-options HttpTokens=required,HttpEndpoint=enabled \
+  --block-device-mappings "[{\"DeviceName\":\"$root\",\"Ebs\":{\"Encrypted\":true,\"KmsKeyId\":\"$key\",\"VolumeType\":\"gp3\",\"DeleteOnTermination\":true}}]" \
+  --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=[[ .P.Project ]]-bake},{Key=[[ .Brand.Command ]]:bake,Value=[[ .P.Project ]]},$tags]" \
+  "ResourceType=volume,Tags=[{Key=[[ .Brand.Command ]]:bake,Value=[[ .P.Project ]]},$tags]" \
+  --query 'Instances[0].InstanceId' --output text)
+echo "Bake instance $instance"
+
+deadline=$(($(date +%s) + 900))
+until [ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$instance" \
+  --query 'InstanceInformationList[0].PingStatus' --output text)" = "Online" ]; do
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    echo "The SSM agent of $instance did not come online in 15 minutes: check the subnet's route to SSM and the instance profile." >&2
+    exit 1
+  fi
+  sleep 15
+done
+
+# The install script, one JSON string per line, after the values it needs.
+# All were checked above, so they are safe in single quotes.
+lines=$({
+  printf "ref='%s'\nsha='%s'\nbake=1\n" "$ref" "$sha"
+  cat "$here/ec2-install.sh"
+} | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/^/"/' -e 's/$/"/' | paste -sd, -)
+command_id=$(aws ssm send-command --document-name AWS-RunShellScript --instance-ids "$instance" \
+  --timeout-seconds 600 --comment "[[ .Brand.Name ]] [[ .P.Project ]] bake $(printf '%.12s' "$sha")" \
+  --parameters "{\"commands\":[$lines],\"executionTimeout\":[\"900\"]}" \
+  --query Command.CommandId --output text)
+while :; do
+  status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$instance" \
+    --query Status --output text 2> /dev/null || echo Pending)
+  case "$status" in
+  Pending | InProgress | Delayed) sleep 10 ;;
+  *) break ;;
+  esac
+done
+aws ssm get-command-invocation --command-id "$command_id" --instance-id "$instance" \
+  --query '[StandardOutputContent, StandardErrorContent]' --output text
+if [ "$status" != "Success" ]; then
+  echo "Installing the package on the bake instance failed ($status)." >&2
+  exit 1
+fi
+
+aws ec2 stop-instances --instance-ids "$instance" > /dev/null
+aws ec2 wait instance-stopped --instance-ids "$instance"
+name="[[ .P.Project ]]-$(printf '%.12s' "$sha")-$(date -u +%Y%m%d%H%M%S)"
+ami=$(aws ec2 create-image --instance-id "$instance" --name "$name" \
+  --description "[[ .Brand.Name ]] [[ .P.Project ]] package $sha, commit $commit" \
+  --tag-specifications "ResourceType=image,Tags=[$tags]" "ResourceType=snapshot,Tags=[$tags]" \
+  --query ImageId --output text)
+echo "Imaging $instance into $ami ($name) ..."
+deadline=$(($(date +%s) + 3600))
+while :; do
+  state=$(aws ec2 describe-images --image-ids "$ami" --query 'Images[0].State' --output text)
+  case "$state" in
+  available) break ;;
+  pending) ;;
+  *) echo "AMI $ami is $state." >&2; exit 1 ;;
+  esac
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    echo "AMI $ami still pending after an hour." >&2
+    exit 1
+  fi
+  sleep 20
+done
+echo "$ami" > ami-id.txt
+echo "Baked package $sha into $ami."

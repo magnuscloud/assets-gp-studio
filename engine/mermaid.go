@@ -195,9 +195,13 @@ func (p *Pipeline) cdSummary() []string {
 			p.CD.GitOpsTitle + " deploys; approval per environment; no cluster credentials",
 		}
 	}
+	how := map[bool]string{true: "verifies the signature, then deploys the package", false: "verifies the signature, then deploys by digest"}[p.Zip]
+	if p.CD.Target.ID == "ec2-asg" {
+		how = "verifies the package and ami.json, then refreshes the group to that AMI"
+	}
 	return []string{
 		"CD: " + strings.Join(envs, " → "),
-		map[bool]string{true: "verifies the signature, then deploys the package", false: "verifies the signature, then deploys by digest"}[p.Zip],
+		how,
 		"approval and own role per environment (" + strings.Join(roles, ", ") + ")",
 	}
 }

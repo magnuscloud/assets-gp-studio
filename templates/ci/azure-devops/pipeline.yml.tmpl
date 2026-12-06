@@ -85,7 +85,7 @@ stages:
       - job: [[ .Name ]]
 [[- end ]]
         displayName: [[ quote .Job.Name ]]
-        timeoutInMinutes: 30
+        timeoutInMinutes: [[ .TimeoutMin ]]
 [[- if .Deployment ]]
         # Azure DevOps environment: its approvals and checks run before this
         # stage starts; an exclusive lock check keeps one deploy at a time.

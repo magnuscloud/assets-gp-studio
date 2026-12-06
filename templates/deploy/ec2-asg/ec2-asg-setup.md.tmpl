@@ -1,0 +1,119 @@
+[[- $cd := .P.CD ]][[ $lang := .P.Language.ID ]][[ $dir := $cd.InstallDir ]]
+# EC2 Auto Scaling setup for [[ .P.Project ]]
+
+**Bake (CI account).** After each candidate upload, `[[ .Brand.Dir ]]/deploy/ami-bake.sh`
+starts one temporary instance from the base AMI (`[[ $cd.BaseAMI ]]`)
+in `[[ .Brand.VarPrefix ]]_BAKE_SUBNET`, with no key pair and no inbound rule. Through SSM Run
+Command it installs the package as `[[ .Brand.Dir ]]/deploy/ec2-install.sh` does for in-place
+deploys (download with the instance's role, SHA-256 check, unpack to
+`[[ $dir ]]/releases/<sha256>`, `[[ $dir ]]/current` link) and enables the systemd unit
+`[[ $cd.Service ]]`. Then it stops the instance, images it into an AMI encrypted with
+`[[ .Brand.VarPrefix ]]_AMI_KMS_KEY`, and terminates it. The AMI and its snapshot are tagged
+`[[ .Brand.Command ]]:project`, `[[ .Brand.Command ]]:package-sha256` and `[[ .Brand.Command ]]:commit`; a package already baked is
+reused.
+
+**Deploy.** `[[ .Brand.Dir ]]/deploy/asg-deploy.sh` adds a version of the environment's launch
+template with the AMI and starts an instance refresh of its Auto Scaling
+group: at least 90% stays healthy, and a failed refresh rolls back.
+[[ $cd.First.Title ]] gets every baked candidate. After it passes, CI shares the AMI with
+`[[ .Brand.VarPrefix ]]_AMI_SHARE_ACCOUNTS` and signs `ami.json` (AMI, region, package SHA-256)
+beside the release package; CD verifies both signatures, and that `ami.json`
+names the package, before [[ $cd.LaterTitles "and" ]].
+
+[[ .Brand.Name ]] creates no network, roles, keys, launch templates or groups, and it
+never deregisters an AMI: your infrastructure code owns them, as follows.
+
+## 1. Base AMI
+
+It needs:
+
+- the **SSM agent** (Amazon Linux and the Ubuntu AMIs ship it);
+- the **AWS CLI**, `python3` and systemd (Amazon Linux 2023 has all three);
+- [[ if eq $lang "go" ]]no language runtime: the Go binary is static[[ else if eq $lang "dotnet" ]]the ASP.NET Core runtime [[ index .Lang "dotnet_version" ]][[ else if or (eq $lang "java-maven") (eq $lang "java-gradle") ]]a Java [[ index .Lang "java_version" ]] runtime (JRE)[[ else if eq $lang "node" ]]Node.js [[ index .Lang "node_version" ]][[ else ]]Python [[ index .Lang "python_version" ]] (the package holds its dependencies, built for it)[[ end ]].;
+- the service user and the systemd unit `[[ $cd.Service ]]` (section 3).
+
+Build it with your own image pipeline, or start from Amazon Linux 2023 and
+put the runtime and unit in place with user data in the launch template.
+
+## 2. Resources
+
+In the CI account:
+
+- `[[ .Brand.VarPrefix ]]_BAKE_SUBNET`: a private subnet with outbound HTTPS to SSM and S3 (a NAT
+  gateway, or VPC endpoints for `ssm`, `ssmmessages`, `ec2messages` and S3);
+  the bake uses the VPC's default security group, which needs no inbound rule;
+- `[[ .Brand.VarPrefix ]]_BAKE_INSTANCE_PROFILE`: `AmazonSSMManagedInstanceCore` and `s3:GetObject`
+  on `arn:aws:s3:::<candidate bucket>/[[ $cd.PackagePrefix ]]/*` only;
+- `[[ .Brand.VarPrefix ]]_AMI_KMS_KEY`: a customer-managed key whose key policy lets the CI role use it
+  for EBS (`kms:ViaService` `ec2.[[ .Cloud.region ]].amazonaws.com`) and lets the later
+  accounts use it, so their groups can launch the shared AMIs;
+- a Data Lifecycle Manager policy that deregisters old AMIs with the tag
+  `[[ .Brand.Command ]]:project=[[ .P.Project ]]`, keeping those still in use.
+
+In each environment's account:
+
+| Environment | Launch template and group | AMIs from |
+|---|---|---|
+[[- range $cd.Environments ]]
+| [[ .Title ]] | `[[ $.Brand.VarPrefix ]]_LAUNCH_TEMPLATE`, `[[ $.Brand.VarPrefix ]]_ASG_NAME` | [[ if eq .Pipeline "CI" ]]the bake (candidate)[[ else ]]shared after [[ $cd.First.Title ]] passed (release)[[ end ]] |
+[[- end ]]
+
+- The group uses the launch template, with load balancer health checks and a
+  default instance warmup, so a refresh only counts instances that serve.
+- In the later accounts, a KMS grant on the AMI key for the
+  `AWSServiceRoleForAutoScaling` role (`kms:CreateGrant` from that account,
+  once), or Auto Scaling cannot launch the encrypted AMI.
+
+## 3. The service
+
+A user without a login shell runs the service; the release files stay owned by
+root, so the service cannot change its own code. An example unit, to install
+as `/etc/systemd/system/[[ $cd.Service ]].service` (adjust the command and the
+environment to your app):
+
+```ini
+[Unit]
+Description=[[ .P.Project ]]
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=[[ .P.Project ]]
+Group=[[ .P.Project ]]
+WorkingDirectory=[[ $dir ]]/current
+[[- if eq $lang "go" ]]
+ExecStart=[[ $dir ]]/current/app
+[[- else if eq $lang "dotnet" ]]
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+ExecStart=/usr/bin/dotnet [[ $dir ]]/current/[[ trimSuffix ".csproj" (pathBase (index .Lang "project")) ]].dll
+[[- else if or (eq $lang "java-maven") (eq $lang "java-gradle") ]]
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=75 -jar [[ $dir ]]/current/app.jar
+[[- else if eq $lang "node" ]]
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node [[ $dir ]]/current/[[ index .Lang "entrypoint" ]]
+[[- else ]]
+Environment=PYTHONPATH=[[ $dir ]]/current
+ExecStart=/usr/bin/python3 [[ index .Lang "start" ]]
+[[- end ]]
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=[[ $dir ]]
+StateDirectory=[[ .P.Project ]]
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Create the user (`useradd --system --no-create-home --shell /usr/sbin/nologin [[ .P.Project ]]`)
+and install the unit in the base AMI. The bake enables it; instances start it
+at boot.
+
+## 4. Rollback
+
+A failed refresh rolls back by itself. To go back later, run CD by hand with an
+earlier release package (see `[[ .Brand.Dir ]]/NEXT_STEPS.md`): CD verifies its `ami.json`
+and refreshes the group to that AMI, as long as the AMI still exists.

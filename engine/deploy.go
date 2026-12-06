@@ -131,15 +131,25 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	}
 	cd.Input, cd.Noun, cd.Example, cd.RefVar, cd.What = "image", "release image", "<registry>/"+p.Repository+"@sha256:<digest>", ev("IMAGE_REF"), "image"
 	zip := p.Zip
+	asg := sel.Deploy.ID == "ec2-asg"
 	if zip {
 		zipBuckets(p, cd, cfg)
 		cd.Input, cd.Noun, cd.RefVar = "package", "release package", ev("PACKAGE_REF")
 		cd.Example = "s3://" + orDefault(cd.ReleaseBucket, "<release bucket>") + "/" + cd.PackagePrefix + "/<sha256>/package.zip"
 		cd.Alias = str("deploy.alias")
 		cd.CacheControl = str("deploy.cache_control")
-		if sel.Deploy.ID == "ec2" {
+		if sel.Deploy.ID == "ec2" || asg {
 			cd.Service = orDefault(str("deploy.service"), p.Project)
 			cd.InstallDir = orDefault(str("deploy.install_dir"), "/opt/"+p.Project)
+		}
+		if asg {
+			cd.BaseAMI = str("deploy.base_ami")
+			cd.BakeInstanceType = str("deploy.instance_type")
+			p.Variables = append(p.Variables,
+				Variable{ev("BAKE_SUBNET"), "Subnet for the temporary bake instance (CI account): outbound HTTPS to SSM and S3, or VPC endpoints for them."},
+				Variable{ev("BAKE_INSTANCE_PROFILE"), "Instance profile of the bake instance: AmazonSSMManagedInstanceCore and S3 read of the candidate packages only."},
+				Variable{ev("AMI_KMS_KEY"), "ARN of the KMS key that encrypts the AMIs; its key policy lets the later accounts use it."},
+				Variable{ev("AMI_SHARE_ACCOUNTS"), "AWS account IDs of the later environments, separated by spaces or commas; promote shares each released AMI with them. Empty if they are all this account."})
 		}
 		cd.What = "package"
 		cd.ToolRefs = map[string]string{"awscli": img("awscli")}
@@ -190,6 +200,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	needsRole := func(verify bool) bool { return !gitops || verify }
 	lambdaVar := ev("LAMBDA_FUNCTION")
 	ec2Var := ev("EC2_TARGET_TAG")
+	ltVar, asgVar := ev("LAUNCH_TEMPLATE"), ev("ASG_NAME")
 	siteBucketVar, cdnVar := ev("SITE_BUCKET"), ev("CLOUDFRONT_DISTRIBUTION")
 	// locked: the environment's deploy branch only takes pushes from the
 	// deploy GitHub App, whose key only approved jobs of that environment get.
@@ -249,6 +260,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Env = append(j.Env, EnvVar{Name: lambdaVar, Var: lambdaVar})
 		case sel.Deploy.ID == "ec2":
 			j.Env = append(j.Env, EnvVar{Name: ec2Var, Var: ec2Var})
+		case asg:
+			j.Env = append(j.Env, EnvVar{Name: ltVar, Var: ltVar}, EnvVar{Name: asgVar, Var: asgVar})
+			if !verify {
+				j.Env = append(j.Env, EnvVar{Name: ev("AMI_ID"), Output: "bake.ami"})
+			}
 		case sel.Deploy.ID == "static-site":
 			j.Env = append(j.Env, EnvVar{Name: siteBucketVar, Var: siteBucketVar}, EnvVar{Name: cdnVar, Var: cdnVar})
 		case !gitops:
@@ -260,6 +276,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		if verify && zip {
 			j.Env = append(j.Env, s3Env(ev("RELEASE_BUCKET"), cd.ReleaseBucket, cd.ReleaseBucketVar))
 			j.Steps = append(j.Steps, zipVerifySteps(cd, first.title, title, img, sbom)...)
+			if asg {
+				j.Steps = append(j.Steps, amiVerifySteps(title, region, img)...)
+			}
 		} else if verify {
 			keyPath := "/work/" + brand.Dir + "/cosign.pub"
 			verifyRun := func(cmd string, extra ...string) string {
@@ -346,7 +365,17 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		} else if sel.Deploy.ID == "static-site" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Publish the site to S3 and refresh CloudFront", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("site-deploy.sh") + ` "$` + cd.RefVar + `"`})
+		} else if asg {
+			ami := `"$` + ev("AMI_ID") + `"`
+			if verify {
+				ami = `"$(cat ami-id.txt)"`
+			}
+			j.Purpose = "Roll the AMI out to " + title + "'s Auto Scaling group and smoke test it"
+			j.Timeout = 150 // the refresh may take up to two hours
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy the AMI (launch template version, instance refresh)", Kind: StepRun, Tool: "awscli",
+				Run: `sh ` + script("asg-deploy.sh") + " " + ami})
 		} else if sel.Deploy.ID == "ec2" {
+			j.Timeout = 75 // the rollout may take up to an hour
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Amazon EC2 (SSM Run Command, one instance at a time)", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("ec2-deploy.sh") + ` "$` + cd.RefVar + `"`})
 		} else {
@@ -361,8 +390,12 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		return j
 	}
 
-	// 2. The first environment, from CI, with the candidate.
-	deployFirst := deployJob(first, false, []string{candidateJob}, candidateJob+".ref")
+	// 2. The first environment, from CI, with the candidate (and its AMI).
+	firstNeeds := []string{candidateJob}
+	if asg {
+		firstNeeds = append(firstNeeds, "bake")
+	}
+	deployFirst := deployJob(first, false, firstNeeds, candidateJob+".ref")
 
 	// 3. Promote: copy the tested digest to the release repository unchanged,
 	// then sign it and attest the SBOM (the publish job's signing steps).
@@ -401,9 +434,21 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		pushCandidate = zipUploadCandidate(cd, publish, region, img, sbom)
 		promote = zipPromote(cd, publish, deployFirst.ID, region, img, sbom)
 	}
+	if asg {
+		promote.Needs = append(promote.Needs, "bake")
+		promote.Env = append(promote.Env, EnvVar{Name: ev("AMI_ID"), Output: "bake.ami"},
+			EnvVar{Name: ev("AMI_SHARE_ACCOUNTS"), Var: ev("AMI_SHARE_ACCOUNTS")})
+		last := promote.Steps[len(promote.Steps)-1] // hand the release to CD
+		promote.Steps = append(append(promote.Steps[:len(promote.Steps)-1:len(promote.Steps)-1],
+			amiPromoteSteps(stepByID(promote, "sign"), img)...), last)
+	}
+	jobs := []Job{pushCandidate, deployFirst, promote}
+	if asg {
+		jobs = []Job{pushCandidate, amiBake(publish, region, script), deployFirst, promote}
+	}
 	for i, j := range p.Jobs {
 		if j.ID == publish.ID {
-			p.Jobs = append(p.Jobs[:i:i], pushCandidate, deployFirst, promote)
+			p.Jobs = append(p.Jobs[:i:i], jobs...)
 		}
 	}
 
@@ -491,6 +536,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			vars = append(vars,
 				Variable{siteBucketVar, "S3 bucket that serves the " + e.title + " site (it must already exist; each deploy replaces its content)."},
 				Variable{cdnVar, "ID of the " + e.title + " CloudFront distribution in front of it, to invalidate after each deploy; leave empty if there is none."})
+		} else if asg {
+			vars = append(vars,
+				Variable{ltVar, "Name of the " + e.title + " launch template; each deploy adds a version with the new AMI."},
+				Variable{asgVar, "Name of the " + e.title + " Auto Scaling group (it must already exist); each deploy refreshes its instances."})
 		} else if sel.Deploy.ID == "ec2" {
 			vars = append(vars, Variable{ec2Var, "Tag of the " + e.title + " instances, as key=value (e.g. app=" + p.Project + "-" + e.name + "); every running instance with it gets the release."})
 		} else if !gitops {
@@ -506,7 +555,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			what := "service"
 			if sel.Deploy.ID == "lambda" || sel.Deploy.ID == "lambda-image" {
 				what = "function (Function URL or API Gateway stage)"
-			} else if sel.Deploy.ID == "ec2" {
+			} else if sel.Deploy.ID == "ec2" || asg {
 				what = "service (its load balancer)"
 			} else if sel.Deploy.ID == "static-site" {
 				what = "site (its CloudFront or S3 website address)"
@@ -556,6 +605,16 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				"S3: list, write and delete in the " + e.title + " site bucket only",
 				"CloudFront: invalidate the " + e.title + " distribution only",
 				"S3 read of " + cd.PackagePrefix + "/* in " + bucket,
+			}
+		} else if asg {
+			perms = []string{
+				"EC2: new versions of the " + e.title + " launch template only; launch instances from it (needed to refresh the group)",
+				"Auto Scaling: start and read instance refreshes of the " + e.title + " group only",
+				"iam:PassRole on the instance profile's role of that launch template only",
+			}
+			if verify {
+				perms = append(perms, "S3 read of "+cd.PackagePrefix+"/* in "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+" (release, to verify the signatures; cross-account if needed)",
+					"KMS: use the AMI key for the group's volumes (grant to the Auto Scaling service-linked role)")
 			}
 		} else if sel.Deploy.ID == "ec2" {
 			perms = []string{

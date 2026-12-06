@@ -1,6 +1,8 @@
-# Design: Amazon EC2 from AMIs baked by Packer
+# Design: Amazon EC2 from baked AMIs
 
-Status: **approved** (2026-12-06, owner chose option A as proposed).
+Status: **approved and built** (2026-12-06, owner chose option A; template set 0.22.0).
+
+**Change on build (owner decision 2026-12-06):** the bake uses the pinned AWS CLI and SSM Run Command instead of Packer. Packer reaches an instance through SSM only with the Session Manager plugin, which its official image lacks, and it downloads its AWS plugin on every run. The CLI path reuses the `ec2` target's install script and needs no download. It also creates no temporary security group: the bake instance uses the VPC's default group, with no key pair and no inbound access. Where this page says Packer, read `ami-bake.sh`.
 
 SPEC (decisions 2026-12-05 and Q8) plans "AMI baked by Packer from the released zip" as a package, and "EC2 via AMI: new launch template version, Auto Scaling group instance refresh" as a target. This page says how, and what it means for the "never provision infrastructure" rule.
 

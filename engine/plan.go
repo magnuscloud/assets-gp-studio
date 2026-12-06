@@ -457,6 +457,12 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if sign {
 		perms = append(perms, "kms:Sign, kms:GetPublicKey on "+str("cloud.kms_key_alias"))
 	}
+	if sel.Deploy != nil && sel.Deploy.ID == "ec2-asg" {
+		perms = append(perms,
+			"EC2 bake: run one tagged instance in the bake subnet, stop, image and terminate it; tag and share the AMIs it makes",
+			"SSM: run AWS-RunShellScript on the tagged bake instance only; iam:PassRole on the bake instance profile's role only",
+			"KMS: use the AMI key for EBS (through EC2 only)")
+	}
 	if cloudAccess {
 		trust := fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository"), sel.CI.OIDC), p.DefaultBranch)
 		if sel.CI.CloudConnections {
@@ -469,6 +475,9 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		}}
 		if deploying {
 			p.Identities[0].UsedBy = map[bool]string{true: "upload-candidate", false: "push-candidate"}[p.Zip] + ", promote"
+			if sel.Deploy.ID == "ec2-asg" {
+				p.Identities[0].UsedBy = "upload-candidate, bake, promote"
+			}
 		}
 	}
 	p.Identities = append(p.Identities, deployIdentities...)

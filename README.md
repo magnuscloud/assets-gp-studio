@@ -14,7 +14,8 @@ leaves your machine.
 > ECS and to EKS with GitOps. Milestone D: Go, Python (pip, uv or Poetry),
 > Node.js with npm, pnpm or Yarn, Java with Gradle and .NET builds on all four CI systems, and AWS Lambda and Amazon
 > EC2 deploys (signed zip packages in S3; EC2 in place through SSM Run Command;
-> Lambda also from container images), plus static sites on S3 and CloudFront.
+> Lambda also from container images; EC2 Auto Scaling from AMIs baked in CI),
+> plus static sites on S3 and CloudFront.
 
 ## Get the code
 

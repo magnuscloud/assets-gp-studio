@@ -1,0 +1,43 @@
+id: ec2-asg
+kind: deploy
+version: 0.1.0
+title: Amazon EC2 Auto Scaling (AMI)
+# Bakes each candidate zip package into an encrypted AMI on a temporary
+# instance in the CI account (AWS CLI and SSM Run Command, owner decision
+# 2026-12-06), then rolls it out with a launch template version and an
+# Auto Scaling instance refresh. See docs/design/ec2-ami.md.
+package_kind: zip
+# CD verifies the package's and ami.json's signatures before every later
+# environment.
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/ami-bake.sh"
+    template: ami-bake.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/asg-deploy.sh"
+    template: asg-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/ec2-install.sh"
+    template: ../ec2/ec2-install.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/ec2-asg-setup.md"
+    template: ec2-asg-setup.md.tmpl
+    comment: "md"
+
+features:
+  - {card: Deployment, text: "Amazon EC2 Auto Scaling from AMIs: a new launch template version, then an instance refresh (90% healthy, automatic rollback on failure)"}
+  - {card: Deployment, text: "AMIs baked in CI on a temporary instance with no inbound access (SSM Run Command), encrypted with your KMS key, tagged with the package's SHA-256"}
+  - {card: Supply chain, text: "ami.json (AMI, region, package SHA-256) signed beside the release; CD deploys only the AMI a verified record names"}
+  - {card: Supply chain, text: "Zip packages signed and SBOM-attested with Cosign (sign-blob, KMS key), kept in S3 beside the package"}
+  - {card: Supply chain, text: "Reproducible zip: sorted entries and fixed timestamps, named by its SHA-256", tool: python}
+
+tips:
+  - title: Bake from a base AMI your IaC owns.
+    text: >-
+      The bake only adds the release to the base AMI and enables the service.
+      Keep the runtime, the systemd unit and the agents in the base AMI, and
+      let a Data Lifecycle Manager policy remove old AMIs: the pipeline never
+      deregisters one.
