@@ -37,6 +37,9 @@ func main() {
 	fl.StringVar(&dir, "d", "", "shorthand for --dir")
 	var assessDirs multiFlag
 	fl.Var(&assessDirs, "assess", "a repository the UI may assess, read-only (repeatable)")
+	var add, forget multiFlag
+	fl.Var(&add, "add", "like --assess, and keep listing the folder in later runs (repeatable)")
+	fl.Var(&forget, "forget", "stop listing a folder kept with --add (repeatable)")
 	if err := fl.Parse(os.Args[2:]); err != nil {
 		os.Exit(2)
 	}
@@ -45,7 +48,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
-	if err := srv.AllowAssess(assessDirs); err != nil {
+	if err := cli.SetupRepos(srv, add, forget, assessDirs, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}

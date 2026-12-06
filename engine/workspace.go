@@ -20,7 +20,8 @@ type Repo struct {
 	ID            string         `json:"id"`   // the id the Assess API takes for it (server-assigned)
 	Name          string         `json:"name"` // folder name
 	Dir           string         `json:"dir"`
-	Added         bool           `json:"added"`             // named on the command line (--assess or --add), not found in the workspace
+	Added         bool           `json:"added"`             // named on the command line or added on the start page, not found in the workspace
+	Kept          bool           `json:"kept,omitempty"`    // kept for later runs (ui --add or Add repository); removable
 	Project       bool           `json:"project,omitempty"` // holds GP Studio settings (only for named folders)
 	CI            string         `json:"ci,omitempty"`
 	Language      string         `json:"language,omitempty"`

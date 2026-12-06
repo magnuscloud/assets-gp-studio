@@ -402,3 +402,12 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .mark.st-keep, .mark.st-unchanged { color: var(--muted); }
 .migrate .diff-view { max-height: 460px; overflow: auto; }
 .migrate h3 { margin-top: 18px; }
+
+/* Add repository */
+.repo-add { margin: 10px 0 14px; max-width: 760px; }
+.repo-add label { display: block; margin-bottom: 6px; }
+.repo-add-row { display: flex; gap: 8px; }
+.repo-add-row input { flex: 1; font-family: var(--mono, monospace); }
+.repo-add p { margin: 6px 0 0; }
+.repo-add-link { margin: 4px 0 12px; }
+.repos .row-actions button.link { margin-right: 4px; }

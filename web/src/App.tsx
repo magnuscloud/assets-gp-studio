@@ -674,6 +674,7 @@ export default function App() {
               perProject={!!info?.per_project}
               onFromRepo={openFromRepo}
               onAssessRepo={assessRepo}
+              onReposChanged={BROWSER_EDITION ? undefined : () => api.repos().then(setRepos).catch(() => {})}
               onSample={openSample}
               projects={projects}
               defaults={defaults}

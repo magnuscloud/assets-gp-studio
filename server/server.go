@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/magnuscloud/assets-gp-studio/engine"
@@ -42,8 +43,13 @@ type Server struct {
 	token      string
 	web        fs.FS
 	port       int // set once listening; used to check Host and Origin
-	// assessRepos are folders the person allowed the UI to assess (read-only).
+	// assessRepos are folders the person allowed the UI to assess (read-only):
+	// named on the command line or added on the start page. Guarded by reposMu,
+	// since the start page can add and remove them while requests run.
+	reposMu     sync.RWMutex
 	assessRepos []AssessRepo
+	nextRepo    int    // ids are repo:<n> and never reused, so a removed id stays unknown
+	workspace   string // the workspace file that keeps added folders ("" = this run only)
 }
 
 // WritePerProject makes the server write each project into its own
@@ -121,6 +127,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/restore", s.restoreProject)
 	api.HandleFunc("GET /api/defaults", s.getDefaults)
 	api.HandleFunc("POST /api/defaults", s.setDefaults)
+	api.HandleFunc("POST /api/repos/add", s.addRepo)
+	api.HandleFunc("POST /api/repos/remove", s.removeRepo)
 	api.HandleFunc("GET /api/assess/repos", s.assessList)
 	api.HandleFunc("POST /api/assess", s.assess)
 	api.HandleFunc("GET /api/catalogue", s.catalogue)

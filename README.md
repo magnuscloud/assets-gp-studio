@@ -161,9 +161,11 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
 - **Already have a pipeline?** (start page): repositories with pipelines GP
   Studio did not generate: folders in the output folder that are git
   repositories or have a pipeline (or the `--dir` folder itself), plus folders
-  named with `--assess <folder>` (this run) or `--add <folder>` (kept in
-  `<user config>/gpstudio/workspace.yaml` for later runs; `--forget <folder>`
-  removes one). Each shows its CI system, language and pipeline files;
+  added with **+ Add repository** (type the folder's full path, or `~/...`)
+  or named with `--add <folder>`, both kept in
+  `<user config>/gpstudio/workspace.yaml` for later runs, and `--assess
+  <folder>` (this run only). **Remove** (or `--forget <folder>`) takes one off
+  the list; the folder itself is not touched. Each shows its CI system, language and pipeline files;
   **Assess** opens the Assess screen (every CI system Assess can read): level, score,
   coverage, what blocks the next level, scores by category, every gap with
   its file and line, and HTML, Markdown or SARIF export; **Start golden path
@@ -182,8 +184,10 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   `.gpstudio/MIGRATION.md` lists the follow-ups). Read-only folders show the
   `gpstudio migrate --apply` command instead. A saved project has the same
   screen in its Migrate tab.
-  **Start golden path** opens Generate with the settings detected in it. The
-  browser never sends a folder path, and nothing in those folders is written.
+  **Start golden path** opens Generate with the settings detected in it.
+  Added folders are read-only: the only path the browser ever sends is the
+  one typed into Add repository, which the server checks (an existing folder,
+  not the file system root or your home folder); after that it uses ids.
 - **Start page (My pipelines):** every project in the output folder, newest
   first. Click one to open its overview and edit any section; changes are
   saved as you make them. **Copy to new** starts a project with the same

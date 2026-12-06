@@ -230,6 +230,14 @@ const tmp = os.tmpdir();
 // what GP Studio reads.
 go.env = { TMPDIR: process.platform === "win32" ? "/" + tmp.replace(/\\/g, "/") : tmp };
 for (const k of ["HOME", "NO_COLOR", "TERM"]) if (process.env[k]) go.env[k] = process.env[k];
+// The folder where the installed tool keeps its settings (ui --add's list of
+// repositories), so both editions share one list.
+const toGo = (p) => (process.platform === "win32" ? "/" + p.replace(/\\/g, "/") : p);
+const configDir = process.platform === "win32" ? process.env.APPDATA
+  : process.platform === "darwin" ? path.join(os.homedir(), "Library", "Application Support")
+  : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
+if (configDir) go.env.XDG_CONFIG_HOME = toGo(configDir);
+if (!go.env.HOME) go.env.HOME = toGo(os.homedir());
 go.exit = (code) => process.exit(code);
 WebAssembly.instantiate(fs.readFileSync(WASM), go.importObject)
   .then((r) => go.run(r.instance))

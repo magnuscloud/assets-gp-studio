@@ -29,27 +29,69 @@ type AssessRepo struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Path string `json:"path"` // shown to the person; never sent back
+	// Kept is the folder as recorded in the workspace file, when it is kept
+	// there (ui --add or Add repository); "" for --assess, this run only.
+	Kept string `json:"-"`
 }
 
-// AllowAssess adds folders the UI may assess (read-only). Each must be an
-// existing folder; links are resolved once here, so later reads use the
-// real path.
+// AllowAssess adds folders the UI may assess (read-only) for this run. Each
+// must be an existing folder; links are resolved once here, so later reads
+// use the real path.
 func (s *Server) AllowAssess(dirs []string) error {
 	for _, d := range dirs {
-		abs, err := filepath.Abs(d)
-		if err != nil {
-			return err
+		if _, err := s.allowRepo(d, ""); err != nil {
+			return fmt.Errorf("--assess %s: %w", d, err)
 		}
-		if real, err := filepath.EvalSymlinks(abs); err == nil {
-			abs = real
-		}
-		if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
-			return fmt.Errorf("--assess %s: not a folder", d)
-		}
-		s.assessRepos = append(s.assessRepos, AssessRepo{
-			ID: fmt.Sprintf("repo:%d", len(s.assessRepos)+1), Name: filepath.Base(abs), Path: abs})
 	}
 	return nil
+}
+
+// KeepRepos records the workspace file (where Add repository keeps folders)
+// and allows the folders already kept in it.
+func (s *Server) KeepRepos(file string, kept []string) error {
+	s.workspace = file
+	for _, d := range kept {
+		if _, err := s.allowRepo(d, d); err != nil {
+			return fmt.Errorf("%s: %w", d, err)
+		}
+	}
+	return nil
+}
+
+// allowRepo adds one folder and returns its entry. A folder already listed
+// (by its real path) is not added twice; it is returned as it is.
+func (s *Server) allowRepo(dir, kept string) (AssessRepo, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return AssessRepo{}, err
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = real
+	}
+	if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
+		return AssessRepo{}, fmt.Errorf("not a folder")
+	}
+	s.reposMu.Lock()
+	defer s.reposMu.Unlock()
+	for i, r := range s.assessRepos {
+		if r.Path == abs {
+			if kept != "" && r.Kept == "" {
+				s.assessRepos[i].Kept = kept
+			}
+			return s.assessRepos[i], nil
+		}
+	}
+	s.nextRepo++
+	r := AssessRepo{ID: fmt.Sprintf("repo:%d", s.nextRepo), Name: filepath.Base(abs), Path: abs, Kept: kept}
+	s.assessRepos = append(s.assessRepos, r)
+	return r, nil
+}
+
+// listed returns a copy of the allowed folders.
+func (s *Server) listed() []AssessRepo {
+	s.reposMu.RLock()
+	defer s.reposMu.RUnlock()
+	return append([]AssessRepo{}, s.assessRepos...)
 }
 
 type assessReposResponse struct {
@@ -59,7 +101,7 @@ type assessReposResponse struct {
 // assessList lists what the UI may assess: the --assess folders, then the
 // single --dir folder or the saved projects.
 func (s *Server) assessList(w http.ResponseWriter, _ *http.Request) {
-	list := append([]AssessRepo{}, s.assessRepos...)
+	list := s.listed()
 	if !s.perProject {
 		list = append(list, AssessRepo{ID: "dir", Name: filepath.Base(s.dir), Path: s.dir})
 	} else if projects, err := engine.ListProjects(s.dir); err == nil {
@@ -80,7 +122,7 @@ func (s *Server) assessFolder(id string) (string, error) {
 	case strings.HasPrefix(id, "ws:") && s.perProject:
 		return engine.WorkspaceRepoDir(s.dir, strings.TrimPrefix(id, "ws:"))
 	}
-	for _, r := range s.assessRepos {
+	for _, r := range s.listed() {
 		if r.ID == id {
 			return r.Path, nil
 		}

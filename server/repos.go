@@ -1,7 +1,13 @@
 package server
 
 import (
+	"errors"
+	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 
 	"github.com/magnuscloud/assets-gp-studio/engine"
 )
@@ -9,15 +15,16 @@ import (
 // repos lists repositories with pipelines GP Studio did not generate, for the
 // start page: those found in the folder the UI works in ("ws:<name>", or
 // "dir" when started on one repository), then the folders named with
-// --assess or --add ("repo:N"). Each id is the one /api/assess takes. The
-// browser never sends a path. Read-only: it reads what detection reads.
+// --assess or --add, or added on the start page ("repo:N"). Each id is the
+// one /api/assess takes. Read-only: it reads what detection reads.
 func (s *Server) repos(w http.ResponseWriter, _ *http.Request) {
 	found, err := engine.DiscoverRepos(s.dir, s.perProject)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	out := make([]engine.Repo, 0, len(found)+len(s.assessRepos))
+	added := s.listed()
+	out := make([]engine.Repo, 0, len(found)+len(added))
 	for _, r := range found {
 		r.ID = "dir"
 		if s.perProject {
@@ -25,14 +32,139 @@ func (s *Server) repos(w http.ResponseWriter, _ *http.Request) {
 		}
 		out = append(out, r)
 	}
-	for _, a := range s.assessRepos {
+	for _, a := range added {
 		r, err := engine.DescribeRepo(a.Path)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		r.ID, r.Added = a.ID, true
+		r.ID, r.Added, r.Kept = a.ID, true, a.Kept != ""
 		out = append(out, r)
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+type addRepoRequest struct {
+	Path string `json:"path"`
+}
+
+// addRepo is the start page's Add repository: the one request where the
+// browser sends a path, typed by the person. The folder must exist and be
+// absolute (or start with ~/); it is listed read-only like `ui --add`, and
+// kept in the workspace file for later runs. Nothing in it is written: Assess
+// reads it, Modernize and Migrate only preview it.
+func (s *Server) addRepo(w http.ResponseWriter, r *http.Request) {
+	var req addRepoRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	dir, err := typedFolder(req.Path)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if in, _ := filepath.Rel(s.dir, dir); in == "." || (in != "" && !strings.HasPrefix(in, "..") && !filepath.IsAbs(in)) {
+		writeErr(w, http.StatusBadRequest, "that folder is inside the output folder, so it is already listed when it holds a pipeline")
+		return
+	}
+	if s.workspace != "" {
+		if _, err := engine.UpdateWorkspace(s.workspace, []string{dir}, nil); err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	a, err := s.allowRepo(dir, dir)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, dir+": "+err.Error())
+		return
+	}
+	repo, err := engine.DescribeRepo(a.Path)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	repo.ID, repo.Added, repo.Kept = a.ID, true, true
+	writeJSON(w, http.StatusOK, repo)
+}
+
+// typedFolder checks a folder path the person typed: ~/ is their home
+// folder; anything else must be absolute. It must be an existing folder,
+// and not the file system root or the home folder itself.
+func typedFolder(p string) (string, error) {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return "", errors.New("type the folder's full path")
+	}
+	if runtime.GOOS == "js" && len(p) > 2 && p[1] == ':' && (p[2] == '\\' || p[2] == '/') {
+		// The Node.js edition on Windows sees C:\x as /C:/x.
+		p = "/" + strings.ReplaceAll(p, `\`, "/")
+	}
+	home, _ := os.UserHomeDir()
+	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
+		if home == "" {
+			return "", errors.New("no home folder to expand ~ with")
+		}
+		p = filepath.Join(home, p[1:])
+	}
+	if !filepath.IsAbs(p) {
+		return "", errors.New("type the full path, such as /Users/you/code/orders-api or ~/code/orders-api")
+	}
+	p = filepath.Clean(p)
+	if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
+		return "", errors.New(p + " is not a folder on this computer")
+	}
+	if p == filepath.Dir(p) || (home != "" && p == filepath.Clean(home)) {
+		return "", errors.New("choose a repository folder, not " + p)
+	}
+	return p, nil
+}
+
+type removeRepoRequest struct {
+	ID string `json:"id"`
+}
+
+// removeRepo takes an added folder off the list (and out of the workspace
+// file when it is kept there). The folder itself is not touched.
+func (s *Server) removeRepo(w http.ResponseWriter, r *http.Request) {
+	var req removeRepoRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	s.reposMu.Lock()
+	i := -1
+	for j, a := range s.assessRepos {
+		if a.ID == req.ID {
+			i = j
+		}
+	}
+	if i < 0 {
+		s.reposMu.Unlock()
+		writeErr(w, http.StatusNotFound, "unknown repository "+req.ID)
+		return
+	}
+	a := s.assessRepos[i]
+	if a.Kept != "" && s.workspace != "" {
+		if _, err := engine.UpdateWorkspace(s.workspace, nil, []string{a.Kept}); err != nil {
+			s.reposMu.Unlock()
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	s.assessRepos = append(s.assessRepos[:i:i], s.assessRepos[i+1:]...)
+	s.reposMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]string{"removed": a.ID})
+}
+
+// readJSON reads a small JSON request body into v, answering 400 on failure.
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeErr(w, http.StatusRequestEntityTooLarge, "request too large")
+		return false
+	}
+	if err := decodeJSON(body, v); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return false
+	}
+	return true
 }

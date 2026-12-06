@@ -41,11 +41,7 @@ func newUI() *cobra.Command {
 				return err
 			}
 			out := cmd.OutOrStdout()
-			kept, err := workspaceRepos(add, forget, out)
-			if err != nil {
-				return err
-			}
-			if err := srv.AllowAssess(append(kept, assessDirs...)); err != nil {
+			if err := SetupRepos(srv, add, forget, assessDirs, out); err != nil {
 				return err
 			}
 			ln, err := listen(srv, port, cmd.InOrStdin(), out)
@@ -71,6 +67,22 @@ func newUI() *cobra.Command {
 	cmd.Flags().StringArrayVar(&add, "add", nil, "like --assess, and keep listing the folder in later runs (recorded in your user config folder; the folder is never written to)")
 	cmd.Flags().StringArrayVar(&forget, "forget", nil, "stop listing a folder kept with --add (repeatable)")
 	return cmd
+}
+
+// SetupRepos applies --add and --forget, then allows the kept folders and the
+// --assess folders. The workspace file also lets the start page's Add
+// repository keep folders for later runs. Shared by `gpstudio ui` and the
+// Node.js launcher.
+func SetupRepos(srv *server.Server, add, forget, assess []string, out io.Writer) error {
+	kept, err := workspaceRepos(add, forget, out)
+	if err != nil {
+		return err
+	}
+	file, _ := engine.WorkspaceFile() // "" without a config folder: Add repository then lasts this run only
+	if err := srv.KeepRepos(file, kept); err != nil {
+		return err
+	}
+	return srv.AllowAssess(assess)
 }
 
 // workspaceRepos applies --add and --forget to the workspace file and
