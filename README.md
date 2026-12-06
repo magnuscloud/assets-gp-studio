@@ -125,6 +125,17 @@ values pasted into scripts, publishing and deploying only from the default
 branch, one deploy at a time, and jobs for missing scans. Everything else is listed with the fix to make by hand.
 Files GP Studio generated are left to `gpstudio upgrade`.
 
+```bash
+gpstudio migrate --dir ../orders-api --to github-actions           # preview
+gpstudio migrate --dir ../orders-api --to github-actions --apply   # write it
+```
+
+`migrate` moves a pipeline to another CI system as the golden path, not a
+line-by-line copy: each old job is mapped to the new jobs that do the same
+work, and custom steps, plugins, outside templates and the variables to
+recreate are listed in `.gpstudio/MIGRATION.md`. The old pipeline files are
+kept until you remove them. Design: `docs/design/migrate.md`.
+
 Or use the local web UI (same engine, same output):
 
 ```bash
@@ -316,7 +327,7 @@ See `testdata/cases/gha-java-harbor-mirror` for the full generated output.
 | Path | Purpose |
 |---|---|
 | `engine/` | Schema validation, pipeline model, rendering, diff, guarded writes |
-| `cli/` | Thin command-line front end (`init`, `upgrade`, `validate`, `assess`, `modernize`, `ui`) |
+| `cli/` | Thin command-line front end (`init`, `upgrade`, `validate`, `assess`, `modernize`, `migrate`, `report`, `ui`) |
 | `engine/assess/` | Assess: observed pipeline model, control checks, scoring; one reader package per CI platform |
 | `cmd/gpstudio-node/`, `gpstudio.cjs` | Same code as WebAssembly under Node.js, for machines that block unsigned programs |
 | `server/` | Local HTTP server for the UI: 127.0.0.1 only, token, same-origin, guarded writes |
