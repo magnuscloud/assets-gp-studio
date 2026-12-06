@@ -53,6 +53,10 @@ export interface RoadmapItem { text: string; section: string }
 export interface Info { name: string; tagline?: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string; available?: AvailableSection[]; features?: FeatureCard[]; tips?: Tip[]; steps?: Tip[]; coming_next?: RoadmapItem[]; samples?: Sample[]; controls?: ControlsInfo }
 
 /** A starter sample from the template catalog (fake data). */
+/** A repository with a pipeline GP Studio did not generate (GET /api/repos). */
+/** id is what POST /api/assess takes ("ws:<name>", "dir" or "repo:N"); the browser never sends a path. */
+export interface Repo { id: string; name: string; dir: string; added: boolean; project?: boolean; ci?: string; language?: string; repository?: string; pipelines: string[]; has_dockerfile: boolean; suggested: Config }
+
 export interface Sample { id: string; title: string; text: string; summary: string; config: Config }
 
 export interface Gate { Stage: string; Tool: string; Rule: string; Enforce: boolean }
@@ -104,6 +108,8 @@ export const BROWSER_EDITION: boolean = __WASM__;
 
 const serverApi = {
   info: () => call<Info>("GET", "/api/info"),
+  /** Repositories with pipelines GP Studio did not generate; read only. */
+  repos: () => call<Repo[]>("GET", "/api/repos"),
   schema: (config: Config) => call<Schema>("POST", "/api/schema", { config }),
   preview: (config: Config) => call<Preview>("POST", "/api/preview", { config }),
   /** original: the name the project was opened or last saved under; "" for a new project. */
@@ -164,6 +170,7 @@ const browserApi: typeof serverApi = {
     if (outcome !== "saved") throw new Error(outcome === "declined" ? "Download cancelled." : "Downloads are not available in this view. Open the page on claude.ai in a desktop browser, or copy files from the Files step.");
     return { ok: true, written: [z.filename], dir: "your Downloads folder" };
   },
+  repos: async () => [] as Repo[], // the browser edition sees no folders
   projects: async () =>
     Object.keys(localStorage)
       .filter((k) => k.startsWith(STORE_PREFIX))

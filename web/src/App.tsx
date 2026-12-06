@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Form, { type IChangeEvent } from "@rjsf/core";
 import validator from "./validator";
 import type { IconButtonProps } from "@rjsf/utils";
-import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type FileView, type Info, type Preview, type Problem, type Sample, type SavedProject, type Schema } from "./api";
+import { api, BROWSER_EDITION, initToken, type ApplyResult, type Config, type FileView, type Info, type Preview, type Problem, type Repo, type Sample, type SavedProject, type Schema } from "./api";
 import Architecture from "./Architecture";
 import Files from "./Files";
 import CodeView from "./CodeView";
@@ -18,8 +18,12 @@ import {
   fingerprint, pageSchema, pageUiSchema, problemsIn, prune, sectionsFor, selectionKey, SELECTORS, toErrorSchema, withDefaults, withoutProjectValues,
 } from "./settings";
 
-/** "home", "supported", "settings" and "guide" are top-level pages; the rest are the Generate steps of an open project. */
-type Page = "home" | "supported" | "settings" | "guide";
+/**
+ * "home", "supported", "prefs" (the Settings page, #/settings) and "guide" are
+ * top-level pages; the rest are the Generate steps of an open project, whose
+ * first step is also called "settings".
+ */
+type Page = "home" | "supported" | "prefs" | "guide";
 type View = Page | "settings" | "architecture" | "files" | "apply";
 const STEPS: { view: View; label: string }[] = [
   { view: "settings", label: "Settings" },
@@ -35,11 +39,11 @@ const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
  * #/new an unsaved one (reload goes to the start page).
  */
 const routeFor = (view: View, current: string) =>
-  view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "settings" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
+  view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "prefs" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
 const parseRoute = (hash: string): { to: Page } | { to: "project"; name: string } => {
   const m = hash.match(/^#\/p\/([^/]+)$/);
   if (m) return { to: "project", name: decodeURIComponent(m[1]) };
-  return { to: hash === "#/guide" ? "guide" : hash === "#/supported" ? "supported" : hash === "#/settings" ? "settings" : "home" };
+  return { to: hash === "#/guide" ? "guide" : hash === "#/supported" ? "supported" : hash === "#/settings" ? "prefs" : "home" };
 };
 
 /** rjsf's default add/remove buttons use an icon font this page does not load; use text. */
@@ -82,6 +86,7 @@ export default function App() {
   // Saved settings: saved projects, which one is open, and the fingerprint of
   // what was last loaded or saved (to show unsaved changes).
   const [projects, setProjects] = useState<SavedProject[]>([]);
+  const [repos, setRepos] = useState<Repo[]>([]);
   const [defaults, setDefaults] = useState<Config | null>(null);
   const [current, setCurrent] = useState("");
   const [deleted, setDeleted] = useState<{ name: string; id: string; movedTo: string }>();
@@ -106,6 +111,7 @@ export default function App() {
   const refreshHome = useCallback(async () => {
     setProjects(await api.projects());
     setDefaults(await api.defaults().catch(() => null));
+    setRepos(await api.repos().catch(() => []));
   }, []);
 
   useEffect(() => {
@@ -118,15 +124,16 @@ export default function App() {
       await loadSchema(i.detection.suggested, true);
       await refreshHome();
       const r = parseRoute(window.location.hash);
+      // Only a non-start address changes the page: the user may already have moved on.
       if (r.to === "project") await openRoute.current(r.name);
-      else setView(r.to);
+      else if (r.to !== "home") setView(r.to);
       setRouted(true);
     }).catch((e) => setError(errText(e)));
   }, [token, loadSchema, refreshHome]);
 
   const pages = useMemo(() => (schema ? sectionsFor(schema) : []), [schema]);
   const reviewPage = pages.length;
-  const inProject = view !== "home" && view !== "guide" && view !== "supported" && view !== "settings";
+  const inProject = view !== "home" && view !== "guide" && view !== "supported" && view !== "prefs";
   const dirty = inProject && !!schema && baseline !== "" && fingerprint(schema, config) !== baseline;
 
   // Warn before closing the tab with unsaved settings.
@@ -234,6 +241,20 @@ export default function App() {
     cfg.project = { ...(cfg.project ?? {}), name };
     // Opens on the overview, so every setting and Preview pipeline are one click away.
     await startProject(cfg, "", true, `Started from the sample "${sample.title}" (example values). Change what differs for your service, then press Save to keep it as a project.`);
+  });
+  // A repository GP Studio did not generate: start a golden-path pipeline from
+  // the settings detected in it, on top of the starting settings.
+  const openFromRepo = (repo: Repo) => run(async () => {
+    const cfg: Config = structuredClone(defaults ?? {});
+    for (const [section, value] of Object.entries(repo.suggested ?? {})) {
+      cfg[section] = value && typeof value === "object" ? { ...(cfg[section] ?? {}), ...value } : value;
+    }
+    const taken = new Set(projects.map((p) => p.name));
+    const base = cfg.project?.name || "app";
+    let name = base;
+    for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
+    cfg.project = { ...(cfg.project ?? {}), name };
+    await startProject(cfg, "", false, `Started from what was detected in ${repo.dir}. Your existing pipeline is not changed: GP Studio writes the new one into its own folder for you to review.`);
   });
   const copyProject = (name: string) => run(async () => startProject(withoutProjectValues((await api.load(name)).config), "", false));
 
@@ -499,10 +520,10 @@ export default function App() {
         {info?.tagline && <span className="tagline">{info.tagline}</span>}
         <span className="ver">v{info?.version} · templates {info?.template_set}</span>
         <nav className="gnav" aria-label="Main">
-          <button className={view === "home" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || inProject ? "page" : undefined}>Pipelines</button>
-          <button className={view === "supported" ? "cur" : ""} onClick={() => (inProject ? leaveTo("supported") : setView("supported"))} aria-current={view === "supported" ? "page" : undefined}>Supported</button>
-          <button className={view === "settings" ? "cur" : ""} onClick={() => (inProject ? leaveTo("settings") : setView("settings"))} aria-current={view === "settings" ? "page" : undefined}>Settings</button>
-          <button className={view === "guide" ? "cur" : ""} onClick={() => (inProject ? goGuide() : setView("guide"))} aria-current={view === "guide" ? "page" : undefined}>Guide</button>
+          <button disabled={!routed} className={view === "home" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || inProject ? "page" : undefined}>Pipelines</button>
+          <button disabled={!routed} className={view === "supported" ? "cur" : ""} onClick={() => (inProject ? leaveTo("supported") : setView("supported"))} aria-current={view === "supported" ? "page" : undefined}>Supported</button>
+          <button disabled={!routed} className={view === "prefs" ? "cur" : ""} onClick={() => (inProject ? leaveTo("prefs") : setView("prefs"))} aria-current={view === "prefs" ? "page" : undefined}>Settings</button>
+          <button disabled={!routed} className={view === "guide" ? "cur" : ""} onClick={() => (inProject ? goGuide() : setView("guide"))} aria-current={view === "guide" ? "page" : undefined}>Guide</button>
         </nav>
         {inProject && <span className="crumb">› {title}</span>}
         <span className="grow" />
@@ -530,7 +551,7 @@ export default function App() {
           <Supported name={info?.name ?? "GP Studio"} templateSet={info?.template_set ?? ""} available={info?.available ?? []} comingNext={info?.coming_next ?? []} />
         )}
 
-        {view === "settings" && (
+        {view === "prefs" && (
           <Settings
             info={info}
             section={settingsSection}
@@ -578,6 +599,9 @@ export default function App() {
               name={info?.name ?? "GP Studio"}
               samples={info?.samples ?? []}
               available={info?.available ?? []}
+              repos={repos}
+              perProject={!!info?.per_project}
+              onFromRepo={openFromRepo}
               onSample={openSample}
               projects={projects}
               defaults={defaults}

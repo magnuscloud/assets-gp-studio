@@ -345,3 +345,9 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .sev-med { background: var(--warn-bg); color: var(--warn); }
 .yaml-example { background: #f3f4f6; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 12.5px; overflow-x: auto; }
 @media (max-width: 900px) { .settings-page { flex-direction: column; } .settings-nav { width: auto; flex-direction: row; flex-wrap: wrap; } }
+.repos { margin: 10px 0 14px; }
+.repos .repo-dir { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repos .row-actions { white-space: nowrap; text-align: right; }
+.repos .row-actions button { margin-left: 6px; }
+.repos-empty { margin: 8px 0 12px; }
+.info-tag { background: var(--cloud); color: #1e3a8a; }

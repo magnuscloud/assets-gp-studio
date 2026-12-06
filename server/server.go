@@ -114,6 +114,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/preview", s.preview)
 	api.HandleFunc("POST /api/apply", s.apply)
 	api.HandleFunc("GET /api/projects", s.projects)
+	api.HandleFunc("GET /api/repos", s.repos)
 	api.HandleFunc("POST /api/load", s.load)
 	api.HandleFunc("POST /api/save", s.save)
 	api.HandleFunc("POST /api/delete", s.deleteProject)
