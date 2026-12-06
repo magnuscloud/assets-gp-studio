@@ -129,7 +129,10 @@ export interface Pipeline {
 export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep" | "edited" | "remove" | "stale"; seed: boolean; content: string; diff?: string }
 export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; drawio?: string; pipeline?: Pipeline; dir?: string; files?: FileView[]; notes?: string[] }
 export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; removed?: string[]; kept?: string[]; dir: string }
-export interface SavedProject { name: string; dir: string; summary?: string; updated?: string; no_settings?: boolean }
+export interface SavedProject {
+  name: string; dir: string; summary?: string; updated?: string; no_settings?: boolean;
+  modules?: Record<string, string>; template_set?: string; outdated?: boolean; edited?: string[]; missing?: string[];
+}
 /** ok=false: nothing saved, problems say why. ok=true: saved; problems must still be fixed before generating. */
 export interface SaveResult { ok: boolean; problems: Problem[]; file?: string }
 

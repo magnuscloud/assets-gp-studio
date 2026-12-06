@@ -27,7 +27,10 @@ import {
  * #/modernize/<id>, #/migrate/<id>) are top-level pages; the rest are the Generate steps of an open project, whose
  * first step is also called "settings".
  */
-type Page = "home" | "supported" | "prefs" | "guide" | "assess" | "modernize" | "migrate";
+type Page = "home" | "supported" | "prefs" | "guide" | "assess" | "modernize" | "migrate" | ListPage;
+/** A module's own page: #/generate, #/assess, #/modernize, #/migrate. */
+type ListPage = `list-${Module}`;
+const isList = (v: string): v is ListPage => v.startsWith("list-");
 type View = Page | "settings" | "architecture" | "files" | "apply";
 const STEPS: { view: View; label: string }[] = [
   { view: "settings", label: "Settings" },
@@ -43,11 +46,13 @@ const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
  * #/new an unsaved one (reload goes to the start page).
  */
 const routeFor = (view: View, current: string, assessId = "") =>
-  view === "assess" || view === "modernize" || view === "migrate" ? `#/${view}/${encodeURIComponent(assessId)}` : view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "prefs" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
+  isList(view) ? `#/${view.slice(5)}` : view === "assess" || view === "modernize" || view === "migrate" ? `#/${view}/${encodeURIComponent(assessId)}` : view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "prefs" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
 type RepoPage = "assess" | "modernize" | "migrate";
 const parseRoute = (hash: string): { to: Exclude<Page, RepoPage> } | { to: "project"; name: string } | { to: RepoPage; id: string } => {
   const a = hash.match(/^#\/(assess|modernize|migrate)\/([^/]+)$/);
   if (a) return { to: a[1] as RepoPage, id: decodeURIComponent(a[2]) };
+  const l = hash.match(/^#\/(generate|assess|modernize|migrate)$/);
+  if (l) return { to: `list-${l[1] as Module}` };
   const m = hash.match(/^#\/p\/([^/]+)$/);
   if (m) return { to: "project", name: decodeURIComponent(m[1]) };
   return { to: hash === "#/guide" ? "guide" : hash === "#/supported" ? "supported" : hash === "#/settings" ? "prefs" : "home" };
@@ -151,7 +156,7 @@ export default function App() {
 
   const pages = useMemo(() => (schema ? sectionsFor(schema) : []), [schema]);
   const reviewPage = pages.length;
-  const inProject = view !== "home" && view !== "guide" && view !== "supported" && view !== "prefs" && view !== "assess" && view !== "modernize" && view !== "migrate";
+  const inProject = view !== "home" && view !== "guide" && view !== "supported" && view !== "prefs" && view !== "assess" && view !== "modernize" && view !== "migrate" && !isList(view);
   const dirty = inProject && !!schema && baseline !== "" && fingerprint(schema, config) !== baseline;
 
   // Warn before closing the tab with unsaved settings.
@@ -556,7 +561,7 @@ export default function App() {
         {info?.tagline && <span className="tagline">{info.tagline}</span>}
         <span className="ver">v{info?.version} · templates {info?.template_set}</span>
         <nav className="gnav" aria-label="Main">
-          <button disabled={!routed} className={view === "home" || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "page" : undefined}>Home</button>
+          <button disabled={!routed} className={view === "home" || isList(view) || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || isList(view) || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "page" : undefined}>Home</button>
           <button disabled={!routed} className={view === "supported" ? "cur" : ""} onClick={() => (inProject ? leaveTo("supported") : setView("supported"))} aria-current={view === "supported" ? "page" : undefined}>Supported</button>
           <button disabled={!routed} className={view === "prefs" ? "cur" : ""} onClick={() => (inProject ? leaveTo("prefs") : setView("prefs"))} aria-current={view === "prefs" ? "page" : undefined}>Settings</button>
           <button disabled={!routed} className={view === "guide" ? "cur" : ""} onClick={() => (inProject ? goGuide() : setView("guide"))} aria-current={view === "guide" ? "page" : undefined}>Guide</button>
@@ -603,13 +608,13 @@ export default function App() {
 
         {view === "assess" && (
           <>
-            <button className="link back-link" onClick={() => setView("home")}>← Home</button>
+            <button className="link back-link" onClick={() => setView("list-assess")}>← Assess</button>
             <AssessView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} onStart={openFromSettings} onModernize={() => setView("modernize")} onMigrate={() => setView("migrate")} {...assessFiles(assessId)} />
           </>
         )}
         {view === "modernize" && (
           <>
-            <button className="link back-link" onClick={() => setView("home")}>← Home</button>
+            <button className="link back-link" onClick={() => setView("list-modernize")}>← Modernize</button>
             <ModernizeView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} dir={repoOf(assessId)?.dir} onAssess={() => setView("assess")}
               onAdopt={repoOf(assessId) ? () => openFromRepo(repoOf(assessId)!) : undefined} />
           </>
@@ -617,7 +622,7 @@ export default function App() {
 
         {view === "migrate" && (
           <>
-            <button className="link back-link" onClick={() => setView("home")}>← Home</button>
+            <button className="link back-link" onClick={() => setView("list-migrate")}>← Migrate</button>
             <MigrateView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} dir={repoOf(assessId)?.dir} from={repoOf(assessId)?.ci}
               available={info?.available ?? []} onAssess={() => setView("assess")} onSettings={openFromSettings} />
           </>
@@ -658,7 +663,7 @@ export default function App() {
           </section>
         )}
 
-        {view === "home" && (
+        {(view === "home" || isList(view)) && (
           <>
             {d?.config_error && <div className="error" role="alert">Saved settings could not be read: {d.config_error}</div>}
             {BROWSER_EDITION && (
@@ -668,6 +673,9 @@ export default function App() {
               </p>
             )}
             <Home
+              page={isList(view) ? (view.slice(5) as Module) : "home"}
+              onPage={(p) => { setView(p === "home" ? "home" : `list-${p}`); window.scrollTo(0, 0); }}
+              templateSet={info?.template_set ?? ""}
               name={info?.name ?? "GP Studio"}
               samples={info?.samples ?? []}
               available={info?.available ?? []}

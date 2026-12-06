@@ -515,13 +515,17 @@ func (s *Server) projects(w http.ResponseWriter, _ *http.Request) {
 			}
 			if cfg, err := load(list[i].Dir); err == nil {
 				list[i].Summary = s.cat.Summary(cfg)
+				list[i].Modules = s.cat.ModuleTitles(cfg)
 			}
+			s.cat.Status(&list[i])
 		}
 	} else {
 		list = []engine.SavedProject{}
 		if cfg, err := engine.LoadSettings(s.dir); err == nil {
 			name, _ := engine.ProjectName(cfg)
-			list = append(list, engine.SavedProject{Name: name, Dir: s.dir, Summary: s.cat.Summary(cfg)})
+			p := engine.SavedProject{Name: name, Dir: s.dir, Summary: s.cat.Summary(cfg), Modules: s.cat.ModuleTitles(cfg)}
+			s.cat.Status(&p)
+			list = append(list, p)
 		}
 	}
 	writeJSON(w, http.StatusOK, projectsResponse{Projects: list})

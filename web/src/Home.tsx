@@ -1,18 +1,23 @@
-import { useState } from "react";
-import type { AvailableSection, Config, Repo, Sample, SavedProject } from "./api";
-import Repos from "./Repos";
+import { useEffect, useState } from "react";
+import { api, type AssessReport, type AvailableSection, type ChangeSet, type Config, type Repo, type Sample, type SavedProject } from "./api";
+import { AddRepo } from "./Repos";
 import NewPipeline from "./NewPipeline";
 import { MODULES, type Module } from "./Modules";
 
+type RepoModule = Exclude<Module, "generate">;
+
 interface Props {
+  page: "home" | Module; // the start page, or one module's page (#/generate, #/assess, ...)
+  onPage: (p: "home" | Module) => void;
   name: string; // product name, from the server (kept in one place)
   samples: Sample[]; // starter samples, from the template catalog
-  available: AvailableSection[]; // catalog modules, for the sample filters and repository list
+  available: AvailableSection[]; // catalog modules: titles for CI systems, languages, filters
+  templateSet: string;
   repos: Repo[]; // repositories with pipelines GP Studio did not generate
   perProject: boolean;
-  onFromRepo: (r: Repo) => void;
-  onRepoModule: (m: Exclude<Module, "generate">, r: Repo) => void; // open Assess, Modernize or Migrate on a repository
-  onProjectModule: (m: Exclude<Module, "generate">, name: string) => void; // open a saved pipeline on that tab
+  onFromRepo: (r: Repo) => void; // Generate from a repository's detected settings
+  onRepoModule: (m: RepoModule, r: Repo) => void; // open Assess, Modernize or Migrate on a repository
+  onProjectModule: (m: RepoModule, name: string) => void; // open a saved pipeline on that tab
   onReposChanged?: () => void; // after Add repository or Remove (absent in the browser edition)
   onSample: (s: Sample) => void;
   projects: SavedProject[];
@@ -32,35 +37,45 @@ interface Props {
   onGuide: () => void;
 }
 
-const when = (iso?: string) => {
+const when = (iso?: string | number) => {
   if (!iso) return "";
   const d = new Date(iso);
   return isNaN(d.getTime()) || d.getFullYear() < 2000 ? "" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 };
 
-const ACTION: Record<Exclude<Module, "generate">, string> = { assess: "Assess", modernize: "Fix in place", migrate: "Move" };
+/** A row on the Assess, Modernize and Migrate pages: a repository or a saved pipeline. */
+interface Row { id: string; name: string; dir: string; ci?: string; kind: "repo" | "project"; repo?: Repo }
+
+/** What a module page shows for one row; kept in this browser tab so "last run" survives moving between pages. */
+interface Summary { at: number; error?: string; level?: number; level_title?: string; score?: number; coverage?: number; fixes?: number; files?: number; skipped?: number }
+const CACHE = "gpstudio-summaries";
+const loadCache = (): Record<string, Summary> => { try { return JSON.parse(sessionStorage.getItem(CACHE) ?? "{}"); } catch { return {}; } };
+const saveCache = (c: Record<string, Summary>) => sessionStorage.setItem(CACHE, JSON.stringify(c));
+// Keyed by id and folder: ids are per server run, so a restart may give an id to another folder.
+const key = (m: RepoModule, r: Row) => `${m === "modernize" ? "modernize" : "assess"}:${r.id}@${r.dir}`;
+
+const LEVEL_CLASS = ["r-fail", "r-partial", "r-pass", "r-pass"];
 
 /**
- * Start page. The four modules are equally important (owner decision,
- * docs/design/ui-redesign.md section 12): one card each, side by side, each
- * with its purpose and its main action. Below them, what the modules work on:
- * My pipelines (GP Studio projects) and Repositories (pipelines from
- * elsewhere). The guide is its own page.
+ * Start page and the four module pages. The modules are equally important
+ * (owner decision, docs/design/ui-redesign.md section 12): the start page is
+ * four equal cards, and each card opens its module's own page, which lists
+ * what that module works on with the details it needs, and how to add more.
  */
-export default function Home({ name, samples, available, repos, perProject, onFromRepo, onRepoModule, onProjectModule, onReposChanged, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
-  // "+ New pipeline" asks: start blank or from a sample (with filters).
-  const [choosing, setChoosing] = useState(false);
-  const [picked, setPicked] = useState<Record<string, string>>({});
-  const named = projects.filter((p) => p.name);
-  const go = (m: Exclude<Module, "generate">) => {
-    const v = picked[m] ?? "";
-    if (v.startsWith("p:")) onProjectModule(m, v.slice(2));
-    else {
-      const r = repos.find((x) => x.id === v.slice(2));
-      if (r) onRepoModule(m, r);
-    }
+export default function Home(props: Props) {
+  const { page } = props;
+  if (page === "home") return <Start {...props} />;
+  if (page === "generate") return <GeneratePage {...props} />;
+  return <RepoModulePage {...props} module={page} />;
+}
+
+function Start({ name, repos, projects, samples, onPage, onGuide, where }: Props) {
+  const count: Record<Module, string> = {
+    generate: `${projects.length} pipeline${projects.length === 1 ? "" : "s"} · ${samples.length} starter samples`,
+    assess: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"} · ${projects.length} pipeline${projects.length === 1 ? "" : "s"}`,
+    modernize: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"} · ${projects.length} pipeline${projects.length === 1 ? "" : "s"}`,
+    migrate: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"} · ${projects.length} pipeline${projects.length === 1 ? "" : "s"}`,
   };
-  const toRepos = () => document.getElementById("repositories")?.scrollIntoView({ behavior: "smooth" });
   return (
     <section className="home" aria-label="Start">
       <div className="home-intro">
@@ -71,63 +86,72 @@ export default function Home({ name, samples, available, repos, perProject, onFr
           <button className="link" onClick={onGuide}>How it works</button>
         </p>
       </div>
-
       <div className="module-cards" role="list">
         {MODULES.map((m, i) => (
-          <div key={m.id} className={`module-card mc-${m.id}`} role="listitem">
-            <p className="mc-step">{i + 1}</p>
-            <h3>{m.title}</h3>
-            <p className="mc-purpose">{m.purpose}{m.id === "generate" && samples.length > 0 && <span className="muted"> Blank, or from {samples.length} starter samples.</span>}</p>
-            <div className="mc-action">
-              {m.id === "generate" ? (
-                <>
-                  <button className="primary" onClick={() => setChoosing(true)} disabled={busy || choosing}>+ New pipeline</button>
-                </>
-              ) : repos.length + named.length === 0 ? (
-                <>
-                  <button className="primary" onClick={toRepos}>+ Add repository</button>
-                </>
-              ) : (
-                <>
-                  <select aria-label={`${m.title}: choose a pipeline`} value={picked[m.id] ?? ""} onChange={(e) => setPicked({ ...picked, [m.id]: e.target.value })}>
-                    <option value="">Choose a pipeline…</option>
-                    {repos.length > 0 && <optgroup label="Repositories">{repos.map((r) => <option key={r.id} value={`r:${r.id}`}>{r.name}</option>)}</optgroup>}
-                    {named.length > 0 && <optgroup label="My pipelines">{named.map((p) => <option key={p.name} value={`p:${p.name}`}>{p.name}</option>)}</optgroup>}
-                  </select>
-                  <button className="primary" disabled={busy || !picked[m.id]} onClick={() => go(m.id as Exclude<Module, "generate">)}>{ACTION[m.id as Exclude<Module, "generate">]}</button>
-                </>
-              )}
-            </div>
-            <p className="mc-cli small" title={`Also in the command line: ${m.cli}`}><code>{m.cli}</code></p>
-          </div>
+          <button key={m.id} className={`module-card mc-${m.id}`} role="listitem" onClick={() => onPage(m.id)} aria-label={`Open ${m.title}`}>
+            <span className="mc-step">{i + 1}</span>
+            <span className="mc-title">{m.title}</span>
+            <span className="mc-purpose">{m.purpose}</span>
+            <span className="mc-count muted small">{count[m.id]}</span>
+            <span className="mc-open">Open {m.title} →</span>
+          </button>
         ))}
       </div>
       <p className="muted small mc-flow">Assess finds the gaps · Modernize fixes them in place · Migrate moves to another CI system · Generate starts new pipelines on the golden path. Settings are saved in {where}.</p>
+    </section>
+  );
+}
 
-      {choosing && (
-        <NewPipeline samples={samples} available={available} busy={busy} onBlank={onNew} onSample={onSample} onClose={() => setChoosing(false)} />
-      )}
+function PageHead({ module, onPage, children }: { module: Module; onPage: Props["onPage"]; children?: React.ReactNode }) {
+  const m = MODULES.find((x) => x.id === module)!;
+  return (
+    <div className="mp-head">
+      <div>
+        <button className="link back-link" onClick={() => onPage("home")}>← Home</button>
+        <h2>{m.title}</h2>
+        <p className="muted">{m.purpose} <span className="small">Also in the command line: <code>{m.cli}</code></span></p>
+      </div>
+      <div className="mp-actions">{children}</div>
+    </div>
+  );
+}
+
+function GeneratePage({ samples, available, templateSet, repos, projects, defaults, defaultsSummary, canUseDefaults, folder, busy, onNew, onSample, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onFromRepo, onPage }: Props) {
+  // "+ New pipeline" asks: start blank or from a sample (with filters).
+  const [choosing, setChoosing] = useState(sessionStorage.getItem("gpstudio-choose") === "1");
+  useEffect(() => sessionStorage.removeItem("gpstudio-choose"), []);
+  const status = (p: SavedProject) => {
+    if (p.no_settings) return <span className="res r-partial" title="Generated by an older version without a settings file. Opening it recovers the main choices.">settings not saved</span>;
+    if (!p.template_set) return <span className="res r-unknown" title="Settings saved, files not written yet">not applied</span>;
+    const bits = [];
+    if (p.edited?.length) bits.push(<span key="e" className="res r-partial" title={p.edited.join("\n")}>{p.edited.length} edited by hand</span>);
+    if (p.missing?.length) bits.push(<span key="m" className="res r-fail" title={p.missing.join("\n")}>{p.missing.length} deleted</span>);
+    return bits.length ? <>{bits}</> : <span className="res r-pass">up to date</span>;
+  };
+  return (
+    <section className="home module-page" aria-label="Generate">
+      <PageHead module="generate" onPage={onPage}>
+        <button className="primary big" onClick={() => setChoosing(true)} disabled={busy || choosing}>+ New pipeline</button>
+      </PageHead>
+      {choosing && <NewPipeline samples={samples} available={available} busy={busy} onBlank={onNew} onSample={onSample} onClose={() => setChoosing(false)} />}
 
       {canUseDefaults && (
         <div className="defaults-note">
           {defaults ? (
             <>
-              <b>New projects start from your starting settings</b>
-              {defaultsSummary && <> ({defaultsSummary})</>}. Change them from the Review page of any project.{" "}
+              <b>New pipelines start from your starting settings</b>
+              {defaultsSummary && <> ({defaultsSummary})</>}. Change them from the Review page of any pipeline.{" "}
               <button className="link" onClick={onClearDefaults} disabled={busy}>Go back to built-in defaults</button>
             </>
           ) : (
-            <>
-              <b>Tip:</b> after setting up one project, choose <i>Use as starting settings</i> on its Review page. New projects then start with
-              the same CI, cloud, registry, mirror and security choices, so you only fill in what differs.
-            </>
+            <><b>Tip:</b> after setting up one pipeline, choose <i>Use as starting settings</i> on its Review page. New pipelines then start with the same CI, cloud, registry, mirror and security choices.</>
           )}
         </div>
       )}
 
       <div className="projects-head">
         <h3>My pipelines{projects.length > 0 && <span className="muted"> ({projects.length})</span>}</h3>
-        <span className="muted small">Pipelines GP Studio generated. Open one to edit it or to use any module on it.</span>
+        <span className="muted small">Pipelines GP Studio generated, in <code>{folder}</code>. Open one to edit it; changes are saved as you make them.</span>
       </div>
       {deleted && (
         <div className="deleted-note" role="status">
@@ -136,43 +160,173 @@ export default function Home({ name, samples, available, repos, perProject, onFr
         </div>
       )}
       {projects.length === 0 ? (
-        <p className="muted">
-          No projects yet in <code>{folder}</code>. Projects appear here once saved. If you created projects elsewhere, start the tool from the
-          folder that contains their <code>output</code> folder.
-        </p>
+        <p className="muted">No pipelines yet. Press <b>+ New pipeline</b> to start one, blank or from a starter sample, or start from a repository below.</p>
       ) : (
-        <table className="projects">
-          <thead>
-            <tr><th>Project</th><th>Setup</th><th>Last changed</th><th /></tr>
-          </thead>
+        <table className="projects mp-table">
+          <thead><tr><th>Pipeline</th><th>CI system</th><th>Language</th><th>Cloud · registry</th><th>Deploy</th><th>Templates</th><th>Files</th><th>Last changed</th><th /></tr></thead>
           <tbody>
             {projects.map((p) => (
               <tr key={p.name} className="clickable" onClick={() => !busy && onOpen(p.name)} title="Open to view and edit">
-                <td>
-                  <button className="link strong" onClick={(e) => { e.stopPropagation(); onOpen(p.name); }}>{p.name || "(unnamed)"}</button>
-                  {p.no_settings && <span className="tag" title="Generated by an older version without a settings file. Opening it recovers the main choices.">settings not saved</span>}
-                </td>
-                <td className="muted">{p.summary}</td>
+                <td><button className="link strong" onClick={(e) => { e.stopPropagation(); onOpen(p.name); }}>{p.name || "(unnamed)"}</button></td>
+                <td>{p.modules?.ci ?? <span className="muted">–</span>}</td>
+                <td>{p.modules?.language ?? <span className="muted">–</span>}</td>
+                <td className="small">{[p.modules?.cloud, p.modules?.registry].filter(Boolean).join(" · ") || <span className="muted">–</span>}</td>
+                <td>{p.modules?.deploy ?? <span className="muted">none</span>}</td>
+                <td className="small">{p.template_set ? <>{p.template_set}{p.outdated && <div><span className="res r-partial" title={`This tool has templates ${templateSet}. Open the pipeline and apply to update, or run gpstudio upgrade.`}>update to {templateSet}</span></div>}</> : <span className="muted">–</span>}</td>
+                <td>{status(p)}</td>
                 <td className="muted small">{when(p.updated)}</td>
                 <td className="row-actions">
-                  <button onClick={(e) => { e.stopPropagation(); onOpen(p.name); }} disabled={busy}>Edit</button>
-                  <button onClick={(e) => { e.stopPropagation(); onCopy(p.name); }} disabled={busy} title="Start a new project with these settings">Copy to new</button>
-                  {onDelete && (
-                    <button className="danger" onClick={(e) => { e.stopPropagation(); onDelete(p.name); }} disabled={busy} title="Remove this project from the list (can be undone)">Delete</button>
-                  )}
+                  <button onClick={(e) => { e.stopPropagation(); onOpen(p.name); }} disabled={busy}>Open</button>
+                  <button onClick={(e) => { e.stopPropagation(); onCopy(p.name); }} disabled={busy} title="Start a new pipeline with these settings">Copy to new</button>
+                  {onDelete && <button className="danger" onClick={(e) => { e.stopPropagation(); onDelete(p.name); }} disabled={busy} title="Remove this pipeline from the list (can be undone)">Delete</button>}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {projects.length > 0 && <p className="muted small">Folder: <code>{folder}</code></p>}
 
-      <div className="projects-head" id="repositories">
-        <h3>Repositories{repos.length > 0 && <span className="muted"> ({repos.length})</span>}</h3>
-        <span className="muted small">Pipelines GP Studio did not generate. Assess, fix in place, move to another CI system, or start a golden-path pipeline from one.</span>
-      </div>
-      <Repos repos={repos} available={available} folder={folder} perProject={perProject} busy={busy} onStart={onFromRepo} onModule={onRepoModule} onChanged={onReposChanged} />
+      {repos.length > 0 && (
+        <>
+          <div className="projects-head">
+            <h3>Start from a repository</h3>
+            <span className="muted small">Opens Generate with the settings detected in the repository's current pipeline.</span>
+          </div>
+          <table className="projects mp-table">
+            <thead><tr><th>Repository</th><th>CI system</th><th>Language</th><th /></tr></thead>
+            <tbody>
+              {repos.map((r) => (
+                <tr key={r.id}>
+                  <td><b>{r.name}</b><div className="muted small repo-dir">{r.dir}</div></td>
+                  <td>{title(available, "ci", r.ci) || <span className="muted">none found</span>}</td>
+                  <td>{title(available, "language", r.language) || <span className="muted">–</span>}</td>
+                  <td className="row-actions"><button onClick={() => onFromRepo(r)} disabled={busy}>Start golden path</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </section>
+  );
+}
+
+const title = (available: AvailableSection[], section: string, id?: string) =>
+  id ? available.find((a) => a.section === section)?.modules.find((m) => m.id === id)?.title ?? id : "";
+
+const COPY: Record<RepoModule, { action: string; empty: string }> = {
+  assess: { action: "Assess", empty: "Add a repository to see its level, score and gaps." },
+  modernize: { action: "Fix", empty: "Add a repository to see what Modernize can fix in place." },
+  migrate: { action: "Move", empty: "Add a repository to move its pipeline to another CI system." },
+};
+
+function RepoModulePage({ module, available, repos, projects, busy, onRepoModule, onProjectModule, onReposChanged, onPage }: Props & { module: RepoModule }) {
+  const ci = available.find((a) => a.section === "ci")?.modules ?? [];
+  const rows: Row[] = [
+    ...repos.map((r): Row => ({ id: r.id, name: r.name, dir: r.dir, ci: r.ci, kind: "repo", repo: r })),
+    ...projects.filter((p) => p.name).map((p): Row => ({ id: `project:${p.name}`, name: p.name, dir: p.dir, ci: ci.find((m) => m.title === p.modules?.ci)?.id, kind: "project" })),
+  ];
+  const [sums, setSums] = useState<Record<string, Summary>>(loadCache);
+  const [running, setRunning] = useState<Set<string>>(new Set());
+  const [adding, setAdding] = useState(false);
+
+  const run = async (r: Row) => {
+    setRunning((s) => new Set(s).add(r.id));
+    let sum: Summary;
+    try {
+      if (module === "modernize") {
+        const cs: ChangeSet = await api.modernize(r.id);
+        sum = { at: Date.now(), score: cs.score, fixes: cs.files.reduce((n, f) => n + f.fixes.length, 0), files: cs.files.length, skipped: cs.skipped.length };
+      } else {
+        const a: AssessReport = await api.assess(r.id);
+        sum = { at: Date.now(), level: a.level, level_title: a.level_title, score: a.score, coverage: a.coverage };
+      }
+    } catch (e: any) {
+      sum = { at: Date.now(), error: String(e?.message ?? e) };
+    }
+    const next = { ...loadCache(), [key(module, r)]: sum };
+    saveCache(next);
+    setSums(next);
+    setRunning((s) => { const n = new Set(s); n.delete(r.id); return n; });
+  };
+  // Fill in rows never checked in this browser tab. Assess and Modernize only read.
+  const ids = rows.map((r) => r.id).join("|");
+  useEffect(() => { rows.filter((r) => !loadCache()[key(module, r)]).forEach(run); }, [module, ids]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const open = (r: Row) => (r.kind === "repo" && r.repo ? onRepoModule(module, r.repo) : onProjectModule(module, r.name));
+  const cell = (r: Row) => sums[key(module, r)];
+  const pending = (r: Row) => running.has(r.id) && !cell(r);
+  const err = (s?: Summary) => s?.error && <span className="muted small" title={s.error}>{/no pipeline|nothing to/i.test(s.error) ? "no pipeline found" : "could not read"}</span>;
+
+  return (
+    <section className="home module-page" aria-label={MODULES.find((m) => m.id === module)!.title}>
+      <PageHead module={module} onPage={onPage}>
+        {onReposChanged && <button className="primary big" onClick={() => setAdding(true)} disabled={adding}>+ Add repository</button>}
+        {rows.length > 0 && <button onClick={() => rows.forEach(run)} disabled={running.size > 0}>{running.size ? "Checking…" : "Check all again"}</button>}
+      </PageHead>
+      {adding && onReposChanged && (
+        <div className="mp-add">
+          <AddRepo onAdded={onReposChanged} open />
+          <button className="link" onClick={() => setAdding(false)}>Close</button>
+        </div>
+      )}
+
+      {rows.length === 0 ? (
+        <p className="muted">{COPY[module].empty} {onReposChanged ? "Press + Add repository and type the folder's full path." : <>Run <code>gpstudio ui --add &lt;folder&gt;</code>.</>}</p>
+      ) : (
+        <table className="projects mp-table">
+          <thead>
+            <tr>
+              <th>Repository or pipeline</th>
+              <th>{module === "migrate" ? "Current CI" : "CI system"}</th>
+              {module === "assess" && <><th>Level</th><th>Score</th><th>Coverage</th></>}
+              {module === "modernize" && <><th>Score now</th><th>Fixable in place</th><th>Needs Generate or a person</th></>}
+              {module === "migrate" && <><th>Readable</th><th>Can move to</th></>}
+              <th>Last checked</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const s = cell(r);
+              const dash = pending(r) ? <span className="muted small">checking…</span> : err(s) || <span className="muted">–</span>;
+              const ok = s && !s.error;
+              return (
+                <tr key={r.id}>
+                  <td>
+                    <b>{r.name}</b>
+                    {r.kind === "project" ? <span className="tag" title="Generated by GP Studio">GP Studio pipeline</span> : r.repo?.added ? <span className="tag info-tag">added</span> : null}
+                    <div className="muted small repo-dir" title={r.dir}>{r.dir}</div>
+                  </td>
+                  <td>{title(available, "ci", r.ci) || <span className="muted">none found</span>}</td>
+                  {module === "assess" && (ok ? <>
+                    <td><span className={`res ${LEVEL_CLASS[s!.level ?? 0]}`}>{s!.level_title}</span></td>
+                    <td><b>{s!.score}</b><span className="muted small"> / 100</span></td>
+                    <td>{s!.coverage}%</td>
+                  </> : <><td>{dash}</td><td /><td /></>)}
+                  {module === "modernize" && (ok ? <>
+                    <td><b>{s!.score}</b><span className="muted small"> / 100</span></td>
+                    <td>{s!.fixes ? <><b>{s!.fixes}</b> fix{s!.fixes === 1 ? "" : "es"} <span className="muted small">in {s!.files} file{s!.files === 1 ? "" : "s"}</span></> : <span className="muted">none</span>}</td>
+                    <td>{s!.skipped ? s!.skipped : <span className="muted">none</span>}</td>
+                  </> : <><td>{dash}</td><td /><td /></>)}
+                  {module === "migrate" && <>
+                    <td>{ok ? `${s!.coverage}%` : dash}</td>
+                    <td className="small">{ci.filter((m) => m.id !== r.ci).map((m) => <span key={m.id} className="chip">{m.title}</span>)}</td>
+                  </>}
+                  <td className="muted small">{s ? when(s.at) : ""}</td>
+                  <td className="row-actions">
+                    <button className="primary" onClick={() => open(r)} disabled={busy}>{COPY[module].action}</button>
+                    {r.kind === "repo" && r.repo?.added && onReposChanged && (
+                      <button className="link" onClick={() => api.removeRepo(r.id).then(onReposChanged, () => onReposChanged())} title="Stop listing this folder (the folder itself is not touched)">Remove</button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <p className="muted small">Checking only reads files: nothing is run, sent or changed. Results are kept in this browser tab.</p>
     </section>
   );
 }

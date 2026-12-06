@@ -1077,3 +1077,42 @@ func TestGeneratedScriptsShellcheck(t *testing.T) {
 		t.Errorf("shellcheck: %v\n%s", err, out)
 	}
 }
+
+// Status reports the template set of the last apply and the generated files
+// changed or deleted by hand since, for the Generate page.
+func TestProjectStatus(t *testing.T) {
+	cfg, err := os.ReadFile(filepath.Join(casesDir, "gha-java-ecs", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	files, err := generate(t, string(cfg)).WithSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.Apply(root, files, false); err != nil {
+		t.Fatal(err)
+	}
+	c := catalog(t)
+	p := engine.SavedProject{Dir: root}
+	c.Status(&p)
+	if p.TemplateSet != c.TemplateSet || p.Outdated || len(p.Edited)+len(p.Missing) != 0 {
+		t.Fatalf("fresh: %+v", p)
+	}
+	lock, _, _ := engine.ReadLock(root)
+	var gen []string
+	for f := range lock.Files {
+		gen = append(gen, f)
+	}
+	sort.Strings(gen)
+	if err := os.WriteFile(filepath.Join(root, gen[0]), []byte("changed by hand\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, gen[1])); err != nil {
+		t.Fatal(err)
+	}
+	c.Status(&p)
+	if len(p.Edited) != 1 || p.Edited[0] != gen[0] || len(p.Missing) != 1 || p.Missing[0] != gen[1] {
+		t.Fatalf("after edits: edited %v missing %v", p.Edited, p.Missing)
+	}
+}

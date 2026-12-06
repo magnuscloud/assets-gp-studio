@@ -149,8 +149,14 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
 `--port 0` any free port.
 
 - **Layout:** four equally important modules. The start page shows a card
-  for each (Generate, Assess, Modernize, Migrate) with its purpose and main
-  action, then **My pipelines** and **Repositories**. The top bar has **Home**
+  for each (Generate, Assess, Modernize, Migrate); each opens the module's own
+  page (`#/generate`, `#/assess`, `#/modernize`, `#/migrate`). **Generate**
+  lists your pipelines with CI system, language, cloud, deploy target,
+  template set (and whether an update is available) and files edited by hand,
+  with **+ New pipeline**. **Assess**, **Modernize** and **Migrate** list your
+  repositories and pipelines with level, score and coverage; fixes Modernize
+  can make; or the current CI system and where it can move; each with
+  **+ Add repository**. Checking only reads files. The top bar has **Home**
   (the start page), **Supported** (what this version supports and what comes
   next, by CI system, language, cloud, registry and deploy target, read from
   the template catalog), **Settings** (starting settings, the Assess control
@@ -160,7 +166,7 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   first), **Assess**, **Modernize** and **Migrate**. Back, Forward and
   reload work; the address names the open project. See
   `docs/design/ui-redesign.md`.
-- **Repositories** (start page): repositories with pipelines GP
+- **Repositories** (Assess, Modernize and Migrate pages): repositories with pipelines GP
   Studio did not generate: folders in the output folder that are git
   repositories or have a pipeline (or the `--dir` folder itself), plus folders
   added with **+ Add repository** (type the folder's full path, or `~/...`)
