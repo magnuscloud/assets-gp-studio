@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/magnuscloud/secureflow/internal/brand"
+	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 )
 
 // Plan builds the CI-neutral pipeline model from a resolved config.

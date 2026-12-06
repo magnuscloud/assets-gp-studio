@@ -11,7 +11,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/magnuscloud/secureflow/internal/brand"
+	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 )
 
 // File is one generated file.

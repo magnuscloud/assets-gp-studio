@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/magnuscloud/secureflow/internal/brand"
+	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 )
 
 // Saved project settings: each project keeps its settings in

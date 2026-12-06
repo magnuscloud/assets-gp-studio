@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/magnuscloud/secureflow/cli"
+	"github.com/magnuscloud/assets-gp-studio/cli"
 )
 
 func main() {

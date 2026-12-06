@@ -22,8 +22,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/magnuscloud/secureflow/engine"
-	"github.com/magnuscloud/secureflow/internal/brand"
+	"github.com/magnuscloud/assets-gp-studio/engine"
+	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 )
 
 // TokenHeader carries the one-time token on API requests. A custom header

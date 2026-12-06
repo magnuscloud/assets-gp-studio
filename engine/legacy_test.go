@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/magnuscloud/secureflow/engine"
+	"github.com/magnuscloud/assets-gp-studio/engine"
 )
 
 // Projects saved before the rename to GP Studio keep opening, and the files

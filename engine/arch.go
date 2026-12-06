@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/magnuscloud/secureflow/internal/brand"
+	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 )
 
 // ArchitectureText draws the planned pipeline for a terminal. It is built

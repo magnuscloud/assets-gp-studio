@@ -13,9 +13,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/secureflow/engine"
-	"github.com/magnuscloud/secureflow/internal/brand"
-	"github.com/magnuscloud/secureflow/templates"
+	"github.com/magnuscloud/assets-gp-studio/engine"
+	"github.com/magnuscloud/assets-gp-studio/internal/brand"
+	"github.com/magnuscloud/assets-gp-studio/templates"
 )
 
 // Execute runs the CLI and returns the process exit code.

@@ -15,9 +15,9 @@ import (
 	"syscall/js"
 	"time"
 
-	"github.com/magnuscloud/secureflow/engine"
-	"github.com/magnuscloud/secureflow/internal/brand"
-	"github.com/magnuscloud/secureflow/templates"
+	"github.com/magnuscloud/assets-gp-studio/engine"
+	"github.com/magnuscloud/assets-gp-studio/internal/brand"
+	"github.com/magnuscloud/assets-gp-studio/templates"
 )
 
 var cat *engine.Catalog

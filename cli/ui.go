@@ -16,11 +16,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/secureflow/engine"
-	"github.com/magnuscloud/secureflow/internal/brand"
-	"github.com/magnuscloud/secureflow/server"
-	"github.com/magnuscloud/secureflow/templates"
-	"github.com/magnuscloud/secureflow/web"
+	"github.com/magnuscloud/assets-gp-studio/engine"
+	"github.com/magnuscloud/assets-gp-studio/internal/brand"
+	"github.com/magnuscloud/assets-gp-studio/server"
+	"github.com/magnuscloud/assets-gp-studio/templates"
+	"github.com/magnuscloud/assets-gp-studio/web"
 )
 
 func newUI() *cobra.Command {

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/magnuscloud/secureflow/engine"
-	"github.com/magnuscloud/secureflow/templates"
+	"github.com/magnuscloud/assets-gp-studio/engine"
+	"github.com/magnuscloud/assets-gp-studio/templates"
 )
 
 const goodConfig = `{"config":{"project":{"name":"demo-app"},"ci":{"system":"github-actions","repository":"example-org/demo-app"},"language":{"id":"node"},"cloud":{"provider":"aws","region":"ap-south-1"}}}`

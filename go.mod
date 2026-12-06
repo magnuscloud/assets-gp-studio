@@ -1,4 +1,4 @@
-module github.com/magnuscloud/secureflow
+module github.com/magnuscloud/assets-gp-studio
 
 go 1.24.7
 

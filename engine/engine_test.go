@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/magnuscloud/secureflow/engine"
-	"github.com/magnuscloud/secureflow/templates"
+	"github.com/magnuscloud/assets-gp-studio/engine"
+	"github.com/magnuscloud/assets-gp-studio/templates"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
