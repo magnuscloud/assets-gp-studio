@@ -93,8 +93,8 @@ func azureOnly(sel Selection) error {
 	if sel.CI.ID != "github-actions" {
 		probs = append(probs, Problem{"cloud.provider", fmt.Sprintf("Azure works with GitHub Actions only so far; %s comes next (see %s roadmap)", sel.CI.Title, brand.Name)})
 	}
-	if sel.Deploy != nil && sel.Deploy.ID != NoModule && sel.Deploy.ID != "kubernetes" {
-		probs = append(probs, Problem{"deploy.target", "on Azure, AKS with GitOps (kubernetes) is the first deploy target; " + sel.Deploy.Title + " is AWS only so far"})
+	if sel.Deploy != nil && sel.Deploy.ID != NoModule && sel.Deploy.ID != "kubernetes" && sel.Deploy.ID != "container-apps" {
+		probs = append(probs, Problem{"deploy.target", "on Azure, deploy to AKS with GitOps (kubernetes) or Azure Container Apps; " + sel.Deploy.Title + " is AWS only so far"})
 	}
 	if len(probs) > 0 {
 		return &ConfigError{probs}

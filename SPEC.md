@@ -563,6 +563,14 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Assess learns Azure federated logins (the token request, `--username "$AZURE_CLIENT_ID"`, identities exported to later steps).
 - Azure is refused with GitLab CI, Azure DevOps and Jenkins, and for other deploy targets, until they are built. Golden cases `gha-go-aks-argocd`, `gha-java-azure-acr`. **To verify on a real tenant:** Cosign reading the federated token for Key Vault, and ACR ABAC conditions.
 
+### 2026-12-06: Azure Container Apps deploy target on GitHub Actions (template set 0.25.0)
+
+- New deploy module `container-apps` (needs `acr` and signing; GitHub Actions only for now). Per environment, the variable `GPSTUDIO_CONTAINER_APP` holds the app's resource ID, so no subscription is chosen at sign-in. `deploy.container` names the container whose image changes (default: project name).
+- The deploy job signs in as the environment's managed identity, runs `az containerapp update --image <ref>@sha256:...` (a new revision), waits up to 10 minutes for the revision to be Provisioned and Healthy, then checks the app's latest ready revision is that one with that image, then smoke tests. Apps must use single revision mode (the script refuses multiple mode), so traffic stays on the old revision until the new one is ready.
+- Deploy identities: Container Apps Contributor on their one app; the later ones also Repository Reader on the release repository, to verify. The app pulls with its own managed identity (Repository Reader on the candidate repository for the first environment, the release repository after). No registry passwords.
+- Fixed in the same change: Azure `NEXT_STEPS.md` pointed to `aws-permissions.md` and showed the Harbor robot-account note for ACR; `azure-permissions.md` named the tenant variable as the CI client ID when the tenant was blank.
+- Golden case `gha-node-container-apps`. **To verify on a real tenant:** revision health states for apps that scale to zero, and the az CLI's `containerapp` commands in the pinned image without the extension.
+
 ### 2026-12-06: Modernize replaces stored cloud keys with OIDC and adds update bots
 
 - GP-CR-01: long-lived AWS keys in GitHub Actions, GitLab CI and Jenkins pipelines become an OIDC role login; the role ARN comes from the CI variable `GPSTUDIO_AWS_ROLE_ARN` (never the repository) and the change set's notes give the trust policy the team's IaC creates. Azure Pipelines gets guidance (OIDC service connection is a setting). Accepted trade-off: a job that also runs for pull requests now holds `id-token: write`; the role must trust only the default branch.

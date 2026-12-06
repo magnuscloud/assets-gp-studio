@@ -132,6 +132,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			cd.Handler = orDefault(str("deploy.handler"), lambdaHandlers[sel.Language.Runtime])
 		}
 		cd.ToolRefs = map[string]string{"awscli": img("awscli"), "jq": img("jq")}
+		if azure {
+			cd.ToolRefs = map[string]string{"azcli": img("azcli")}
+		}
 	}
 	cd.Input, cd.Noun, cd.Example, cd.RefVar, cd.What = "image", "release image", "<registry>/"+p.Repository+"@sha256:<digest>", ev("IMAGE_REF"), "image"
 	zip := p.Zip
@@ -203,6 +206,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	// always (it changes the service); GitOps only to verify signatures.
 	needsRole := func(verify bool) bool { return !gitops || verify }
 	lambdaVar := ev("LAMBDA_FUNCTION")
+	appVar := ev("CONTAINER_APP")
 	ec2Var := ev("EC2_TARGET_TAG")
 	ltVar, asgVar := ev("LAUNCH_TEMPLATE"), ev("ASG_NAME")
 	siteBucketVar, cdnVar := ev("SITE_BUCKET"), ev("CLOUDFRONT_DISTRIBUTION")
@@ -256,7 +260,10 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				loginName = "Log in to AWS as the " + title + " deploy role (OIDC; release pull only, to verify the signature)"
 			}
 			if azure {
-				loginName = "Log in to Azure as the " + title + " deploy identity (OIDC; release pull only, to verify the signature)"
+				loginName = "Log in to Azure as the " + title + " deploy identity (OIDC, no stored secrets)"
+				if gitops {
+					loginName = "Log in to Azure as the " + title + " deploy identity (OIDC; release pull only, to verify the signature)"
+				}
 			} else {
 				j.Env = append([]EnvVar{{Name: "AWS_REGION", Value: region}}, j.Env...)
 			}
@@ -274,6 +281,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 		case sel.Deploy.ID == "static-site":
 			j.Env = append(j.Env, EnvVar{Name: siteBucketVar, Var: siteBucketVar}, EnvVar{Name: cdnVar, Var: cdnVar})
+		case sel.Deploy.ID == "container-apps":
+			j.Env = append(j.Env, EnvVar{Name: appVar, Var: appVar})
 		case !gitops:
 			j.Env = append(j.Env, EnvVar{Name: clusterVar, Var: clusterVar}, EnvVar{Name: serviceVar, Var: serviceVar})
 		}
@@ -376,6 +385,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		} else if sel.Deploy.ID == "lambda-image" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to AWS Lambda (image by digest)", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("lambda-image-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
+		} else if sel.Deploy.ID == "container-apps" {
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure Container Apps (new revision, image by digest)", Kind: StepRun, Tool: "azcli",
+				Run: `sh ` + script("containerapp-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
 		} else if sel.Deploy.ID == "static-site" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Publish the site to S3 and refresh CloudFront", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("site-deploy.sh") + ` "$` + cd.RefVar + `"`})
@@ -575,6 +587,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			vars = append(vars,
 				Variable{ltVar, "Name of the " + e.title + " launch template; each deploy adds a version with the new AMI."},
 				Variable{asgVar, "Name of the " + e.title + " Auto Scaling group (it must already exist); each deploy refreshes its instances."})
+		} else if sel.Deploy.ID == "container-apps" {
+			vars = append(vars, Variable{appVar, "Resource ID of the " + e.title + " Container App (it must already exist, in single revision mode), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.App/containerApps/<name>."})
 		} else if sel.Deploy.ID == "ec2" {
 			vars = append(vars, Variable{ec2Var, "Tag of the " + e.title + " instances, as key=value (e.g. app=" + p.Project + "-" + e.name + "); every running instance with it gets the release."})
 		} else if !gitops {
@@ -594,6 +608,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				what = "service (its load balancer)"
 			} else if sel.Deploy.ID == "static-site" {
 				what = "site (its CloudFront or S3 website address)"
+			} else if sel.Deploy.ID == "container-apps" {
+				what = "app (its ingress or custom domain)"
 			}
 			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " " + what + ", e.g. https://" + host + "; the runner must be able to reach it."})
 		}
@@ -657,6 +673,18 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 			if verify {
 				perms = append(perms, "S3 read of "+cd.PackagePrefix+"/* in "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+" (release, to verify the signature; cross-account if needed)")
+			}
+		} else if sel.Deploy.ID == "container-apps" {
+			repo := p.Repository + "-candidate"
+			if verify {
+				repo = p.Repository
+			}
+			perms = []string{
+				"Container Apps: read and update the " + e.title + " app only (Container Apps Contributor, scoped to that app), which creates revisions",
+				"no role on the registry for deploying: the app pulls " + repo + " with its own managed identity (see below)",
+			}
+			if verify {
+				perms = append(perms, "Container Registry Repository Reader on repository "+p.Repository+" only (ABAC condition) in "+p.RegistryHost+", to verify the signature")
 			}
 		} else if gitops && azure {
 			perms = []string{"Container Registry Repository Reader on repository " + p.Repository + " only (ABAC condition) in " + p.RegistryHost + ", to verify the signature", "no cluster access: " + cd.GitOpsTitle + " deploys"}

@@ -1,15 +1,15 @@
 {
   "config_sha256": "1667a8974f6ac97516decf9695c1f15b29943910fdb3a0cb70dd5b3b0d731399",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "cca85b1270559aced4c5308f60c86f5373d380a8105e618cf324a60bf590bdf9",
-    ".gpstudio/NEXT_STEPS.md": "03c276b2ba9bfdf309886c322ce47cfcbeee255de01149278cefe714318b423f",
-    ".gpstudio/architecture.md": "7721e413223fa8b4aec8580f0db2fe8e8b68a1a8fa70a4c084b0cf05c9a94405",
-    ".gpstudio/aws-permissions.md": "35967dfa112d95da2512961cc4200c53b32d3707ac102eaa277663f28bc1094c",
+    ".gitlab/gpstudio-ci.yml": "cd28f0842726c607e6c31bbf87382743cd7b817ff1cf3ef3df3a9a38b56ce254",
+    ".gpstudio/NEXT_STEPS.md": "4baff2687f7601abaedb413781ee4d7cff0b8c785e24f1f49036f43e215891d3",
+    ".gpstudio/architecture.md": "6116ddc4f88ef8b5d731bcf29a360ae0f9feb975343d79fa125b6ac96d42d7ec",
+    ".gpstudio/aws-permissions.md": "c6fde12718acd6ac80fff1de2e2d9b76b9e9d8bdd2842ce17237ad7b784827a4",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "fcfbbd3b314c40a13f9f7c80eb22f9f4d131c65d589813701213552c3c5cc465",
-    ".gpstudio/deploy/smoke-test.sh": "f2c25486e97972a5ca417d1cd93fba9c24fccc66ec1851c83b78bdc75101a815",
-    ".gpstudio/policy.yaml": "5ba1f9cb76773e261b9ca3d162145076714b46e240be9afcd8253c7419ccc345",
-    "Dockerfile": "d4755bec909c9cebd10146d7f0f59da0cda661b5f1e943d3575113036fb891d0"
+    ".gpstudio/deploy/ecs-deploy.sh": "4e026d23252336c63b7d5f2ae8dfad0f2c0b71f46139bbdf1a60698145e1c22c",
+    ".gpstudio/deploy/smoke-test.sh": "b241a49ca214b8397d97891dc4e912227069e345890377ec0668390b56eec01c",
+    ".gpstudio/policy.yaml": "a2c99a8ae7c9730722c9d359f574a9de02227977bceefbc1e70bc241f26836b8",
+    "Dockerfile": "f82b875c0275f80390081ad11f5135ccf2e66bb5d58476f0ecd16a47712e48ad"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "node-pnpm@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.24.0"
+  "template_set": "0.25.0"
 }

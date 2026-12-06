@@ -15,7 +15,7 @@ secret or certificate exists anywhere.
 
 | Resource | Needed for | Value the pipeline uses |
 |---|---|---|
-| Managed identity for CI (`ci-push`) | [[ if $acr ]]push to ACR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Key Vault[[ end ]] | repository variable `[[ index .P.Variables 0 | varName ]]` (client ID) |
+| Managed identity for CI (`ci-push`) | [[ if $acr ]]push to ACR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Key Vault[[ end ]] | repository variable `[[ .Brand.VarPrefix ]]_AZURE_CI_CLIENT_ID` (client ID) |
 [[- if $acr ]]
 [[- if .P.CD ]]
 | Azure Container Registry `[[ .P.RegistryHost ]]`, repositories `[[ .Repository ]]-candidate` and `[[ .Repository ]]` | candidates, deployed to [[ .P.CD.First.Title ]]; released images, deployed to [[ .P.CD.LaterTitles "and" ]] | the name, written into the workflow |
@@ -28,7 +28,11 @@ secret or certificate exists anywhere.
 [[- end ]]
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
+[[- if $gitops ]]
 | [[ .Title ]]: existing AKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; managed identity `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the GitHub environment `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- else ]]
+| [[ .Title ]]: existing Container App (single revision mode) with a managed identity that pulls from the registry; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if .Variables ]]variables of the GitHub environment `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- end ]]
 [[- end ]]
 [[- end ]]
 [[- if not .Cloud.tenant_id ]]
@@ -79,9 +83,9 @@ Without ABAC, a role on the registry covers every repository in it.
 - CI identity: **Container Registry Repository Writer**, condition: repository
   name is `[[ .Repository ]]`[[ if .P.CD ]] or `[[ .Repository ]]-candidate`[[ end ]].
 
-Pull-only identities (deploy identities, AKS kubelet identities) get
+Pull-only identities ([[ if $gitops ]]deploy identities, AKS kubelet identities[[ else if .P.CD ]]the later deploy identities, to verify, and each Container App's own identity[[ else ]]any identity that runs the image[[ end ]]) get
 **Container Registry Repository Reader** with the same kind of condition, on
-`[[ .Repository ]]` only ([[ if .P.CD ]]the [[ .P.CD.First.Title ]] cluster: `[[ .Repository ]]-candidate`[[ end ]]).
+`[[ .Repository ]]` only ([[ if .P.CD ]]the [[ .P.CD.First.Title ]] [[ if $gitops ]]cluster[[ else ]]app[[ end ]]: `[[ .Repository ]]-candidate`[[ end ]]).
 Keep the registry's admin user off. Turn on soft delete and, if your SKU
 allows, retention for untagged manifests; give `[[ .Repository ]]-candidate` a purge
 task for images older than 30 days.
@@ -111,4 +115,27 @@ identity here has cluster access. Give each cluster's **kubelet identity**
 Container Registry Repository Reader on the repository it runs
 ([[ .P.CD.First.Title ]]: `[[ .Repository ]]-candidate`; [[ .P.CD.LaterTitles "and" ]]: `[[ .Repository ]]`), as above.
 See `[[ .Brand.Dir ]]/kubernetes-setup.md` for the Git side.
+[[- end ]]
+[[- if and .P.CD (eq .P.CD.Target.ID "container-apps") ]]
+
+## Container Apps
+
+Each environment's app exists already, made by your IaC, with:
+
+- **Single revision mode**, so traffic moves to a new revision once it is
+  ready and stays on the old one if the new one never becomes healthy.
+- A container named `[[ .P.CD.Container ]]`. Deploys change only its image (by digest);
+  tell the IaC to ignore that image, or its next run rolls the release back.
+- A **managed identity** set as the registry identity for `[[ .P.RegistryHost ]]`
+  (`az containerapp registry set --identity`), with Container Registry
+  Repository Reader on `[[ .Repository ]]-candidate` ([[ .P.CD.First.Title ]]) or `[[ .Repository ]]`
+  ([[ .P.CD.LaterTitles "and" ]]), as above. No registry passwords.
+- Health probes (readiness at least) on the container, so "healthy" means
+  the app answers, not only that it started.
+
+Give each deploy identity **Container Apps Contributor** on its one app
+(scope: the app's resource ID), not on the resource group or subscription.
+If your organisation prefers a custom role: `Microsoft.App/containerApps/read`,
+`Microsoft.App/containerApps/write`, `Microsoft.App/containerApps/revisions/read`
+and `Microsoft.App/managedEnvironments/join/action` on the app's environment.
 [[- end ]]

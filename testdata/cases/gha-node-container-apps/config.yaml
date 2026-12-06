@@ -1,0 +1,19 @@
+# Node service on GitHub Actions, published to Azure Container Registry,
+# signed with a Key Vault key, deployed to Azure Container Apps (DEV from CI,
+# INT and PROD from CD). Tenant left blank: set as a repository variable.
+# Fake example data only: no real organisation, tenant or repository.
+project:
+  name: billing-web
+ci:
+  system: github-actions
+  repository: example-org/billing-web
+language:
+  id: node
+cloud:
+  provider: azure
+  key_vault: example-signing-kv
+registry:
+  type: acr
+  name: exampleapps
+deploy:
+  target: container-apps

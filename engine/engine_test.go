@@ -786,7 +786,7 @@ func TestDeployIdentitiesAreSeparated(t *testing.T) {
 }
 
 // deployCases are the golden cases with a deploy target.
-var deployCases = []string{"gha-java-ecs", "gha-node-ecs-mirror", "gha-java-k8s-argocd", "gha-node-k8s-flux", "gha-java-k8s-four-envs", "gha-node-ecs-three-custom"}
+var deployCases = []string{"gha-java-ecs", "gha-node-ecs-mirror", "gha-java-k8s-argocd", "gha-node-k8s-flux", "gha-java-k8s-four-envs", "gha-node-ecs-three-custom", "gha-go-aks-argocd", "gha-node-container-apps"}
 
 // A deploy target needs what CD relies on: ECR and signing. Kubernetes
 // settings that would write outside the manifests folder are refused.

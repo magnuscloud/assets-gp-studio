@@ -1,0 +1,28 @@
+id: container-apps
+kind: deploy
+version: 0.1.0
+title: Azure Container Apps (new revision)
+# Images come from Azure Container Registry, pulled by the app's own managed
+# identity; CD verifies the signature before every environment after the
+# first. The apps and their environments already exist; deploys only change
+# the image (docs/design/azure.md).
+requires_registry: acr
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/containerapp-deploy.sh"
+    template: containerapp-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+
+features:
+  - {card: Deployment, text: "Azure Container Apps: new revision with the image by digest, wait until it is provisioned, healthy and serving, then smoke test", tool: azcli}
+
+tips:
+  - title: Let your IaC own the Container App, not its image.
+    text: >-
+      Each deploy creates a revision with a new image. Tell the
+      infrastructure code to ignore the container's image (for Terraform,
+      ignore_changes on template[0].container[0].image), or its next run
+      rolls the release back.

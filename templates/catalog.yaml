@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.24.0
+template_set: 0.25.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -37,6 +37,7 @@ modules:
     ec2: deploy/ec2
     ec2-asg: deploy/ec2-asg
     static-site: deploy/static-site
+    container-apps: deploy/container-apps
 
 # Files every pipeline gets, independent of the chosen modules.
 files:
@@ -182,7 +183,10 @@ roadmap:
     id: static-site
   - text: "Azure on GitLab CI, Azure DevOps and Jenkins"
     section: cloud
-  - text: "Azure Container Apps, Functions, App Service and VM Scale Sets"
+  - text: "Azure Container Apps"
+    section: deploy
+    id: container-apps
+  - text: "Azure Functions, App Service and VM Scale Sets"
     section: deploy
   - text: "Google Cloud (Artifact Registry, GKE, Cloud Run)"
     section: cloud
