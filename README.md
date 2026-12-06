@@ -17,6 +17,15 @@ leaves your machine.
 > Lambda also from container images; EC2 Auto Scaling from AMIs baked in CI),
 > plus static sites on S3 and CloudFront.
 
+## Download a release
+
+Each `v*` tag publishes binaries for Windows, Linux and macOS (amd64 and arm64)
+on the repository's Releases page, with `SHA256SUMS` (`sha256sum -c SHA256SUMS`).
+`gpstudio version --check` says whether a newer release exists. It is the only
+command that contacts anything, and only when you run it. It sends nothing about
+you or your projects. While the repository is private it needs a token in
+`GH_TOKEN` or `GITHUB_TOKEN`. To release, push a tag such as `v0.23.0`.
+
 ## Get the code
 
 You need [Go](https://go.dev/dl/) 1.24 or later and Git. Node.js 18+ is only

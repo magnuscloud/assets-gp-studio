@@ -21,6 +21,9 @@ const (
 	// DefaultPort is where the local UI listens unless --port says otherwise,
 	// so the address stays the same between runs.
 	DefaultPort = 8000
+	// Repository is where releases are published (GitHub Releases), for
+	// `version --check` (owner decision 2026-12-06).
+	Repository = "magnuscloud/assets-gp-studio"
 )
 
 // Earlier names, read (never written) so projects made before a rename keep

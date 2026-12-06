@@ -144,7 +144,7 @@ Do step 1 and 2 first and show the owner generated output before building the UI
 1. Confirm Go vs Python.
 2. **DECIDED (2026-12-06, owner):** name GP Studio. Conflict checks and naming-rule approval still pending.
 3. Which CI systems and languages the first clients use (drives template order).
-4. Where the repo will live (approved GitHub Enterprise?) and how releases will be distributed.
+4. Where the repo will live (approved GitHub Enterprise?). **Distribution DECIDED (2026-12-06, owner):** GitHub Releases of this repository, opt-in update check.
 5. Which scanners to standardize on (e.g. Semgrep vs CodeQL for SAST, Trivy vs Grype for images).
 6. **DECIDED (2026-12-05, owner):** GP Studio generates no Terraform or other infrastructure code. See the decisions log.
 7. **DECIDED (2026-12-06, owner, recommended defaults adopted):** Candidate stage details: candidate repository separate from the release repository (e.g. `<name>-candidate`, or an Artifactory `-candidate` repo); dev smoke test = HTTP health-check URL with an optional test command; CD starts automatically after CI promotes, with GitHub environment approvals before INT and before PROD.
@@ -539,3 +539,9 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 
 - The same command and API now fix the other three CI systems (design `docs/design/assess.md` section 8.1): publish and deploy only from the default branch (GitLab `rules`, Azure `condition`, Jenkins `when { branch }`), one deploy at a time (GitLab `resource_group`, Jenkins `disableConcurrentBuilds()`; Azure's exclusive lock stays a setting), scanners that fail the build again, untrusted values read from the environment instead of pasted into scripts, Azure checkouts that do not keep the token, and missing scans as GitLab `.pre` jobs with pinned images. GitHub Actions gains the script-injection fix (expressions moved to `env:`).
 - Score on the fixtures after Modernize: gitlab-team 48 to 55, azure-team 38 to 80, jenkins-team 27 to 62.
+
+### 2026-12-06: releases and update check (milestone F; open question 4, distribution, decided)
+
+- **Owner decision (2026-12-06):** publish releases as GitHub Releases of this repository, with an opt-in update check.
+- `.github/workflows/release.yml`: on a `vX.Y.Z` tag, tests, then `scripts/release-build.sh` builds static binaries (CGO off, `-trimpath`, version stamped into `brand.Version`) for Linux, macOS and Windows on amd64 and arm64, as `.tar.gz`/`.zip` with `SHA256SUMS`; the publish job (only `contents: write`) creates the release with `gh`. No signing yet (no release key is set up).
+- `gpstudio version [--check]`: `--check` asks the GitHub API for the latest release of `brand.Repository` and says whether it is newer; it sends only a fixed User-Agent (and `GH_TOKEN`/`GITHUB_TOKEN` when set, needed while the repository is private), downloads nothing and never runs by itself.
