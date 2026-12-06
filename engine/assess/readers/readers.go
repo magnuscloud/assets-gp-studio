@@ -3,6 +3,7 @@
 package readers
 
 import (
+	_ "github.com/magnuscloud/assets-gp-studio/engine/assess/azure"  // Azure Pipelines
 	_ "github.com/magnuscloud/assets-gp-studio/engine/assess/github" // GitHub Actions
 	_ "github.com/magnuscloud/assets-gp-studio/engine/assess/gitlab" // GitLab CI/CD
 )

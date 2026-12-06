@@ -1,0 +1,3 @@
+FROM mcr.microsoft.com/openjdk/jdk:21-ubuntu@sha256:1111111111111111111111111111111111111111111111111111111111111111
+USER app
+COPY target/app.jar /app.jar
