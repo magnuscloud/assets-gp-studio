@@ -104,7 +104,7 @@ const serverApi = {
   projects: () => call<{ projects: SavedProject[] }>("GET", "/api/projects").then((r) => r.projects),
   /** recovered: the project had no settings file; modules were read from its lock file. */
   load: (name: string) => call<{ config: Config; recovered?: boolean }>("POST", "/api/load", { name }),
-  /** original: as for apply. A new or renamed project is refused if its name is taken. */
+  /** original: as for apply. A new or renamed project is refused if its name is taken; a renamed one is moved, not copied. */
   save: (config: Config, original: string) => call<SaveResult>("POST", "/api/save", { config, original }),
   /** Moves a project out of the list; returns an id for restore. */
   remove: (name: string) => call<{ id: string; moved_to: string }>("POST", "/api/delete", { name }),
@@ -184,6 +184,11 @@ const browserApi: typeof serverApi = {
     }
     localStorage.setItem(STORE_PREFIX + name, JSON.stringify(config));
     localStorage.setItem(STAMP_PREFIX + name, new Date().toISOString());
+    if (original && original !== name) {
+      // Renamed: move the project, as the local edition moves its folder.
+      localStorage.removeItem(STORE_PREFIX + original);
+      localStorage.removeItem(STAMP_PREFIX + original);
+    }
     const p = await wasmApi.preview(config);
     return { ok: true, problems: p.ok ? [] : (p.problems ?? []), file: "this browser's local storage" };
   },

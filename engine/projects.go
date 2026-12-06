@@ -257,6 +257,34 @@ func DeleteProject(root, name string) (string, error) {
 	return id, nil
 }
 
+// RenameProject moves the folder of project from to the name to, with its
+// generated files, so a project renamed in the UI is not left behind under
+// its old name. It does nothing when from is empty, equals to, or is not a
+// project folder (for example a new project). The new folder must not
+// exist yet, or be empty.
+func RenameProject(root, from, to string) error {
+	if from == "" || from == to {
+		return nil
+	}
+	src, err := ProjectDirFor(root, from)
+	if err != nil || !HoldsProject(src) {
+		return nil
+	}
+	dst, err := ProjectDirFor(root, to)
+	if err != nil {
+		return err
+	}
+	if entries, err := os.ReadDir(dst); err == nil {
+		if len(entries) > 0 {
+			return fmt.Errorf("cannot rename %s to %s: the folder %s is not empty", from, to, dst)
+		}
+		if err := os.Remove(dst); err != nil {
+			return err
+		}
+	}
+	return os.Rename(src, dst)
+}
+
 // RestoreProject moves a deleted project back, unless a project with the
 // same name has been created since.
 func RestoreProject(root, id string) (string, error) {

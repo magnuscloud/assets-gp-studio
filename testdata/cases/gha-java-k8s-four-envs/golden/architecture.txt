@@ -1,4 +1,4 @@
-GP Studio architecture: ledger-api                                         template set 0.9.0
+GP Studio architecture: ledger-api                                         template set 0.10.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Java (Maven) · java 21
      runs on: pull requests and pushes to main; publishes only from main
@@ -119,4 +119,4 @@ Deploy environments (variables are set on each, not in the repository)
    prod  CD, required reviewers, role deploy-prod, branch gpstudio-deploy/prod
          GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_BASE_URL, GPSTUDIO_DEPLOY_APP_CLIENT_ID
 ────────────────────────────────────────────────────────────────────────────
-Files: 13 generated, 9 user-owned (created once, never overwritten)
+Files: 13 generated, 10 user-owned (created once, never overwritten)

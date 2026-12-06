@@ -38,7 +38,7 @@ func newRoot(in io.Reader, out io.Writer) *cobra.Command {
 	}
 	root.SetIn(in)
 	root.SetOut(out)
-	root.AddCommand(newInit(), newUI())
+	root.AddCommand(newInit(), newUpgrade(), newValidate(), newUI())
 	return root
 }
 
@@ -147,11 +147,16 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 		fmt.Fprintln(out, "Stopped. Nothing was written.")
 		return nil
 	}
-	applied, err := engine.Apply(o.dir, files, o.force)
+	return apply(out, o.dir, files, o.force)
+}
+
+// apply writes the files and prints what changed.
+func apply(out io.Writer, dir string, files []engine.File, overwriteEdited bool) error {
+	applied, err := engine.Apply(dir, files, overwriteEdited)
 	if err != nil {
 		return err
 	}
-	msg := fmt.Sprintf("Wrote %d files", len(applied.Written))
+	msg := "Wrote " + plural(len(applied.Written), "file")
 	if n := len(applied.Removed); n > 0 {
 		msg += fmt.Sprintf(", removed %d", n)
 	}

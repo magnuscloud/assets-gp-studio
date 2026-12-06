@@ -497,3 +497,43 @@ func TestDeleteAndRestoreProject(t *testing.T) {
 		t.Fatal("deleted in single-folder mode")
 	}
 }
+
+func TestRenameMovesTheProjectFolder(t *testing.T) {
+	dir := t.TempDir()
+	s, h := newTestServer(t, dir)
+	s.WritePerProject()
+	tok := withToken(s.Token())
+	approved := strings.TrimSuffix(goodConfig, "}") + `,"architecture_approved":true}`
+	if w := do(h, s, "POST", "/api/apply", approved, tok); !strings.Contains(w.Body.String(), `"ok":true`) {
+		t.Fatalf("apply: %s", w.Body)
+	}
+	renamed := strings.Replace(goodConfig, `"demo-app"`, `"demo-renamed"`, 1)
+	if renamed == goodConfig {
+		t.Fatal("test config has no demo-app name")
+	}
+	if w := do(h, s, "POST", "/api/save", withOriginal(renamed, "demo-app"), tok); !strings.Contains(w.Body.String(), `"ok":true`) {
+		t.Fatalf("save renamed: %s", w.Body)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "demo-app")); !os.IsNotExist(err) {
+		t.Fatalf("old project folder left behind: %v", err)
+	}
+	// The generated files moved with the settings.
+	for _, f := range []string{"gpstudio.yaml", ".gpstudio/lock", ".github/workflows/gpstudio-ci.yml"} {
+		if _, err := os.Stat(filepath.Join(dir, "demo-renamed", filepath.FromSlash(f))); err != nil {
+			t.Errorf("%s not in the renamed folder: %v", f, err)
+		}
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "demo-renamed", "gpstudio.yaml"))
+	if !strings.Contains(string(b), "demo-renamed") {
+		t.Fatalf("settings not saved under the new name: %s", b)
+	}
+	// Saving again under the new name (auto-save) keeps working.
+	if w := do(h, s, "POST", "/api/save", withOriginal(renamed, "demo-renamed"), tok); !strings.Contains(w.Body.String(), `"ok":true`) {
+		t.Fatalf("save after rename: %s", w.Body)
+	}
+	// A new project whose original is unknown is simply created.
+	other := strings.Replace(goodConfig, `"demo-app"`, `"third-app"`, 1)
+	if w := do(h, s, "POST", "/api/save", withOriginal(other, "never-saved"), tok); !strings.Contains(w.Body.String(), `"ok":true`) {
+		t.Fatalf("save new: %s", w.Body)
+	}
+}

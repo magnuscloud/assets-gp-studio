@@ -438,6 +438,10 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, applyResponse{OK: false, Problems: p})
 		return
 	}
+	if err := s.rename(req.Original, res.Pipeline.Project); err != nil {
+		writeErr(w, http.StatusConflict, err.Error())
+		return
+	}
 	applied, err := engine.Apply(dir, files, req.OverwriteEdited)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
@@ -556,6 +560,16 @@ func (s *Server) nameTaken(name, original, dir string) []engine.Problem {
 	return []engine.Problem{engine.NameTaken(name)}
 }
 
+// rename moves the folder of a project renamed in the UI (opened as
+// original, now saved as name) to its new name, so saving does not leave a
+// copy under the old name. Only with per-project folders.
+func (s *Server) rename(original, name string) error {
+	if !s.perProject {
+		return nil
+	}
+	return engine.RenameProject(s.dir, original, name)
+}
+
 func (s *Server) save(w http.ResponseWriter, r *http.Request) {
 	req, ok := s.readConfigRequest(w, r)
 	if !ok {
@@ -576,6 +590,10 @@ func (s *Server) save(w http.ResponseWriter, r *http.Request) {
 	}
 	if p := s.nameTaken(name, req.Original, dir); p != nil {
 		writeJSON(w, http.StatusOK, saveResponse{OK: false, Problems: p})
+		return
+	}
+	if err := s.rename(req.Original, name); err != nil {
+		writeErr(w, http.StatusConflict, err.Error())
 		return
 	}
 	problems, err := s.cat.SaveSettings(dir, cfg)

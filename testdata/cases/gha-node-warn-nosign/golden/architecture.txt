@@ -1,4 +1,4 @@
-GP Studio architecture: legacy-portal                                      template set 0.9.0
+GP Studio architecture: legacy-portal                                      template set 0.10.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -41,4 +41,4 @@ CD   none: no deploy target chosen. With one, CD verifies the signature by diges
 ! SAST is disabled.
 ! Image signing is disabled: CD cannot verify image origin.
 ────────────────────────────────────────────────────────────────────────────
-Files: 6 generated, 1 user-owned (created once, never overwritten)
+Files: 6 generated, 2 user-owned (created once, never overwritten)

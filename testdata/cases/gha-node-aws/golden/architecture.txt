@@ -1,4 +1,4 @@
-GP Studio architecture: orders-web                                         template set 0.9.0
+GP Studio architecture: orders-web                                         template set 0.10.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 22
      runs on: pull requests and pushes to release; publishes only from release
@@ -44,4 +44,4 @@ CI variables to set (not secrets)
 
 CD   none: no deploy target chosen. With one, CD verifies the signature by digest, then deploys.
 ────────────────────────────────────────────────────────────────────────────
-Files: 8 generated, 1 user-owned (created once, never overwritten)
+Files: 8 generated, 2 user-owned (created once, never overwritten)

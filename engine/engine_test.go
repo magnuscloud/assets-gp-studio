@@ -844,7 +844,7 @@ func TestGitOpsDeploy(t *testing.T) {
 		seeds := 0
 		for _, f := range r.Files {
 			inManifests := strings.HasPrefix(f.Path, p.CD.ManifestsDir+"/")
-			if inManifests != f.Seed && !strings.HasSuffix(f.Path, "trivyignore.yaml") {
+			if inManifests != f.Seed && !strings.HasSuffix(f.Path, "trivyignore.yaml") && f.Path != ".github/dependabot.yml" {
 				t.Errorf("%s: %s seed=%v, in manifests folder=%v", cs, f.Path, f.Seed, inManifests)
 			}
 			if inManifests {

@@ -50,6 +50,18 @@ committed to this repo). Review and adapt them there, then copy them into the
 project's repo. Use `--dir` to write somewhere else. To re-generate later from
 the saved settings: `gpstudio init --dir output/<project name>`.
 
+After updating GP Studio, `gpstudio upgrade <project name>` regenerates a
+project with the new templates: it shows the template and module versions the
+files were made with and the new ones, a diff of every change, and writes
+only after you confirm. `gpstudio validate <project name>` checks a project
+without writing anything; `gpstudio validate --dir <repo>` checks the copy in
+the project's repo (it needs `gpstudio.yaml` there, or `--config`). It reports
+invalid settings, generated files that are missing, out of date or changed by
+hand, gates made non-blocking or scanners removed in edited workflows, and in
+every workflow actions not pinned by commit SHA, missing `permissions:` and
+`pull_request_target`. It exits with status 1 on errors (`--strict`: on
+warnings too) and prints JSON with `--json`, so it can run in CI.
+
 Or use the local web UI (same engine, same output):
 
 ```bash
@@ -167,7 +179,7 @@ See `testdata/cases/gha-java-harbor-mirror` for the full generated output.
 | Path | Purpose |
 |---|---|
 | `engine/` | Schema validation, pipeline model, rendering, diff, guarded writes |
-| `cli/` | Thin command-line front end (`init`, `ui`) |
+| `cli/` | Thin command-line front end (`init`, `upgrade`, `validate`, `ui`) |
 | `cmd/gpstudio-node/`, `gpstudio.cjs` | Same code as WebAssembly under Node.js, for machines that block unsigned programs |
 | `server/` | Local HTTP server for the UI: 127.0.0.1 only, token, same-origin, guarded writes |
 | `web/` | React UI source; built output in `web/dist` is embedded in the binary |

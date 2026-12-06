@@ -112,7 +112,7 @@ export default function App() {
   // Every change is saved automatically, shortly after typing stops, once
   // the project has been saved under its name. A new project is first saved
   // by Next or Save (so half-typed names do not create folders), and a
-  // renamed project by Save (which saves it under the new name).
+  // renamed project by Save (which moves it to the new name).
   const name = config.project?.name ?? "";
   const autoSave = view === "settings" && dirty && current !== "" && name === current;
   const latest = useRef(config);
@@ -391,7 +391,7 @@ export default function App() {
     : autoState === "saving" || (autoSave && dirty)
     ? <span className="muted">Saving…</span>
     : dirty && current !== "" && name !== current
-    ? <span className="unsaved">● Project renamed · press Save to save it as {name || "…"}</span>
+    ? <span className="unsaved">● Project renamed · press Save to rename it to {name || "…"}</span>
     : dirty
     ? <span className="unsaved">● Not saved yet · press Next or Save to create the project</span>
     : saved

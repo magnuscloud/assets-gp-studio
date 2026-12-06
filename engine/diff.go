@@ -50,10 +50,17 @@ func (c Change) Pending(overwriteEdited bool) bool {
 	return false
 }
 
-// previousLock reads the lock file the last run wrote under root: the
-// generated (non-seed) files and their hashes. ok is false when there is
-// none, for example before the first apply.
-func previousLock(root string) (files map[string]string, ok bool, err error) {
+// Lock is what the lock file of the last run records.
+type Lock struct {
+	Generator   string            `json:"generator"`
+	TemplateSet string            `json:"template_set"`
+	Modules     map[string]string `json:"modules"` // section: id@version
+	Files       map[string]string `json:"files"`   // generated (non-seed) file: sha256
+}
+
+// ReadLock reads the lock file the last run wrote under root. ok is false
+// when there is none, for example before the first apply.
+func ReadLock(root string) (lock *Lock, ok bool, err error) {
 	b, err := readFirst(root, LockPath, legacyLockPath)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil
@@ -61,11 +68,18 @@ func previousLock(root string) (files map[string]string, ok bool, err error) {
 	if err != nil {
 		return nil, false, err
 	}
-	var lock struct {
-		Files map[string]string `json:"files"`
-	}
-	if err := json.Unmarshal(b, &lock); err != nil {
+	lock = &Lock{}
+	if err := json.Unmarshal(b, lock); err != nil {
 		return nil, false, fmt.Errorf("%s: %w", LockPath, err)
+	}
+	return lock, true, nil
+}
+
+// previousLock returns the generated files and hashes the last run recorded.
+func previousLock(root string) (files map[string]string, ok bool, err error) {
+	lock, ok, err := ReadLock(root)
+	if !ok {
+		return nil, ok, err
 	}
 	return lock.Files, true, nil
 }

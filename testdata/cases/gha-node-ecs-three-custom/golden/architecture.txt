@@ -1,4 +1,4 @@
-GP Studio architecture: catalog-web                                        template set 0.9.0
+GP Studio architecture: catalog-web                                        template set 0.10.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -99,4 +99,4 @@ Deploy environments (variables are set on each, not in the repository)
    live  CD, required reviewers, role deploy-live
          GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_ECS_CLUSTER, GPSTUDIO_ECS_SERVICE, GPSTUDIO_BASE_URL
 ────────────────────────────────────────────────────────────────────────────
-Files: 11 generated, 1 user-owned (created once, never overwritten)
+Files: 11 generated, 2 user-owned (created once, never overwritten)

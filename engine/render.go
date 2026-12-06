@@ -344,9 +344,10 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 			}
 			return strings.Join(lines, "\n")
 		},
-		"join":  strings.Join,
-		"fail":  func(msg string) (string, error) { return "", fmt.Errorf("%s", msg) },
-		"upper": strings.ToUpper,
+		"join":    strings.Join,
+		"pathDir": path.Dir,
+		"fail":    func(msg string) (string, error) { return "", fmt.Errorf("%s", msg) },
+		"upper":   strings.ToUpper,
 		// quote renders a YAML double-quoted string.
 		"quote": func(v any) string { b, _ := json.Marshal(fmt.Sprint(v)); return string(b) },
 		"perm":  func(s string) string { k, v, _ := strings.Cut(s, ":"); return k + ": " + v },

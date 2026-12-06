@@ -1,0 +1,17 @@
+# Update PRs for this repository's own pins: the workflow actions (pinned by
+# commit SHA) and Go modules. The UI's npm packages are left out: web/dist is
+# committed and must be rebuilt with them. Pins inside the templates
+# (templates/tools.yaml) are updated by hand; see the comments there.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly

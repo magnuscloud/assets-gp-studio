@@ -9,6 +9,12 @@
         "your-org/orders-api"
       ]
     },
+    "dependabot": {
+      "title": "Dependabot updates",
+      "description": "Adds .github/dependabot.yml for weekly update PRs to the pinned actions, base images and dependencies. Created once, then yours to edit.",
+      "type": "boolean",
+      "default": true
+    },
     "runner": {
       "title": "Runner label",
       "type": "string",

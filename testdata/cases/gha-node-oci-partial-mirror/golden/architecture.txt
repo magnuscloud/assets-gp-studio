@@ -1,4 +1,4 @@
-GP Studio architecture: search-ui                                          template set 0.9.0
+GP Studio architecture: search-ui                                          template set 0.10.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -48,4 +48,4 @@ CD   none: no deploy target chosen. With one, CD verifies the signature by diges
 ! Pulled from the public internet, not a mirror: gcr.io (distroless-node24); ghcr.io (gitleaks).
 ! Image signing is disabled: CD cannot verify image origin.
 ────────────────────────────────────────────────────────────────────────────
-Files: 6 generated, 1 user-owned (created once, never overwritten)
+Files: 6 generated, 2 user-owned (created once, never overwritten)

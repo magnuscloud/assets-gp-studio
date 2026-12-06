@@ -1,0 +1,31 @@
+# Dependabot keeps the pins of this pipeline current with weekly update PRs.
+# Created once and then yours: edit it freely (re-runs leave it alone), or turn
+# off ci.dependabot in gpstudio.yaml before the first run to skip it.
+# Scanner images inside `docker run` steps are not seen by Dependabot:
+# `gpstudio upgrade` brings their new pins with each template set.
+version: 2
+updates:
+  # GitHub Actions, pinned by commit SHA with the release tag in a comment.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+  # Base images are pulled through your mirror, which Dependabot cannot reach
+  # without credentials. To get base-image updates, add the mirror under
+  # `registries:` (https://docs.github.com/code-security/dependabot) and enable:
+  # - package-ecosystem: docker
+  #   directory: /
+  #   schedule:
+  #     interval: weekly
+  # Application dependencies. Minor and patch updates come as one PR.
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

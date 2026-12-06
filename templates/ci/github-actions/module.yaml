@@ -1,6 +1,6 @@
 id: github-actions
 kind: ci
-version: 0.8.0
+version: 0.9.0
 title: GitHub Actions
 files:
   - path: ".github/workflows/{{command}}-ci.yml"
@@ -11,6 +11,11 @@ files:
     template: cd.yml.tmpl
     comment: "#"
     when: pipeline.cd
+  # Dependabot for actions, base images and dependencies; the team's file.
+  - path: ".github/dependabot.yml"
+    template: dependabot.yml.tmpl
+    seed: true
+    when: ci.dependabot
 # How this CI system proves its identity to clouds (OIDC). The cloud module
 # turns this into a trust policy limited to one repo and the default branch.
 oidc:
