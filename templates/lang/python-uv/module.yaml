@@ -29,7 +29,8 @@ toolchain:
 # The project's environment goes outside the checkout (so later scans do not
 # read the installed packages); --locked fails when uv.lock is out of date.
 build:
-  - export UV_PROJECT_ENVIRONMENT="$(mktemp -d)/venv"
+  - UV_PROJECT_ENVIRONMENT="$(mktemp -d)/venv"
+  - export UV_PROJECT_ENVIRONMENT
   - uv sync --locked
   - uv run --locked pytest
 manifests: [uv.lock]

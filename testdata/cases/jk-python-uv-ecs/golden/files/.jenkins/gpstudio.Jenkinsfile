@@ -73,7 +73,8 @@ pipeline {
             ''')
             sh(label: 'Build and unit test', script: '''#!/bin/bash
             set -eo pipefail
-            export UV_PROJECT_ENVIRONMENT="$(mktemp -d)/venv"
+            UV_PROJECT_ENVIRONMENT="$(mktemp -d)/venv"
+            export UV_PROJECT_ENVIRONMENT
             uv sync --locked
             uv run --locked pytest
             ''')
