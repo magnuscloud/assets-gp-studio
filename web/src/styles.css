@@ -383,3 +383,16 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .ev-text { color: var(--fail); }
 .back-link { display: inline-block; margin: 0 0 10px; }
 @media (max-width: 1000px) { .assess-grid { flex-direction: column; } .assess-side { flex: none; width: 100%; } }
+
+/* Modernize */
+.assess-files { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; margin: -4px 0 12px; }
+.file-pick label.link { cursor: pointer; color: var(--accent); text-decoration: underline; }
+.fix-list li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.fix-list li:last-child { border-bottom: 0; }
+.mod-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.mod-files button { padding: 4px 10px; }
+.mod-files button.cur { border-color: var(--accent); background: var(--add); }
+.diff-view .d-a { background: var(--add); }
+.diff-view .d-d { background: var(--fail-bg); }
+.diff-view .d-h { background: var(--cloud); color: #1e3a8a; }
+.modernize .savebar { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }

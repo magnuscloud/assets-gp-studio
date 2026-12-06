@@ -142,7 +142,13 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   coverage, what blocks the next level, scores by category, every gap with
   its file and line, and HTML, Markdown or SARIF export; **Start golden path
   from this** opens Generate with the settings Assess suggests. A saved
-  project's own Assess tab assesses its generated files.
+  project's own Assess tab assesses its generated files. Load a client
+  profile or an exceptions file (YAML) on the screen; they are used for that
+  page only and never stored. **Fix in place (Modernize)** previews fixes as
+  one change set: choose which controls to fix, review each file's diff, tick
+  that you reviewed it, then apply (only for folders inside the output folder;
+  for folders named on the command line it shows the `gpstudio modernize
+  --apply` command). Files GP Studio generated are never touched.
   **Start golden path** opens Generate with the settings detected in it. The
   browser never sends a folder path, and nothing in those folders is written.
 - **Start page (My pipelines):** every project in the output folder, newest

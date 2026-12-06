@@ -21,7 +21,8 @@ export const SECONDARY: Secondary[] = [
     id: "modernize",
     title: "Modernize",
     text: "Fix the gaps Assess finds in place, one reviewed patch at a time, or adopt the golden path by generating it alongside your pipeline.",
-    status: "Comes after Assess.",
+    status: "Open it from a repository's Assess screen, or a saved pipeline's Modernize tab. Also in the command line.",
+    cli: "gpstudio modernize --dir <repository>",
   },
   {
     id: "migrate",

@@ -1,11 +1,32 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { api, BROWSER_EDITION, type AssessFinding, type AssessReport, type Config } from "./api";
+import { api, BROWSER_EDITION, type AssessFinding, type AssessReport, type Config, type LoadedFile } from "./api";
 
 interface Props {
   repoId: string; // an id from /api/repos or /api/assess/repos; never a path
   name: string;
   /** Start a golden-path pipeline from the report's suggested settings (absent for a GP Studio project). */
   onStart?: (settings: Config, name: string) => void;
+  /** Open Modernize for this repository. */
+  onModernize?: () => void;
+  /** A client profile and an exceptions file, loaded by the person; kept in the page, sent as text. */
+  profile?: LoadedFile;
+  exceptions?: LoadedFile;
+  onProfile: (f?: LoadedFile) => void;
+  onExceptions: (f?: LoadedFile) => void;
+}
+
+/** Reads a file the person picked (YAML text); nothing is uploaded anywhere but the local server. */
+function FilePick({ label, file, onPick }: { label: string; file?: LoadedFile; onPick: (f?: LoadedFile) => void }) {
+  return (
+    <span className="file-pick">
+      <span className="muted small">{label}:</span> {file ? <code title={file.name}>{file.name}</code> : <span className="small">{label === "Profile" ? "standard" : "none"}</span>}{" "}
+      <label className="link small">
+        {file ? "change" : "load…"}
+        <input type="file" accept=".yaml,.yml,text/yaml" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) onPick({ name: f.name, text: await f.text() }); e.target.value = ""; }} />
+      </label>
+      {file && <> <button className="link small" onClick={() => onPick(undefined)}>clear</button></>}
+    </span>
+  );
 }
 
 const RESULT_CLASS: Record<string, string> = { fail: "r-fail", partial: "r-partial", unknown: "r-unknown", accepted: "r-accepted", pass: "r-pass", equivalent: "r-pass", "n/a": "r-na" };
@@ -35,7 +56,8 @@ function download(filename: string, content: string, type: string) {
  * with its file and line. Read only. Generate stays primary: the main action
  * starts a golden-path pipeline from the suggested settings.
  */
-export default function AssessView({ repoId, name, onStart }: Props) {
+export default function AssessView({ repoId, name, onStart, onModernize, profile, exceptions, onProfile, onExceptions }: Props) {
+  const opt = { profile: profile?.text, exceptions: exceptions?.text };
   const [report, setReport] = useState<AssessReport>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
@@ -48,12 +70,13 @@ export default function AssessView({ repoId, name, onStart }: Props) {
     let live = true;
     setLoading(true);
     setError(undefined);
-    api.assess(repoId)
+    api.assess(repoId, opt)
       .then((r) => live && setReport(r))
       .catch((e) => live && setError(String(e?.message ?? e)))
       .finally(() => live && setLoading(false));
     return () => { live = false; };
-  }, [repoId, tick]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repoId, tick, profile?.text, exceptions?.text]);
 
   const findings = useMemo(() => {
     const all = [...(report?.findings ?? [])].sort((a, b) => (ORDER[a.result] - ORDER[b.result]) || ((SEV[a.effective_severity] ?? 9) - (SEV[b.effective_severity] ?? 9)) || a.id.localeCompare(b.id));
@@ -74,12 +97,21 @@ export default function AssessView({ repoId, name, onStart }: Props) {
       </section>
     );
   }
-  if (error) return <section className="assess"><h2>Assess {name}</h2><div className="error" role="alert">{error}</div><button onClick={() => setTick((t) => t + 1)}>Try again</button></section>;
+  if (error) {
+    return (
+      <section className="assess">
+        <h2>Assess {name}</h2>
+        <div className="error" role="alert">{error}</div>
+        <p className="small"><FilePick label="Profile" file={profile} onPick={onProfile} /> <FilePick label="Exceptions" file={exceptions} onPick={onExceptions} /></p>
+        <button onClick={() => setTick((t) => t + 1)}>Try again</button>
+      </section>
+    );
+  }
   if (!report) return <section className="assess"><h2>Assess {name}</h2><p className="muted">{loading ? "Reading the pipeline files… nothing is run, sent or changed." : ""}</p></section>;
 
   const exportAs = async (format: "md" | "html" | "sarif") => {
     try {
-      const x = await api.assessExport(repoId, format);
+      const x = await api.assessExport(repoId, format, opt);
       download(x.filename, x.content, format === "html" ? "text/html" : format === "sarif" ? "application/json" : "text/markdown");
     } catch (e: any) {
       setError(String(e?.message ?? e));
@@ -109,6 +141,7 @@ export default function AssessView({ repoId, name, onStart }: Props) {
         {onStart && report.suggested_settings && (
           <button className="primary" onClick={() => onStart(report.suggested_settings!, name)} title="Open Generate with settings detected from this pipeline; your pipeline is not changed">Start golden path from this</button>
         )}
+        {onModernize && <button onClick={onModernize} title="Preview fixes for this pipeline as one reviewed change set">Fix in place (Modernize)</button>}
         <button onClick={() => setTick((t) => t + 1)} disabled={loading}>{loading ? "Assessing…" : "Re-assess"}</button>
         <span className="muted small">Export:</span>
         <button className="link" onClick={() => exportAs("html")}>HTML</button>
@@ -116,10 +149,16 @@ export default function AssessView({ repoId, name, onStart }: Props) {
         <button className="link" onClick={() => exportAs("sarif")}>SARIF</button>
       </div>
 
+      <div className="assess-files">
+        <FilePick label="Profile" file={profile} onPick={onProfile} />
+        <FilePick label="Exceptions" file={exceptions} onPick={onExceptions} />
+        <span className="muted small">YAML files kept outside the tool; used for this page only, never stored.</span>
+      </div>
+
       {report.recommendation && (
         <div className="callout">
           <b>{report.recommendation === "adopt" ? "Recommended: adopt the golden path." : "Recommended: patch this pipeline in place."}</b> {report.recommendation_why}
-          {report.recommendation === "patch" && <> Patching comes with Modernize; until then the gaps below say what to change.</>}
+
         </div>
       )}
 
