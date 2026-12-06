@@ -59,7 +59,7 @@ export interface AssessReport {
 /** POST /api/modernize: a change set (gpstudio.modernize/v1) for one repository. */
 export interface ChangeSet {
   schema: string; repo: string; id: string;
-  files: { path: string; before_sha256: string; diff: string; fixes: { control: string; line?: number; summary: string }[] }[];
+  files: { path: string; before_sha256?: string; create?: boolean; diff: string; fixes: { control: string; line?: number; summary: string }[] }[];
   skipped: { control: string; title: string; kind: string; why: string }[]; notes?: string[];
   writable: boolean; score: number; written?: string[];
 }

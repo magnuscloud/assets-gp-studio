@@ -71,8 +71,8 @@ export default function ModernizeView({ repoId, name, dir, onAssess, onAdopt }: 
       setDone(r.written ?? []);
     } catch (e: any) {
       const msg = String(e?.message ?? e);
-      setError(/changed since the preview/i.test(msg) ? "A file changed since the preview. The preview was refreshed: review it again before applying." : msg);
-      if (/changed since the preview/i.test(msg)) await choose(new Set(chosen));
+      setError(/since the preview/i.test(msg) ? "A file changed since the preview. The preview was refreshed: review it again before applying." : msg);
+      if (/since the preview/i.test(msg)) await choose(new Set(chosen));
     } finally {
       setBusy(false);
     }
@@ -143,7 +143,7 @@ export default function ModernizeView({ repoId, name, dir, onAssess, onAdopt }: 
                 <ReviewApply
                   key={cs.id}
                   files={cs.files.map((x) => ({
-                    path: x.path, status: "update", diff: x.diff, count: `${x.fixes.length} fix${x.fixes.length === 1 ? "" : "es"}`,
+                    path: x.path, status: x.create ? "create" : "update", diff: x.diff, count: `${x.fixes.length} fix${x.fixes.length === 1 ? "" : "es"}`,
                     detail: <ul className="plain small">{x.fixes.map((fx, i) => <li key={i}><code>{fx.control}</code> {fx.line ? <span className="muted">line {fx.line}:</span> : null} {fx.summary}</li>)}</ul>,
                   }))}
                   intro={(cs.notes?.length ?? 0) > 0 && <div className="warnings">{cs.notes!.map((n, i) => <p key={i}>{n}</p>)}</div>}
