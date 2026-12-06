@@ -26,13 +26,13 @@ func run(t *testing.T, stdin string, args ...string) (string, error) {
 
 func TestDryRunWritesNothing(t *testing.T) {
 	dir := t.TempDir()
-	cfgPath := filepath.Join(t.TempDir(), "secureflow.yaml")
+	cfgPath := filepath.Join(t.TempDir(), "gpstudio.yaml")
 	os.WriteFile(cfgPath, []byte(cfg), 0o644)
 	out, err := run(t, "", "init", "-c", cfgPath, "-d", dir, "--dry-run")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"architecture: demo-app", "+ .github/workflows/secureflow-ci.yml", "Dry run: nothing was written."} {
+	for _, want := range []string{"architecture: demo-app", "+ .github/workflows/gpstudio-ci.yml", "Dry run: nothing was written."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q", want)
 		}
@@ -44,7 +44,7 @@ func TestDryRunWritesNothing(t *testing.T) {
 
 func TestDecliningArchitectureWritesNothing(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "secureflow.yaml"), []byte(cfg), 0o644)
+	os.WriteFile(filepath.Join(dir, "gpstudio.yaml"), []byte(cfg), 0o644)
 	out, err := run(t, "n\n", "init", "-d", dir)
 	if err != nil {
 		t.Fatal(err)
@@ -52,18 +52,18 @@ func TestDecliningArchitectureWritesNothing(t *testing.T) {
 	if !strings.Contains(out, "Nothing was written") {
 		t.Fatalf("unexpected output:\n%s", out)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".secureflow")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, ".gpstudio")); !os.IsNotExist(err) {
 		t.Fatal("files were written after declining")
 	}
 }
 
 func TestApplyThenUpToDate(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "secureflow.yaml"), []byte(cfg), 0o644)
+	os.WriteFile(filepath.Join(dir, "gpstudio.yaml"), []byte(cfg), 0o644)
 	if _, err := run(t, "", "init", "-d", dir, "--yes"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".github", "workflows", "secureflow-ci.yml")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, ".github", "workflows", "gpstudio-ci.yml")); err != nil {
 		t.Fatal(err)
 	}
 	out, err := run(t, "", "init", "-d", dir, "--yes")
@@ -80,7 +80,7 @@ func TestApplyThenUpToDate(t *testing.T) {
 func TestDefaultOutputDir(t *testing.T) {
 	cwd := t.TempDir()
 	t.Chdir(cwd)
-	cfgPath := filepath.Join(t.TempDir(), "secureflow.yaml")
+	cfgPath := filepath.Join(t.TempDir(), "gpstudio.yaml")
 	os.WriteFile(cfgPath, []byte(cfg), 0o644)
 	out, err := run(t, "", "init", "-c", cfgPath, "--dry-run")
 	if err != nil {
@@ -95,11 +95,11 @@ func TestDefaultOutputDir(t *testing.T) {
 	if _, err := run(t, "", "init", "-c", cfgPath, "--yes"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(cwd, "output", "demo-app", ".github", "workflows", "secureflow-ci.yml")); err != nil {
+	if _, err := os.Stat(filepath.Join(cwd, "output", "demo-app", ".github", "workflows", "gpstudio-ci.yml")); err != nil {
 		t.Fatal(err)
 	}
 	// The settings are saved too, so the UI lists the project and can edit it.
-	if _, err := os.Stat(filepath.Join(cwd, "output", "demo-app", "secureflow.yaml")); err != nil {
+	if _, err := os.Stat(filepath.Join(cwd, "output", "demo-app", "gpstudio.yaml")); err != nil {
 		t.Fatal("settings file not written:", err)
 	}
 	for _, p := range []string{".github", filepath.Join("output", ".github")} {

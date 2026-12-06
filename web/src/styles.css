@@ -205,3 +205,9 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .available dt { font-size: 12px; color: var(--muted); }
 .available dd { margin: 0; font-weight: 600; }
 .ver-chip { margin-left: 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; padding: 0 5px; border-radius: 8px; background: #eef0f3; color: var(--muted); white-space: nowrap; }
+
+/* Wordmark: Space Grotesk Bold (bundled), two-tone; gold only on navy. */
+.wordmark { font-family: "Space Grotesk", system-ui, sans-serif; font-weight: 700; font-size: 19px; letter-spacing: -0.01em; color: #fff; }
+.wordmark-2 { color: #e0b43a; }
+.tagline { font-size: 13px; color: #c9d1de; white-space: nowrap; }
+@media (max-width: 860px) { .tagline { display: none; } }

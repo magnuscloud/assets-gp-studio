@@ -1,0 +1,20 @@
+{
+  "config_sha256": "aaaec21da87b60324bcc1c8b3f99ce9d784ddf2f89c9fc5ac980bae73cedd093",
+  "files": {
+    ".github/workflows/gpstudio-ci.yml": "8f18b18cfef6890d85751a7030dcc7ea508088dcfb6acc44387fc26c349ae255",
+    ".gpstudio/NEXT_STEPS.md": "3e431dcc0ae99981a9a2d8182078b6dfbfdce790332a019e66a07fe049e2bdf2",
+    ".gpstudio/architecture.md": "a54d34c974e3c0bc7410e24d6f8a8ab8ff18b48f90c8e8b4bbf8112e63ed3e2b",
+    ".gpstudio/aws-permissions.md": "8fa636b1994a440c1215b3ea2a6f45021c448b036f5bfde0fe2e9af9612a2d4d",
+    ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
+    ".gpstudio/policy.yaml": "1303db3498a7ad6b22d3f7fb60bb777fe2c3ae10b86804d92d79d63e5d3d9c72",
+    "Dockerfile": "a640945e244636140e6cce350a0413d0d53c5be17722a2d4781588cde756dfcc"
+  },
+  "generator": "GP Studio",
+  "modules": {
+    "ci": "github-actions@0.3.0",
+    "cloud": "aws@0.3.0",
+    "language": "node@0.1.0",
+    "registry": "harbor@0.1.0"
+  },
+  "template_set": "0.4.0"
+}

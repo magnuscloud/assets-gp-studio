@@ -1,7 +1,7 @@
 // API client. Every call carries the one-time token from the launch link.
 import { saveZip, wasmApi } from "./wasm";
-const TOKEN_KEY = "secureflow-token";
-export const TOKEN_HEADER = "X-SecureFlow-Token";
+const TOKEN_KEY = "gpstudio-token";
+export const TOKEN_HEADER = "X-GPStudio-Token";
 
 let token: string | null = null;
 
@@ -45,7 +45,7 @@ export interface Detection {
 export interface AvailableSection { section: string; title: string; modules: { id: string; title: string }[] }
 export interface FeatureCard { title: string; items: { text: string; tool?: string; version?: string }[] }
 export interface Tip { title: string; text: string }
-export interface Info { name: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string; available?: AvailableSection[]; features?: FeatureCard[]; tips?: Tip[]; steps?: Tip[]; coming_next?: { text: string }[] }
+export interface Info { name: string; tagline?: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string; available?: AvailableSection[]; features?: FeatureCard[]; tips?: Tip[]; steps?: Tip[]; coming_next?: { text: string }[] }
 
 export interface Gate { Stage: string; Tool: string; Rule: string; Enforce: boolean }
 export interface Step { ID: string; Name: string; Kind: string; Tool: string; ToolVersion: string; Gate: Gate | null; PublishOnly: boolean }
@@ -70,7 +70,7 @@ export interface Pipeline {
 }
 
 export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep"; seed: boolean; content: string; diff?: string }
-export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; pipeline?: Pipeline; dir?: string; files?: FileView[] }
+export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; pipeline?: Pipeline; dir?: string; files?: FileView[]; notes?: string[] }
 export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; dir: string }
 export interface SavedProject { name: string; dir: string; summary?: string; updated?: string; no_settings?: boolean }
 /** ok=false: nothing saved, problems say why. ok=true: saved; problems must still be fixed before generating. */
@@ -98,10 +98,27 @@ const serverApi = {
 };
 
 /** Browser edition: settings are kept in this browser's local storage. */
-const STORE_PREFIX = "secureflow.project.";
-const DEFAULTS_KEY = "secureflow.defaults";
-const STAMP_PREFIX = "secureflow.updated.";
-const DELETED_PREFIX = "secureflow.deleted.";
+const STORE_PREFIX = "gpstudio.project.";
+const DEFAULTS_KEY = "gpstudio.defaults";
+const STAMP_PREFIX = "gpstudio.updated.";
+const DELETED_PREFIX = "gpstudio.deleted.";
+
+/** Moves projects saved under the tool's earlier name (SecureFlow) to the current keys, once. */
+function migrateLegacyStorage() {
+  if (!__WASM__) return;
+  const OLD = "secureflow.";
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (!k.startsWith(OLD)) continue;
+      const next = "gpstudio." + k.slice(OLD.length);
+      if (localStorage.getItem(next) === null) localStorage.setItem(next, localStorage.getItem(k) ?? "");
+      localStorage.removeItem(k);
+    }
+  } catch {
+    // storage unavailable: nothing to move
+  }
+}
+migrateLegacyStorage();
 const SELECTORS: [string, string][] = [["ci", "system"], ["language", "id"], ["cloud", "provider"], ["registry", "type"]];
 const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 

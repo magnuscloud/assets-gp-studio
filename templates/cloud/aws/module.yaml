@@ -1,9 +1,9 @@
 id: aws
 kind: cloud
-version: 0.2.0
+version: 0.3.0
 title: Amazon Web Services
 files:
-  # SecureFlow generates no infrastructure code: the AWS resources come from
+  # GP Studio generates no infrastructure code: the AWS resources come from
   # the IaC that owns the accounts. This page lists what that code must provide.
   - path: "{{dir}}/aws-permissions.md"
     template: permissions.md.tmpl

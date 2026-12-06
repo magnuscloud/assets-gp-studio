@@ -168,7 +168,7 @@ func TestApplyNeedsApprovalAndWritesInsideRepo(t *testing.T) {
 	if w.Code != 200 || !r.OK || len(r.Written) == 0 {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	for _, p := range append(r.Written, "secureflow.yaml") {
+	for _, p := range append(r.Written, "gpstudio.yaml") {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
 			t.Errorf("%s not written: %v", p, err)
 		}
@@ -194,7 +194,7 @@ func TestApplyPerProject(t *testing.T) {
 	if w.Code != 200 || !r.OK || r.Dir != filepath.Join(dir, "demo-app") {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "demo-app", ".github", "workflows", "secureflow-ci.yml")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "demo-app", ".github", "workflows", "gpstudio-ci.yml")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".github")); !os.IsNotExist(err) {
@@ -263,7 +263,7 @@ func TestSaveListLoadSettings(t *testing.T) {
 	if w.Code != 200 || !sr.OK || len(sr.Problems) == 0 {
 		t.Fatalf("save partial: %d %s", w.Code, w.Body)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "orders-api", "secureflow.yaml")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "orders-api", "gpstudio.yaml")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -342,7 +342,7 @@ func TestStartingSettings(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("save defaults: %d %s", w.Code, w.Body)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "secureflow-defaults.yaml")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "gpstudio-defaults.yaml")); err != nil {
 		t.Fatal(err)
 	}
 	if w := do(h, s, "GET", "/api/defaults", "", tok); !strings.Contains(w.Body.String(), "eu-west-1") {
@@ -354,7 +354,7 @@ func TestStartingSettings(t *testing.T) {
 	}
 	// An empty config clears them.
 	do(h, s, "POST", "/api/defaults", `{"config":{}}`, tok)
-	if _, err := os.Stat(filepath.Join(dir, "secureflow-defaults.yaml")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, "gpstudio-defaults.yaml")); err == nil {
 		t.Fatal("defaults not cleared")
 	}
 	// Without a per-project output folder they are not offered.
@@ -370,9 +370,9 @@ func TestOlderProjectsListedAndRecovered(t *testing.T) {
 	s.WritePerProject()
 	tok := withToken(s.Token())
 	// A folder generated without a settings file: only the lock file is there.
-	os.MkdirAll(filepath.Join(dir, "old-app", ".secureflow"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "old-app", ".gpstudio"), 0o755)
 	lock := `{"modules":{"ci":"github-actions@0.1.0","language":"node@0.1.0","cloud":"aws@0.1.0","registry":"ecr@0.1.0"}}`
-	os.WriteFile(filepath.Join(dir, "old-app", ".secureflow", "lock"), []byte(lock), 0o644)
+	os.WriteFile(filepath.Join(dir, "old-app", ".gpstudio", "lock"), []byte(lock), 0o644)
 
 	w := do(h, s, "GET", "/api/projects", "", tok)
 	if !strings.Contains(w.Body.String(), `"name":"old-app"`) || !strings.Contains(w.Body.String(), `"no_settings":true`) || !strings.Contains(w.Body.String(), "Node.js") {

@@ -14,7 +14,7 @@ func TestCheckRelPathRejectsUnsafe(t *testing.T) {
 			t.Errorf("%q accepted", p)
 		}
 	}
-	for _, p := range []string{"Dockerfile", ".github/workflows/ci.yml", ".secureflow/lock"} {
+	for _, p := range []string{"Dockerfile", ".github/workflows/ci.yml", ".gpstudio/lock"} {
 		if err := checkRelPath(p); err != nil {
 			t.Errorf("%q rejected: %v", p, err)
 		}

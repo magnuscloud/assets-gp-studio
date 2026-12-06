@@ -7,6 +7,7 @@ import Architecture from "./Architecture";
 import Files from "./Files";
 import CodeView from "./CodeView";
 import Home from "./Home";
+import Wordmark from "./Wordmark";
 import Review from "./Review";
 import { loadEngine } from "./wasm";
 import {
@@ -344,7 +345,7 @@ export default function App() {
   const canGo = (v: View) => v === "settings" || (v === "architecture" && !!preview?.ok) || ((v === "files" || v === "apply") && approved && !!preview?.ok);
 
   const d = info?.detection;
-  const where = BROWSER_EDITION ? "this browser" : info?.per_project ? `${d?.dir}/<project>/secureflow.yaml` : `${d?.dir}/secureflow.yaml`;
+  const where = BROWSER_EDITION ? "this browser" : info?.per_project ? `${d?.dir}/<project>/gpstudio.yaml` : `${d?.dir}/gpstudio.yaml`;
   const defaultsSummary = useMemo(() => {
     if (!defaults || !schema) return "";
     return Object.entries(SELECTORS)
@@ -373,8 +374,8 @@ export default function App() {
   if (!token) {
     return (
       <main className="center">
-        <h1>SecureFlow</h1>
-        <p>Open the link printed in the terminal by <code>secureflow ui</code>. It contains a one-time key that protects this local page.</p>
+        <h1>GP Studio</h1>
+        <p>Open the link printed in the terminal by <code>gpstudio ui</code>. It contains a one-time key that protects this local page.</p>
       </main>
     );
   }
@@ -382,7 +383,7 @@ export default function App() {
   if (!engineLoaded) {
     return (
       <main className="center">
-        <h1>SecureFlow</h1>
+        <h1>GP Studio</h1>
         {error ? <p className="bad">{error}</p> : <p>Loading the pipeline engine into this tab… {progress}</p>}
         <p className="muted small">It runs entirely in your browser. Nothing you enter is sent anywhere.</p>
       </main>
@@ -393,7 +394,8 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <button className="brand" onClick={goHome} title="Back to the start page">{info?.name ?? "SecureFlow"}</button>
+        <button className="brand" onClick={goHome} title="Back to the start page"><Wordmark name={info?.name ?? "GP Studio"} /></button>
+        {info?.tagline && <span className="tagline">{info.tagline}</span>}
         <span className="ver">v{info?.version} · templates {info?.template_set}</span>
         {view !== "home" && <span className="crumb">› {title}</span>}
         <span className="grow" />
@@ -425,7 +427,7 @@ export default function App() {
               </p>
             )}
             <Home
-              name={info?.name ?? "SecureFlow"}
+              name={info?.name ?? "GP Studio"}
               available={info?.available ?? []}
               features={info?.features ?? []}
               tips={info?.tips ?? []}
@@ -540,6 +542,12 @@ export default function App() {
 
         {view === "files" && preview?.files && (
           <>
+            {preview.notes && preview.notes.length > 0 && (
+              <div className="warnings" role="note">
+                <b>Left over from SecureFlow (this tool's earlier name):</b>
+                <ul>{preview.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+              </div>
+            )}
             <Files files={preview.files} />
             <div className="actions">
               <button onClick={() => setView("architecture")}>Back to architecture</button>
@@ -556,7 +564,7 @@ export default function App() {
                 {BROWSER_EDITION ? (
                   <p>
                     This downloads a ZIP with <b>{pending}</b> files. Unpack it into the root of your repository and review the changes with
-                    <code>git diff</code> before committing. If you already have an exceptions list (<code>.secureflow/trivyignore.yaml</code>), keep yours.
+                    <code>git diff</code> before committing. If you already have an exceptions list (<code>.gpstudio/trivyignore.yaml</code>), keep yours.
                   </p>
                 ) : (
                   <p>

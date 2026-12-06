@@ -1,4 +1,4 @@
-SecureFlow architecture: claims-api                                        template set 0.3.0
+GP Studio architecture: claims-api                                         template set 0.4.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Java (Maven) · java 21
      runs on: pull requests and pushes to main; publishes only from main
@@ -34,7 +34,7 @@ CI   GitHub Actions · Java (Maven) · java 21
 Output
    Container image  claims/claims-api in Harbor (harbor.example.com), referenced by digest
    SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
-   Signature        Cosign, key in AWS KMS (alias/secureflow-cosign), no public transparency log
+   Signature        Cosign, key in AWS KMS (alias/gpstudio-cosign), no public transparency log
 
 Image mirrors (digests unchanged)
    docker.io        -> harbor.example.com/dockerhub-proxy
@@ -44,20 +44,20 @@ Image mirrors (digests unchanged)
 Identities
    ci-push (AWS IAM role), used by: publish
      trust: OIDC: example-org/claims-api, branch main only
-     can:   kms:Sign, kms:GetPublicKey on alias/secureflow-cosign
+     can:   kms:Sign, kms:GetPublicKey on alias/gpstudio-cosign
 
 CI variables to set (not secrets)
-   SECUREFLOW_AWS_CI_ROLE_ARN
-   SECUREFLOW_REGISTRY_USERNAME
-   SECUREFLOW_MIRROR_USERNAME
+   GPSTUDIO_AWS_CI_ROLE_ARN
+   GPSTUDIO_REGISTRY_USERNAME
+   GPSTUDIO_MIRROR_USERNAME
 
-CI secrets to create (values never pass through SecureFlow)
-   SECUREFLOW_REGISTRY_PASSWORD
-   SECUREFLOW_MIRROR_PASSWORD
+CI secrets to create (values never pass through GP Studio)
+   GPSTUDIO_REGISTRY_PASSWORD
+   GPSTUDIO_MIRROR_PASSWORD
 
 CD   not generated yet (milestone B): deploys will verify the signature by digest.
 
-! Harbor login uses a long-lived robot account token (CI secret SECUREFLOW_REGISTRY_PASSWORD), not OIDC: limit it to push on claims/claims-api, set an expiry and rotate it.
+! Harbor login uses a long-lived robot account token (CI secret GPSTUDIO_REGISTRY_PASSWORD), not OIDC: limit it to push on claims/claims-api, set an expiry and rotate it.
 ! Mirror login needs CI secrets, which pull requests from forks do not get: fork PRs cannot pull through the mirror.
 ! Semgrep downloads the rule set p/default from semgrep.dev at run time; without internet access, set security.semgrep_config to rules kept in the repository.
 ! 8 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).

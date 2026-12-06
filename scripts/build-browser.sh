@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 (cd web && npm ci --no-audit --no-fund && npm run build:browser)
-GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o web/dist-browser/secureflow.wasm ./cmd/secureflow-wasm
+GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o web/dist-browser/gpstudio.wasm ./cmd/gpstudio-wasm
 loader="$(go env GOROOT)/lib/wasm/wasm_exec.js"
 [ -f "$loader" ] || loader="$(go env GOROOT)/misc/wasm/wasm_exec.js"
 cp "$loader" web/dist-browser/wasm_exec.js

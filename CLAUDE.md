@@ -1,4 +1,6 @@
-# SecureFlow
+# GP Studio
+
+GP Studio (Golden Path Studio), formerly SecureFlow. Tagline: "The golden path to secure delivery." The name lives in `internal/brand/brand.go`; the Go module path and repository keep the old name.
 
 Cross-platform CLI (plus optional local web UI) that generates secure CI/CD pipeline templates into an engineer's repo.
 

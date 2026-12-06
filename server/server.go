@@ -29,7 +29,7 @@ import (
 // TokenHeader carries the one-time token on API requests. A custom header
 // also forces a CORS preflight, which this server never approves, so other
 // websites open in the browser cannot call the API.
-const TokenHeader = "X-" + brand.Name + "-Token"
+const TokenHeader = "X-" + brand.ID + "-Token"
 
 const maxBody = 1 << 20 // 1 MiB
 
@@ -211,6 +211,7 @@ func (s *Server) static() http.Handler {
 
 type infoResponse struct {
 	Name        string                    `json:"name"`
+	Tagline     string                    `json:"tagline"`
 	Version     string                    `json:"version"`
 	TemplateSet string                    `json:"template_set"`
 	Detection   *engine.Detection         `json:"detection"`
@@ -259,7 +260,7 @@ func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, infoResponse{
-		Name: brand.Name, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d, PerProject: s.perProject, Available: available, Features: features, Tips: tips, Steps: steps, ComingNext: next,
+		Name: brand.Name, Tagline: brand.Tagline, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d, PerProject: s.perProject, Available: available, Features: features, Tips: tips, Steps: steps, ComingNext: next,
 		Privacy: "Runs only on this computer. No telemetry; no repository content or credentials leave this machine.",
 	})
 }
@@ -313,6 +314,7 @@ type previewResponse struct {
 	Pipeline     *engine.Pipeline `json:"pipeline,omitempty"`
 	Dir          string           `json:"dir,omitempty"` // folder the files would be written to
 	Files        []fileView       `json:"files,omitempty"`
+	Notes        []string         `json:"notes,omitempty"` // files left from the tool's earlier name
 }
 
 // generate runs the engine and adds the config file, so the CLI can
@@ -357,7 +359,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	out := previewResponse{OK: true, Architecture: res.ArchitectureText(), Pipeline: res.Pipeline, Dir: dir}
+	out := previewResponse{OK: true, Architecture: res.ArchitectureText(), Pipeline: res.Pipeline, Dir: dir, Notes: engine.LegacyNotes(dir)}
 	for i, c := range changes {
 		out.Files = append(out.Files, fileView{Path: c.Path, Status: c.Status, Seed: files[i].Seed, Content: string(files[i].Content), Diff: c.Diff})
 	}
@@ -420,7 +422,7 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 
 // --- Saved project settings ----------------------------------------------
 //
-// Settings are saved as <project folder>/secureflow.yaml. In per-project
+// Settings are saved as <project folder>/gpstudio.yaml. In per-project
 // mode the folder is <dir>/<project name>; otherwise it is <dir> itself.
 // The browser only ever sends a project name, which is validated and
 // resolved inside dir; it never sends a path.

@@ -1,4 +1,4 @@
-SecureFlow architecture: orders-web                                        template set 0.3.0
+GP Studio architecture: orders-web                                         template set 0.4.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 22
      runs on: pull requests and pushes to release; publishes only from release
@@ -32,15 +32,15 @@ CI   GitHub Actions · Node.js (npm) · node 22
 Output
    Container image  orders/web in Amazon ECR, referenced by digest
    SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
-   Signature        Cosign, key in AWS KMS (alias/secureflow-cosign), no public transparency log
+   Signature        Cosign, key in AWS KMS (alias/gpstudio-cosign), no public transparency log
 
 Identities
    ci-push (AWS IAM role), used by: publish
      trust: OIDC: example-org/orders-web, branch release only
-     can:   ecr:GetAuthorizationToken; ECR push to repository orders/web; kms:Sign, kms:GetPublicKey on alias/secureflow-cosign
+     can:   ecr:GetAuthorizationToken; ECR push to repository orders/web; kms:Sign, kms:GetPublicKey on alias/gpstudio-cosign
 
 CI variables to set (not secrets)
-   SECUREFLOW_AWS_CI_ROLE_ARN
+   GPSTUDIO_AWS_CI_ROLE_ARN
 
 CD   not generated yet (milestone B): deploys will verify the signature by digest.
 

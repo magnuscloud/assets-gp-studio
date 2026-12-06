@@ -2,7 +2,7 @@
   "properties": {
     "host": {
       "title": "Harbor host",
-      "description": "Host name, with port if not 443, e.g. harbor.example.com. Optional: if blank, the pipeline reads it from the SECUREFLOW_REGISTRY_HOST repository variable.",
+      "description": "Host name, with port if not 443, e.g. harbor.example.com. Optional: if blank, the pipeline reads it from the GPSTUDIO_REGISTRY_HOST repository variable.",
       "type": "string",
       "pattern": "^([a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?)?$",
       "examples": [
@@ -11,7 +11,7 @@
     },
     "repository": {
       "title": "Repository",
-      "description": "<project>/<name>. The Harbor project must exist. Optional: if blank, the pipeline reads it from the SECUREFLOW_REGISTRY_REPOSITORY repository variable.",
+      "description": "<project>/<name>. The Harbor project must exist. Optional: if blank, the pipeline reads it from the GPSTUDIO_REGISTRY_REPOSITORY repository variable.",
       "type": "string",
       "pattern": "^([a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)+)?$",
       "examples": [

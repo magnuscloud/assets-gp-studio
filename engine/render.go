@@ -112,6 +112,9 @@ func (r *Result) WithSettings() ([]File, error) {
 // LockPath is where the lock file is written.
 var LockPath = brand.Dir + "/lock"
 
+// legacyLockPath is the lock file written under the tool's earlier name.
+var legacyLockPath = brand.LegacyDir + "/lock"
+
 // lockFile records template versions and file hashes so `upgrade` and
 // `validate` can tell what was generated and whether it was edited.
 func lockFile(r *Result) (File, error) {

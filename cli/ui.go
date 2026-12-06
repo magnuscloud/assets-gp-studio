@@ -63,7 +63,7 @@ func newUI() *cobra.Command {
 
 // NewUIServer prepares the UI server for dir. An empty dir means the default
 // output folder, with each project in its own subfolder. It is shared by
-// `secureflow ui` and the Node.js launcher (secureflow.cjs).
+// `gpstudio ui` and the Node.js launcher (gpstudio.cjs).
 func NewUIServer(dir string) (*server.Server, string, error) {
 	perProject := dir == ""
 	if perProject {

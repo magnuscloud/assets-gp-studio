@@ -234,7 +234,7 @@ cloud: {provider: aws, region: ap-south-1}
 		"security.fail_on":      "high",
 		"security.mode":         "enforce",
 		"language.java_version": "21",
-		"cloud.kms_key_alias":   "alias/secureflow-cosign",
+		"cloud.kms_key_alias":   "alias/gpstudio-cosign",
 		"container.dockerfile":  "Dockerfile",
 	}
 	for path, want := range checks {

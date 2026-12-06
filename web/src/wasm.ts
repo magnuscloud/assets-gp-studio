@@ -6,7 +6,7 @@ import type { Config } from "./api";
 declare global {
   interface Window {
     Go: any;
-    secureflow?: Record<"info" | "schema" | "preview" | "zip", (json?: string) => string>;
+    gpstudio?: Record<"info" | "schema" | "preview" | "zip", (json?: string) => string>;
     claude?: { use: (name: string) => Promise<any> };
   }
 }
@@ -27,7 +27,7 @@ function loadScript(src: string): Promise<void> {
 export function loadEngine(onProgress: (received: number, total: number) => void): Promise<void> {
   ready ??= (async () => {
     await loadScript("./wasm_exec.js");
-    const res = await fetch("./secureflow.wasm");
+    const res = await fetch("./gpstudio.wasm");
     if (!res.ok || !res.body) throw new Error(`engine download failed (${res.status})`);
     const total = Number(res.headers.get("Content-Length")) || 0;
     const reader = res.body.getReader();
@@ -44,7 +44,7 @@ export function loadEngine(onProgress: (received: number, total: number) => void
     let off = 0;
     for (const c of chunks) { bytes.set(c, off); off += c.length; }
     const go = new window.Go();
-    const started = new Promise<void>((r) => window.addEventListener("secureflow-ready", () => r(), { once: true }));
+    const started = new Promise<void>((r) => window.addEventListener("gpstudio-ready", () => r(), { once: true }));
     const { instance } = await WebAssembly.instantiate(bytes, go.importObject);
     go.run(instance);
     await started;
@@ -53,7 +53,7 @@ export function loadEngine(onProgress: (received: number, total: number) => void
 }
 
 function call<T>(name: "info" | "schema" | "preview" | "zip", body?: unknown): T {
-  const out = JSON.parse(window.secureflow![name](body === undefined ? undefined : JSON.stringify(body)));
+  const out = JSON.parse(window.gpstudio![name](body === undefined ? undefined : JSON.stringify(body)));
   if (out && typeof out === "object" && "error" in out && Object.keys(out).length === 1) throw new Error(out.error);
   return out as T;
 }

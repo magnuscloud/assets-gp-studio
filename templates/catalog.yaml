@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.3.0
+template_set: 0.4.0
 
 # Modules are composed: one per section (ci, language, cloud, registry).
 modules:
@@ -66,14 +66,14 @@ features:
   - title: Quality gates
     items:
       - {text: "Fail or warn thresholds per scanner"}
-      - {text: "Thresholds kept in `.secureflow/policy.yaml`"}
+      - {text: "Thresholds kept in `.gpstudio/policy.yaml`"}
       - {text: "Exceptions need a reason and an expiry date (`trivyignore.yaml`)"}
   - title: Reviewable and repeatable
     items:
       - {text: "Architecture view before any file is shown"}
       - {text: "Every file shown with a diff before it is written"}
       - {text: "Every tool and action pinned to a version"}
-      - {text: "Template version recorded in `.secureflow/lock`"}
+      - {text: "Template version recorded in `.gpstudio/lock`"}
 
 # "Using it well" tips on the UI start page, in order; modules add their own
 # with `tips:` in module.yaml (shown after these). `code` in backticks is
@@ -95,9 +95,9 @@ tips:
   - title: Use the architecture as the design record.
     text: >-
       Walk through it with your security or platform lead before applying.
-      `.secureflow/architecture.md` renders on GitHub, GitLab and Azure DevOps
+      `.gpstudio/architecture.md` renders on GitHub, GitLab and Azure DevOps
       for reviewers and auditors.
-  - title: "Commit the whole `.secureflow/` folder"
+  - title: "Commit the whole `.gpstudio/` folder"
     text: >-
       with the pipeline. Policy, exceptions and the lock file belong with the
       code.
@@ -121,7 +121,7 @@ how_it_works:
   - title: Apply.
     text: >-
       {output}. Copy them into the service repository, follow
-      `.secureflow/NEXT_STEPS.md` and open a pull request.
+      `.gpstudio/NEXT_STEPS.md` and open a pull request.
 
 # "Coming next" on the UI start page, in order. An item that names the module
 # delivering it (section + id) is hidden once that module is in `modules:`

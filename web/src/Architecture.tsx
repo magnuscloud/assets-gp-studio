@@ -119,7 +119,7 @@ export default function Architecture({ pipeline, text }: { pipeline: Pipeline; t
                   {(p.Secrets ?? []).map((v) => (
                     <p key={v.Name}><code>{v.Name}</code><br /><span className="muted">{v.Description}</span></p>
                   ))}
-                  <p className="muted">You enter the values in the CI system; SecureFlow never sees them.</p>
+                  <p className="muted">You enter the values in the CI system; GP Studio never sees them.</p>
                 </>
               ) : (
                 <p className="muted">No secrets or access keys are needed.</p>

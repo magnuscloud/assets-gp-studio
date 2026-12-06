@@ -1,31 +1,35 @@
-# SecureFlow
+# GP Studio
 
-Generates secure CI/CD pipelines into your repository. Single binary for
+**The golden path to secure delivery.**
+
+GP Studio (Golden Path Studio) generates secure CI/CD pipelines into your repository. Single binary for
 Windows, Linux and macOS. Runs locally: no telemetry, no credentials, nothing
 leaves your machine.
 
-> Working name; see `SPEC.md` (section 1). Status: milestone A (engine +
+> Formerly SecureFlow: projects saved under that name still open, and the
+> tool lists the old files to move or delete. Name and checks: `SPEC.md`
+> (section 1). Status: milestone A (engine +
 > GitHub Actions CI for Java/Maven and Node.js on AWS).
 
 ## Try it
 
 ```bash
-go build -o secureflow ./cmd/secureflow
+go build -o gpstudio ./cmd/gpstudio
 ```
 ```bash
-./secureflow init --config testdata/cases/gha-java-maven-aws/config.yaml --dry-run
+./gpstudio init --config testdata/cases/gha-java-maven-aws/config.yaml --dry-run
 ```
 
 Generated files go to `output/<project name>/` in the folder you run the tool
 from (created if missing, and git-ignored here so client files are never
 committed to this repo). Review and adapt them there, then copy them into the
 project's repo. Use `--dir` to write somewhere else. To re-generate later from
-the saved settings: `secureflow init --dir output/<project name>`.
+the saved settings: `gpstudio init --dir output/<project name>`.
 
 Or use the local web UI (same engine, same output):
 
 ```bash
-./secureflow ui
+./gpstudio ui
 ```
 
 It listens on 127.0.0.1 only, opens your browser with a one-time key in the
@@ -41,49 +45,49 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   moves the project folder to `output/.deleted/<name>-<date>` (with Undo on
   the page); empty that folder yourself when you no longer need it. Projects
   generated before settings were saved are listed too: opening one recovers
-  its CI system, language, cloud and registry from `.secureflow/lock`.
+  its CI system, language, cloud and registry from `.gpstudio/lock`.
 - **Settings, one section at a time:** Project → Build → Cloud and registry →
   Image mirror (optional) → Security gates → Review. Every field has a default
   except the project name. The GitHub repository and a Harbor or other
   registry's host and path are optional and show an example: left blank,
   the role's trust policy shows `<owner>/<name>` to fill in, and the pipeline reads
   the registry host and path from the repository variables
-  `SECUREFLOW_REGISTRY_HOST` and `SECUREFLOW_REGISTRY_REPOSITORY`. **Next** saves
+  `GPSTUDIO_REGISTRY_HOST` and `GPSTUDIO_REGISTRY_REPOSITORY`. **Next** saves
   and checks the section; the left-hand list shows which sections are done or
   need attention, and you can jump to any of them.
 - **Review** lists every setting with an Edit link, then **Preview pipeline**
   → Architecture (confirm) → Files (content and diff) → Apply.
 - **Starting settings:** on Review, *Use as starting settings* makes new
   projects start with the same CI, cloud, registry, mirror and security
-  choices (saved in `output/secureflow-defaults.yaml`).
+  choices (saved in `output/gpstudio-defaults.yaml`).
 
-Settings are saved in `output/<project name>/secureflow.yaml`, even if
+Settings are saved in `output/<project name>/gpstudio.yaml`, even if
 incomplete. A new project is first saved by Next or Save; after that every
 change is saved automatically, and leaving the project saves too. Renaming a
 saved project needs Save (it is saved under the new name). The CLI reads the same file:
-`secureflow init --dir output/<project name>`. (The browser edition keeps
+`gpstudio init --dir output/<project name>`. (The browser edition keeps
 everything in the browser's local storage.)
 
 ### Windows laptops that block unsigned programs
 
-If App Control (or a similar policy) refuses to run `secureflow.exe` or
+If App Control (or a similar policy) refuses to run `gpstudio.exe` or
 `go run`, use the Node.js launcher instead. It compiles the same Go code to
 WebAssembly and runs it inside `node.exe`, so no new executable is created.
 Needs Node.js 18+ and Go (Go is only used to build). In PowerShell, from the
 repo folder:
 
 ```powershell
-node secureflow.cjs ui
+node gpstudio.cjs ui
 ```
 
 Same UI, same security checks (127.0.0.1 only, one-time key, writes only
 inside `output\`). Options: `--port 8080` (default 8000), `--no-open`, `--dir <folder>`, and
 `--no-build` to reuse the last build in `dist-node\`. Other commands work too,
-for example `node secureflow.cjs init --config secureflow.yaml --dry-run`
+for example `node gpstudio.cjs init --config gpstudio.yaml --dry-run`
 (`init` needs `--yes` or `--dry-run`, as it cannot prompt). Paths in the UI
 appear as `/C:/Users/...`; that is the same folder.
 
-`init` also saves `secureflow.yaml` in the output folder, so the project
+`init` also saves `gpstudio.yaml` in the output folder, so the project
 appears in the UI. `init` shows the pipeline architecture first, then the file tree and a diff,
 and writes only after you confirm (or with `--yes`). `--arch-out arch.md`
 saves the architecture as a Mermaid diagram.
@@ -98,7 +102,7 @@ cloud, through OIDC; no long-lived keys.
 
 **No infrastructure code is generated.** The AWS resources the pipeline uses
 (the CI role, the ECR repository, the KMS signing key) come from the IaC that
-owns your accounts. `.secureflow/aws-permissions.md` lists exactly what that
+owns your accounts. `.gpstudio/aws-permissions.md` lists exactly what that
 code must provide: the role's trust and permission policies as JSON, and the
 repository and key settings. No account IDs are written into any file.
 
@@ -106,7 +110,7 @@ repository and key settings. No account IDs are written into any file.
 
 Images can be pushed to Amazon ECR (OIDC, no stored credentials), Harbor, or
 any other OCI registry such as Artifactory or Nexus (robot account: you create
-the CI secret, SecureFlow never sees it). Scanner and base images can be pulled
+the CI secret, GP Studio never sees it). Scanner and base images can be pulled
 through your own pull-through cache or proxy instead of the public internet.
 Digest pins are kept.
 
@@ -132,7 +136,7 @@ See `testdata/cases/gha-java-harbor-mirror` for the full generated output.
 |---|---|
 | `engine/` | Schema validation, pipeline model, rendering, diff, guarded writes |
 | `cli/` | Thin command-line front end (`init`, `ui`) |
-| `cmd/secureflow-node/`, `secureflow.cjs` | Same code as WebAssembly under Node.js, for machines that block unsigned programs |
+| `cmd/gpstudio-node/`, `gpstudio.cjs` | Same code as WebAssembly under Node.js, for machines that block unsigned programs |
 | `server/` | Local HTTP server for the UI: 127.0.0.1 only, token, same-origin, guarded writes |
 | `web/` | React UI source; built output in `web/dist` is embedded in the binary |
 | `templates/` | Versioned template set: modules (`ci/`, `lang/`, `cloud/`, `registry/`), schemas, pinned tools |

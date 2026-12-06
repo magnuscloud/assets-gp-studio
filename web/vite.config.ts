@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 // Two builds from one source:
-// - default: the local UI embedded in the Go binary (web/dist), talking to `secureflow ui`.
+// - default: the local UI embedded in the Go binary (web/dist), talking to `gpstudio ui`.
 // - --mode browser: the browser edition (web/dist-browser), engine as WebAssembly, no server.
 // No CDN or external fonts in either: the UI loads nothing from the internet.
 export default defineConfig(({ mode }) => ({

@@ -15,7 +15,7 @@ import (
 )
 
 // Saved project settings: each project keeps its settings in
-// <folder>/secureflow.yaml, the same file `init` reads, so the UI and the
+// <folder>/gpstudio.yaml, the same file `init` reads, so the UI and the
 // CLI share them.
 
 // SavedProject is a project folder under the output folder.
@@ -46,9 +46,9 @@ func ListProjects(root string) ([]SavedProject, error) {
 			continue // e.IsDir is false for symlinks, so they are skipped too
 		}
 		dir := filepath.Join(root, e.Name())
-		if fi, err := os.Lstat(filepath.Join(dir, ConfigFileName)); err == nil && fi.Mode().IsRegular() {
+		if fi := regularFile(dir, ConfigFileName, legacyConfigFileName); fi != nil {
 			out = append(out, SavedProject{Name: e.Name(), Dir: dir, Updated: fi.ModTime()})
-		} else if fi, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(LockPath))); err == nil && fi.Mode().IsRegular() {
+		} else if fi := regularFile(dir, LockPath, legacyLockPath); fi != nil {
 			out = append(out, SavedProject{Name: e.Name(), Dir: dir, Updated: fi.ModTime(), NoSettings: true})
 		}
 	}
@@ -61,13 +61,21 @@ func ListProjects(root string) ([]SavedProject, error) {
 	return out, nil
 }
 
-// LoadSettings reads <dir>/secureflow.yaml.
-func LoadSettings(dir string) (map[string]any, error) {
-	p, err := SafeJoin(dir, ConfigFileName)
-	if err != nil {
-		return nil, err
+// regularFile returns the first of names (relative to dir) that is a
+// regular file, not following symlinks, or nil.
+func regularFile(dir string, names ...string) os.FileInfo {
+	for _, n := range names {
+		if fi, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(n))); err == nil && fi.Mode().IsRegular() {
+			return fi
+		}
 	}
-	b, err := os.ReadFile(p)
+	return nil
+}
+
+// LoadSettings reads <dir>/gpstudio.yaml, or the settings file saved under
+// the tool's earlier name. Saving always writes the current name.
+func LoadSettings(dir string) (map[string]any, error) {
+	b, err := readFirst(dir, ConfigFileName, legacyConfigFileName)
 	if err != nil {
 		return nil, err
 	}
@@ -78,11 +86,7 @@ func LoadSettings(dir string) (map[string]any, error) {
 // generated files but no settings file: the project name from the folder and
 // the selected modules from the lock file. Other values return to defaults.
 func RecoverSettings(dir string) (map[string]any, error) {
-	p, err := SafeJoin(dir, LockPath)
-	if err != nil {
-		return nil, err
-	}
-	b, err := os.ReadFile(p)
+	b, err := readFirst(dir, LockPath, legacyLockPath)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +107,7 @@ func RecoverSettings(dir string) (map[string]any, error) {
 }
 
 // SaveSettings writes raw (possibly incomplete) settings to
-// <dir>/secureflow.yaml. Only the project name must be valid, because it
+// <dir>/gpstudio.yaml. Only the project name must be valid, because it
 // names the folder; everything else is checked when files are generated.
 // It returns the problems that would still stop generation.
 func (c *Catalog) SaveSettings(dir string, raw map[string]any) ([]Problem, error) {
@@ -155,19 +159,18 @@ func (c *Catalog) Summary(raw map[string]any) string {
 }
 
 // Starting settings: values a team reuses for every new project (region,
-// registry, mirror, security gates), kept in <root>/secureflow-defaults.yaml.
+// registry, mirror, security gates), kept in <root>/gpstudio-defaults.yaml.
 // The UI removes project-specific values before saving them.
 
 // DefaultsFileName is the starting-settings file in the output folder.
 var DefaultsFileName = strings.TrimSuffix(ConfigFileName, ".yaml") + "-defaults.yaml"
 
+// legacyDefaultsFileName is the starting-settings file under the earlier name.
+var legacyDefaultsFileName = brand.LegacyCommand + "-defaults.yaml"
+
 // LoadDefaults reads the starting settings, or returns nil if there are none.
 func LoadDefaults(root string) (map[string]any, error) {
-	p, err := SafeJoin(root, DefaultsFileName)
-	if err != nil {
-		return nil, err
-	}
-	b, err := os.ReadFile(p)
+	b, err := readFirst(root, DefaultsFileName, legacyDefaultsFileName)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -194,12 +197,14 @@ func SaveDefaults(root string, raw map[string]any) error {
 
 // ClearDefaults removes the starting settings, if any.
 func ClearDefaults(root string) error {
-	p, err := SafeJoin(root, DefaultsFileName)
-	if err != nil {
-		return err
-	}
-	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	for _, n := range []string{DefaultsFileName, legacyDefaultsFileName} {
+		p, err := SafeJoin(root, n)
+		if err != nil {
+			return err
+		}
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return nil
 }

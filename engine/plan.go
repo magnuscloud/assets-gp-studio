@@ -9,7 +9,7 @@ import (
 )
 
 // Plan builds the CI-neutral pipeline model from a resolved config.
-// The order and content of stages here is the SecureFlow security standard.
+// The order and content of stages here is the GP Studio security standard.
 func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	str := func(p string) string { s, _ := lookup(cfg, p).(string); return s }
 	flag := func(p string) bool { b, _ := lookup(cfg, p).(bool); return b }

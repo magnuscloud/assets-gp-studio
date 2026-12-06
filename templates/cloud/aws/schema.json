@@ -10,7 +10,7 @@
     "kms_key_alias": {
       "title": "KMS key alias for image signing",
       "type": "string",
-      "default": "alias/secureflow-cosign",
+      "default": "alias/gpstudio-cosign",
       "pattern": "^alias/[A-Za-z0-9/_-]+$",
       "description": "Alias of the existing KMS signing key (ECC_NIST_P256, SIGN_VERIFY)."
     }

@@ -3,6 +3,7 @@ package engine
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,13 +24,32 @@ type Detection struct {
 	Repository        string         `json:"repository,omitempty"` // owner/name from the git remote
 	HasDockerfile     bool           `json:"has_dockerfile"`
 	ExistingPipelines []string       `json:"existing_pipelines"`
-	Config            map[string]any `json:"config,omitempty"` // existing secureflow.yaml, if any
+	Config            map[string]any `json:"config,omitempty"` // existing gpstudio.yaml, if any
 	ConfigError       string         `json:"config_error,omitempty"`
 	Suggested         map[string]any `json:"suggested"` // starting config for the form
 }
 
 // ConfigFileName is the config file name in a repo root.
 var ConfigFileName = brand.Command + ".yaml"
+
+// legacyConfigFileName is the settings file written under the earlier name.
+var legacyConfigFileName = brand.LegacyCommand + ".yaml"
+
+// readFirst reads the first of names (relative to dir) that exists.
+func readFirst(dir string, names ...string) ([]byte, error) {
+	var err error
+	for _, n := range names {
+		var p string
+		if p, err = SafeJoin(dir, n); err != nil {
+			return nil, err
+		}
+		var b []byte
+		if b, err = os.ReadFile(p); err == nil || !errors.Is(err, os.ErrNotExist) {
+			return b, err
+		}
+	}
+	return nil, err
+}
 
 // Detect inspects dir and suggests a starting config.
 func Detect(dir string) (*Detection, error) {
@@ -67,7 +87,7 @@ func Detect(dir string) (*Detection, error) {
 		d.CI = "github-actions"
 	}
 
-	if b, err := os.ReadFile(filepath.Join(abs, ConfigFileName)); err == nil {
+	if b, err := readFirst(abs, ConfigFileName, legacyConfigFileName); err == nil {
 		if cfg, err := ParseConfig(b); err == nil {
 			d.Config = cfg
 		} else {
@@ -147,7 +167,7 @@ func sanitizeName(s string) string {
 	return out
 }
 
-// ConfigFile renders a config as the repo's secureflow.yaml, sections in the
+// ConfigFile renders a config as the repo's gpstudio.yaml, sections in the
 // order people read them, so the CLI can reproduce what the UI generated.
 func ConfigFile(cfg map[string]any) (File, error) {
 	order := []string{"project", "ci", "language", "container", "security", "cloud", "registry", "mirror"}

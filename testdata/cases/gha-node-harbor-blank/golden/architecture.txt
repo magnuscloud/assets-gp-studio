@@ -1,4 +1,4 @@
-SecureFlow architecture: intake-web                                        template set 0.3.0
+GP Studio architecture: intake-web                                         template set 0.4.0
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -30,28 +30,28 @@ CI   GitHub Actions · Node.js (npm) · node 24
    • Attest SBOM (Cosign)                  cosign v3.1.1
 
 Output
-   Container image  the repository in SECUREFLOW_REGISTRY_REPOSITORY in Harbor (host in SECUREFLOW_REGISTRY_HOST), referenced by digest
+   Container image  the repository in GPSTUDIO_REGISTRY_REPOSITORY in Harbor (host in GPSTUDIO_REGISTRY_HOST), referenced by digest
    SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
-   Signature        Cosign, key in AWS KMS (alias/secureflow-cosign), no public transparency log
+   Signature        Cosign, key in AWS KMS (alias/gpstudio-cosign), no public transparency log
 
 Identities
    ci-push (AWS IAM role), used by: publish
      trust: OIDC: <owner>/<name> (to fill in), branch main only
-     can:   kms:Sign, kms:GetPublicKey on alias/secureflow-cosign
+     can:   kms:Sign, kms:GetPublicKey on alias/gpstudio-cosign
 
 CI variables to set (not secrets)
-   SECUREFLOW_AWS_CI_ROLE_ARN
-   SECUREFLOW_REGISTRY_USERNAME
-   SECUREFLOW_REGISTRY_HOST
-   SECUREFLOW_REGISTRY_REPOSITORY
+   GPSTUDIO_AWS_CI_ROLE_ARN
+   GPSTUDIO_REGISTRY_USERNAME
+   GPSTUDIO_REGISTRY_HOST
+   GPSTUDIO_REGISTRY_REPOSITORY
 
-CI secrets to create (values never pass through SecureFlow)
-   SECUREFLOW_REGISTRY_PASSWORD
+CI secrets to create (values never pass through GP Studio)
+   GPSTUDIO_REGISTRY_PASSWORD
 
 CD   not generated yet (milestone B): deploys will verify the signature by digest.
 
-! Harbor login uses a long-lived robot account token (CI secret SECUREFLOW_REGISTRY_PASSWORD), not OIDC: limit it to push on the repository in SECUREFLOW_REGISTRY_REPOSITORY, set an expiry and rotate it.
-! GitHub repository (owner/name) not set: the role's trust policy in .secureflow/aws-permissions.md shows <owner>/<name> to fill in. Set it in the settings to fill it in for you.
+! Harbor login uses a long-lived robot account token (CI secret GPSTUDIO_REGISTRY_PASSWORD), not OIDC: limit it to push on the repository in GPSTUDIO_REGISTRY_REPOSITORY, set an expiry and rotate it.
+! GitHub repository (owner/name) not set: the role's trust policy in .gpstudio/aws-permissions.md shows <owner>/<name> to fill in. Set it in the settings to fill it in for you.
 ! 8 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).
 ────────────────────────────────────────────────────────────────────────────
 Files: 8 generated, 1 user-owned (created once, never overwritten)

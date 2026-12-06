@@ -13,7 +13,7 @@ const BASE_SECTIONS: Section[] = [
   { id: "build", title: "Build", keys: ["language", "container"], intro: "How the application is built and packaged into a container image." },
   { id: "cloud", title: "Cloud and registry", keys: ["cloud", "registry"], intro: "Where the signed image is pushed, and the cloud account the pipeline signs in to with short-lived OIDC credentials (no stored keys)." },
   { id: "mirror", title: "Image mirror", keys: ["mirror"], intro: "Optional. Leave it empty to pull scanner and base images from public registries." },
-  { id: "security", title: "Security gates", keys: ["security"], intro: "What the pipeline checks and what fails the build. The defaults follow the SecureFlow standard." },
+  { id: "security", title: "Security gates", keys: ["security"], intro: "What the pipeline checks and what fails the build. The defaults follow the GP Studio standard." },
 ];
 
 /** The wizard pages for a schema; sections no page claims get an "Other" page. */

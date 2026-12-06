@@ -78,6 +78,12 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 			return fmt.Errorf("pass --config <file> (see testdata/cases for examples), or --dir <folder> that contains %s.yaml", brand.Command)
 		}
 		o.config = filepath.Join(o.dir, brand.Command+".yaml")
+		if _, err := os.Stat(o.config); errors.Is(err, os.ErrNotExist) {
+			// Settings saved under the tool's earlier name.
+			if old := filepath.Join(o.dir, brand.LegacyCommand+".yaml"); fileExists(old) {
+				o.config = old
+			}
+		}
 	}
 	raw, err := os.ReadFile(o.config)
 	if errors.Is(err, os.ErrNotExist) {
@@ -135,6 +141,9 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 		return err
 	}
 	pending := printTree(out, changes)
+	for _, n := range engine.LegacyNotes(o.dir) {
+		fmt.Fprintln(out, "Note: "+n)
+	}
 	if o.dryRun {
 		for _, c := range changes {
 			if c.Diff != "" {
@@ -201,4 +210,9 @@ func isTerminal(r io.Reader) bool {
 	}
 	fi, err := f.Stat()
 	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
+func fileExists(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.Mode().IsRegular()
 }

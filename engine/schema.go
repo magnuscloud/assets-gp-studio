@@ -195,10 +195,10 @@ func (e *ConfigError) Error() string {
 
 func validate(schema map[string]any, cfg map[string]any) error {
 	comp := jsonschema.NewCompiler()
-	if err := comp.AddResource("secureflow.schema.json", schema); err != nil {
+	if err := comp.AddResource("gpstudio.schema.json", schema); err != nil {
 		return err
 	}
-	sch, err := comp.Compile("secureflow.schema.json")
+	sch, err := comp.Compile("gpstudio.schema.json")
 	if err != nil {
 		return fmt.Errorf("internal schema error: %w", err)
 	}
