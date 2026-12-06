@@ -27,6 +27,7 @@ func newUI() *cobra.Command {
 	var dir string
 	var port int
 	var noOpen bool
+	var assessDirs []string
 	cmd := &cobra.Command{
 		Use:   "ui",
 		Short: "Start the local web UI",
@@ -36,6 +37,9 @@ func newUI() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			srv, abs, err := NewUIServer(dir)
 			if err != nil {
+				return err
+			}
+			if err := srv.AllowAssess(assessDirs); err != nil {
 				return err
 			}
 			out := cmd.OutOrStdout()
@@ -58,6 +62,7 @@ func newUI() *cobra.Command {
 	cmd.Flags().StringVarP(&dir, "dir", "d", "", "output directory the UI may write into, created if missing (default "+brand.OutputDir+"/<project name>)")
 	cmd.Flags().IntVar(&port, "port", brand.DefaultPort, "port on 127.0.0.1; 0 picks any free port")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the link but do not open a browser")
+	cmd.Flags().StringArrayVar(&assessDirs, "assess", nil, "a repository the UI may assess, read-only (repeatable)")
 	return cmd
 }
 

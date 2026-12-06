@@ -116,6 +116,16 @@ type Report struct {
 	Confirm    []string        `json:"confirm,omitempty"` // settings to confirm by hand, as control ids
 	Categories []CategoryScore `json:"categories"`
 	Findings   []*Finding      `json:"findings"`
+	// Recommendation for Modernize: "patch" (fix the team's pipeline in
+	// place), "adopt" (generate the golden path with Suggested), or empty
+	// when there is nothing to do.
+	Recommendation    string `json:"recommendation,omitempty"`
+	RecommendationWhy string `json:"recommendation_why,omitempty"`
+	// Suggested is a gpstudio.yaml proposal for Generate, filled in by the
+	// engine (engine.SuggestSettings) from the observed pipeline.
+	Suggested map[string]any `json:"suggested_settings,omitempty"`
+	// Observed is the model the report was made from (not serialised).
+	Observed *Observed `json:"-"`
 }
 
 // PlatformRef is a platform found in the repository.
@@ -236,7 +246,39 @@ func Assess(dir string, cat *Catalogue, ts *ToolSet, opt Options) (*Report, erro
 		r.Findings = append(r.Findings, f)
 	}
 	r.score(cat)
+	r.Observed = o
+	r.recommend()
 	return r, nil
+}
+
+// recommend chooses between patching the team's pipeline and adopting the
+// golden path: structural gaps (no promotion, no per-environment identities)
+// or a low score are cheaper to fix by generating the pipeline.
+func (r *Report) recommend() {
+	var gaps, structural []string
+	for _, f := range r.Findings {
+		if f.Result != Fail && f.Result != Partial {
+			continue
+		}
+		gaps = append(gaps, f.ID)
+		if f.Fix.Kind == "adopt-module" {
+			structural = append(structural, f.ID)
+		}
+	}
+	switch {
+	case len(gaps) == 0:
+		r.Recommendation, r.RecommendationWhy = "", ""
+	case len(structural) > 0 || r.Score < 50:
+		r.Recommendation = "adopt"
+		r.RecommendationWhy = fmt.Sprintf("%d gaps, score %d", len(gaps), r.Score)
+		if len(structural) > 0 {
+			r.RecommendationWhy += "; structural gaps (" + strings.Join(structural, ", ") + ") need a GP Studio module"
+		}
+		r.RecommendationWhy += ": generate the golden path with the suggested settings and compare it with the current pipeline."
+	default:
+		r.Recommendation = "patch"
+		r.RecommendationWhy = fmt.Sprintf("%d gaps, each fixable in the existing pipeline: patch it in place (Modernize).", len(gaps))
+	}
 }
 
 func nonNil(r []Ref) []Ref {

@@ -1,13 +1,13 @@
 # Design: Assess
 
-Status: **phase 1 built** (2026-12-06): GitHub Actions reader, the full control catalogue, scoring and levels, `gpstudio assess` with text and JSON. The owner's decisions are in section 12; section 13 lists where the build differs from the first draft of this design.
+Status: **phase 2 built** (2026-12-06). Phase 1: GitHub Actions reader, the full control catalogue, scoring and levels, `gpstudio assess` with text and JSON. Phase 2: Markdown, HTML and SARIF reports, an adopt/patch recommendation, suggested `gpstudio.yaml` settings, `validate` running the catalogue checks, and the local UI API (section 3.4). The owner's decisions are in section 12; section 13 lists where the build differs from the first draft of this design.
 
 GP Studio's roadmap has four modules:
 
 | Module | Purpose | Status |
 |---|---|---|
 | Generate | Generate standardized CI/CD pipelines | Built (`init`, `ui`, `upgrade`, `validate`) |
-| **Assess** | Analyse existing pipelines and identify gaps | Phase 1 built (`assess`); this document |
+| **Assess** | Analyse existing pipelines and identify gaps | Phases 1-2 built (`assess`); this document |
 | Modernize | Improve existing pipelines with missing controls | After Assess; uses its findings |
 | Migrate | Convert supported pipelines between CI/CD platforms | Later; reuses Assess's readers |
 
@@ -84,7 +84,9 @@ engine/assess/
   assess.go        Assess(): readers, repository facts, profile, exceptions, scoring, Report
   text.go          terminal report (JSON is the Report struct itself)
 cli/assess.go      thin front end
-server/            POST /api/assess (phase 2)
+engine/suggest.go  SuggestSettings(): gpstudio.yaml settings from Detect plus the report
+formats.go         Markdown, HTML (self-contained, no scripts) and SARIF 2.1.0
+server/assess.go   /api/assess, /api/assess/repos, /api/catalogue (phase 2, built)
 ```
 
 Same rules as the rest of GP Studio: one engine, thin front ends. Tool recognition is data (`templates/assess/tools.yaml`), so recognising a new scanner needs no Go change. Everything a reader of the report sees about a control (title, why, severity, level, golden-path setting, fix hint) is data in `templates/assess/controls.yaml`; each control's check is a Go function keyed by its id, because the checks walk job graphs, triggers and conditions in ways a small rule language would make harder to read and test. Loading fails if a control has no check or a check has no control.
@@ -199,6 +201,16 @@ tools:
 Gate modes: `default` (fails on findings unless a `soft` pattern such as `--soft-fail` matches), `flag` (fails only when a `fail` pattern matches), `settings` (decided in the tool's server or code-scanning settings, e.g. CodeQL, SonarQube without `qualitygate.wait`). `continue-on-error: true` and a trailing `|| true` make any gate "no". A `known_actions` list names actions that need no recognising (checkout, setup, cloud logins); any other unrecognised action is reported as **opaque**.
 
 GP Studio's own tools (Gitleaks, Semgrep, Trivy, Checkov, Syft, Cosign, crane) are listed first. Common equivalents (CodeQL, SonarQube, Snyk, Grype, TruffleHog, tfsec, KICS, Prisma/Twistlock, Mend, Black Duck, Notation) are recognised and satisfy a control as **equivalent**, with full credit (decision 3). Phase 1 recognises about 45 tools. An unrecognised script that *might* do the job (for example `./scripts/scan.sh`) does not pass a control; the control is *unknown* with a pointer to the script, unless the script is in the repo and its contents match a tool pattern.
+
+### 3.4 Local UI API (phase 2, built)
+
+All routes need the UI's one-time token and write nothing.
+
+- `GET /api/assess/repos`: what the UI may assess, as `{id, name, path}`. Ids: `repo:N` for each folder given with `gpstudio ui --assess <folder>` (repeatable), then `dir` (single-folder mode) or `project:<name>` per saved project. The browser sends an id, never a path; anything else is refused.
+- `POST /api/assess {repo, format}`: with no format or `json`, the `gpstudio.assess/v1` report with `suggested_settings` and `repo` set to the folder's base name (no absolute path). With `md`, `html`, `sarif` or `text`, `{format, filename, content}` for download.
+- `GET /api/catalogue`: the control catalogue, for a Settings or Supported screen.
+
+Profiles and exceptions are not in the API yet; they come with the UI screens that edit them (UI-3).
 
 ## 4. Platforms
 
@@ -420,4 +432,5 @@ Phases 2 and 3 can overlap milestone C.
 - Settings-only unknowns do not block a level; file-based unknowns do (section 6).
 - GP-CT-04 (mirror) and GP-MT-02 (`CODEOWNERS`) were left out so every control has a GP Studio answer; 35 controls remain (section 5).
 - Errors exit with 1, not 2, like the other commands.
-- `validate` keeps its own generic workflow rules until phase 2 (section 10).
+- `validate`'s generic workflow rules (GP-PI-01, -03, -04) now run through `assess.Check` (phase 2); an error in a generated file, a warning in other workflows, as before.
+- The report's `recommendation` is `adopt` (start a GP Studio project from the suggested settings) or `patch` (fix the existing pipeline), with a one-line reason.

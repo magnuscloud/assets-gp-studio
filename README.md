@@ -87,7 +87,11 @@ It reads files only: nothing is run, nothing is sent anywhere, the repository
 is not changed. `--format json --out report.json` writes the machine-readable
 report; `--exceptions <file>` accepts gaps with a reason and an expiry;
 `--profile <file>` adjusts severities for a client; `--fail-under <score>` and
-`--strict` make it exit with status 1, so it can run in CI. The design is in
+`--strict` make it exit with status 1, so it can run in CI. `--format` also
+takes `md`, `html` (one self-contained page) and `sarif` (for code-scanning
+tools). Reports end with the `gpstudio.yaml` settings that would generate a
+golden-path pipeline for the repository. `gpstudio ui --assess <folder>` lets
+the local UI assess that folder, read-only. The design is in
 `docs/design/assess.md`.
 
 Or use the local web UI (same engine, same output):
