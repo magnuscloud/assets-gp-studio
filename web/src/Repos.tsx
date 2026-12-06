@@ -1,4 +1,4 @@
-import { Fragment, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { api, type AvailableSection, type Repo } from "./api";
 
 interface Props {
@@ -8,7 +8,7 @@ interface Props {
   perProject: boolean;
   busy: boolean;
   onStart: (r: Repo) => void; // open Generate with this repository's suggested settings
-  onAssess: (r: Repo) => void; // open the Assess screen
+  onModule: (m: "assess" | "modernize" | "migrate", r: Repo) => void; // open that module's screen
   onChanged?: () => void; // reload the list after Add or Remove; absent = no Add form (browser edition)
 }
 
@@ -23,6 +23,9 @@ function AddRepo({ onAdded, open: startOpen }: { onAdded: () => void; open: bool
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [note, setNote] = useState<string>();
+  // Open while the list is empty; fold away once it fills (on load or after
+  // the first add), unless the person is typing.
+  useEffect(() => { if (!startOpen && !path && !error) setOpen(false); }, [startOpen]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -61,7 +64,7 @@ function AddRepo({ onAdded, open: startOpen }: { onAdded: () => void; open: bool
  * repository's detected settings. Add repository lists another folder,
  * read-only; Remove takes it off the list.
  */
-export default function Repos({ repos, available, folder, perProject, busy, onStart, onAssess, onChanged }: Props) {
+export default function Repos({ repos, available, folder, perProject, busy, onStart, onModule, onChanged }: Props) {
   const [removeError, setRemoveError] = useState<string>();
   const remove = async (r: Repo) => {
     setRemoveError(undefined);
@@ -92,7 +95,7 @@ export default function Repos({ repos, available, folder, perProject, busy, onSt
   return (
     <>
     <table className="projects repos">
-      <thead><tr><th>Repository</th><th>CI system</th><th>Language</th><th>Pipeline files</th><th /></tr></thead>
+      <thead><tr><th>Repository</th><th>CI system</th><th>Language</th><th>Pipeline files</th><th className="row-actions">Open in</th></tr></thead>
       <tbody>
         {repos.map((r) => (
           <Fragment key={r.id}>
@@ -106,8 +109,10 @@ export default function Repos({ repos, available, folder, perProject, busy, onSt
               <td className="muted small">{r.pipelines.length === 0 ? "none" : r.pipelines.length === 1 ? <code>{r.pipelines[0]}</code> : `${r.pipelines.length} files`}</td>
               <td className="row-actions">
                 {r.added && onChanged && <button className="link" onClick={() => remove(r)} title={r.kept ? "Stop listing this folder here (the folder itself is not touched)" : "Hide it for this run (named with --assess)"}>Remove</button>}
-                <button onClick={() => onAssess(r)} title="Compare this pipeline with the golden path (read only)">Assess</button>
-                <button className="primary" onClick={() => onStart(r)} disabled={busy} title="Open Generate with the settings detected in this repository">Start golden path</button>
+                <button onClick={() => onModule("assess", r)} title="Compare this pipeline with the golden path (read only)">Assess</button>
+                <button onClick={() => onModule("modernize", r)} title="Preview fixes in place, as one reviewed change set">Modernize</button>
+                <button onClick={() => onModule("migrate", r)} title="Move this pipeline to another CI system as the golden path">Migrate</button>
+                <button onClick={() => onStart(r)} disabled={busy} title="Open Generate with the settings detected in this repository">Generate</button>
               </td>
             </tr>
           </Fragment>

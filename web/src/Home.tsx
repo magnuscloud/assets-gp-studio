@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { AvailableSection, Config, Repo, Sample, SavedProject } from "./api";
 import Repos from "./Repos";
 import NewPipeline from "./NewPipeline";
-import { SecondaryCards } from "./Modules";
+import { MODULES, type Module } from "./Modules";
 
 interface Props {
   name: string; // product name, from the server (kept in one place)
@@ -11,7 +11,8 @@ interface Props {
   repos: Repo[]; // repositories with pipelines GP Studio did not generate
   perProject: boolean;
   onFromRepo: (r: Repo) => void;
-  onAssessRepo: (r: Repo) => void;
+  onRepoModule: (m: Exclude<Module, "generate">, r: Repo) => void; // open Assess, Modernize or Migrate on a repository
+  onProjectModule: (m: Exclude<Module, "generate">, name: string) => void; // open a saved pipeline on that tab
   onReposChanged?: () => void; // after Add repository or Remove (absent in the browser edition)
   onSample: (s: Sample) => void;
   projects: SavedProject[];
@@ -37,29 +38,71 @@ const when = (iso?: string) => {
   return isNaN(d.getTime()) || d.getFullYear() < 2000 ? "" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 };
 
+const ACTION: Record<Exclude<Module, "generate">, string> = { assess: "Assess", modernize: "Fix in place", migrate: "Move" };
+
 /**
- * Start page. Generate is the primary module, so it leads: new pipeline,
- * saved pipelines and starter samples. The secondary modules (Assess,
- * Modernize, Migrate) follow in a smaller area. The guide is its own page.
+ * Start page. The four modules are equally important (owner decision,
+ * docs/design/ui-redesign.md section 12): one card each, side by side, each
+ * with its purpose and its main action. Below them, what the modules work on:
+ * My pipelines (GP Studio projects) and Repositories (pipelines from
+ * elsewhere). The guide is its own page.
  */
-export default function Home({ name, samples, available, repos, perProject, onFromRepo, onAssessRepo, onReposChanged, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
+export default function Home({ name, samples, available, repos, perProject, onFromRepo, onRepoModule, onProjectModule, onReposChanged, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
   // "+ New pipeline" asks: start blank or from a sample (with filters).
   const [choosing, setChoosing] = useState(false);
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const named = projects.filter((p) => p.name);
+  const go = (m: Exclude<Module, "generate">) => {
+    const v = picked[m] ?? "";
+    if (v.startsWith("p:")) onProjectModule(m, v.slice(2));
+    else {
+      const r = repos.find((x) => x.id === v.slice(2));
+      if (r) onRepoModule(m, r);
+    }
+  };
+  const toRepos = () => document.getElementById("repositories")?.scrollIntoView({ behavior: "smooth" });
   return (
     <section className="home" aria-label="Start">
-      <div className="home-hero">
-        <div>
-          <p className="eyebrow">Generate · DevSecOps golden-path templates</p>
-          <h2>Secure CI/CD pipelines, the same way for every team</h2>
-          <p className="muted">
-            {name} generates ready-to-review pipeline files with security built in: secret, code, dependency and image scans, quality
-            gates, SBOM, image signing and least-privilege cloud access. Answer a few questions, one section at a time; every answer has a
-            secure default. Settings are saved in {where}.{" "}
-            <button className="link" onClick={onGuide}>How it works</button>
-          </p>
-        </div>
-        <button className="primary big" onClick={() => setChoosing(true)} disabled={busy || choosing}>+ New pipeline</button>
+      <div className="home-intro">
+        <h2>{name}: four modules, one golden path</h2>
+        <p className="muted">
+          Secure CI/CD with security built in: scans, quality gates, SBOM, signing and least-privilege cloud access. Start new pipelines,
+          check and fix the ones you have, or move them to another CI system. Nothing leaves this machine.{" "}
+          <button className="link" onClick={onGuide}>How it works</button>
+        </p>
       </div>
+
+      <div className="module-cards" role="list">
+        {MODULES.map((m, i) => (
+          <div key={m.id} className={`module-card mc-${m.id}`} role="listitem">
+            <p className="mc-step">{i + 1}</p>
+            <h3>{m.title}</h3>
+            <p className="mc-purpose">{m.purpose}{m.id === "generate" && samples.length > 0 && <span className="muted"> Blank, or from {samples.length} starter samples.</span>}</p>
+            <div className="mc-action">
+              {m.id === "generate" ? (
+                <>
+                  <button className="primary" onClick={() => setChoosing(true)} disabled={busy || choosing}>+ New pipeline</button>
+                </>
+              ) : repos.length + named.length === 0 ? (
+                <>
+                  <button className="primary" onClick={toRepos}>+ Add repository</button>
+                </>
+              ) : (
+                <>
+                  <select aria-label={`${m.title}: choose a pipeline`} value={picked[m.id] ?? ""} onChange={(e) => setPicked({ ...picked, [m.id]: e.target.value })}>
+                    <option value="">Choose a pipeline…</option>
+                    {repos.length > 0 && <optgroup label="Repositories">{repos.map((r) => <option key={r.id} value={`r:${r.id}`}>{r.name}</option>)}</optgroup>}
+                    {named.length > 0 && <optgroup label="My pipelines">{named.map((p) => <option key={p.name} value={`p:${p.name}`}>{p.name}</option>)}</optgroup>}
+                  </select>
+                  <button className="primary" disabled={busy || !picked[m.id]} onClick={() => go(m.id as Exclude<Module, "generate">)}>{ACTION[m.id as Exclude<Module, "generate">]}</button>
+                </>
+              )}
+            </div>
+            <p className="mc-cli small" title={`Also in the command line: ${m.cli}`}><code>{m.cli}</code></p>
+          </div>
+        ))}
+      </div>
+      <p className="muted small mc-flow">Assess finds the gaps · Modernize fixes them in place · Migrate moves to another CI system · Generate starts new pipelines on the golden path. Settings are saved in {where}.</p>
 
       {choosing && (
         <NewPipeline samples={samples} available={available} busy={busy} onBlank={onNew} onSample={onSample} onClose={() => setChoosing(false)} />
@@ -84,7 +127,7 @@ export default function Home({ name, samples, available, repos, perProject, onFr
 
       <div className="projects-head">
         <h3>My pipelines{projects.length > 0 && <span className="muted"> ({projects.length})</span>}</h3>
-        <span className="muted small">Click a project to view and edit its settings. Changes are saved as you make them.</span>
+        <span className="muted small">Pipelines GP Studio generated. Open one to edit it or to use any module on it.</span>
       </div>
       {deleted && (
         <div className="deleted-note" role="status">
@@ -125,16 +168,11 @@ export default function Home({ name, samples, available, repos, perProject, onFr
       )}
       {projects.length > 0 && <p className="muted small">Folder: <code>{folder}</code></p>}
 
-      {samples.length > 0 && !choosing && (
-        <p className="samples-note">
-          <button className="link" onClick={() => { setChoosing(true); window.scrollTo(0, 0); }} disabled={busy}>Browse {samples.length} starter samples</button>
-          <span className="muted small"> by CI system, language and deploy target, or start blank.</span>
-        </p>
-      )}
-
-      <SecondaryCards>
-        <Repos repos={repos} available={available} folder={folder} perProject={perProject} busy={busy} onStart={onFromRepo} onAssess={onAssessRepo} onChanged={onReposChanged} />
-      </SecondaryCards>
+      <div className="projects-head" id="repositories">
+        <h3>Repositories{repos.length > 0 && <span className="muted"> ({repos.length})</span>}</h3>
+        <span className="muted small">Pipelines GP Studio did not generate. Assess, fix in place, move to another CI system, or start a golden-path pipeline from one.</span>
+      </div>
+      <Repos repos={repos} available={available} folder={folder} perProject={perProject} busy={busy} onStart={onFromRepo} onModule={onRepoModule} onChanged={onReposChanged} />
     </section>
   );
 }

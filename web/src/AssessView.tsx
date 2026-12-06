@@ -125,7 +125,7 @@ export default function AssessView({ repoId, name, onStart, onModernize, onMigra
     <section className="assess" aria-label={`Assess ${name}`}>
       <div className="assess-head">
         <div>
-          <p className="eyebrow">Assess · secondary module</p>
+          <p className="eyebrow">Assess</p>
           <h2>{name}</h2>
           <p className="muted small">
             {report.platforms.map((p) => `${p.title} (${p.files} file${p.files === 1 ? "" : "s"})`).join(", ") || "No pipeline found"} · profile {report.profile || "standard"} · read only, nothing was run or sent

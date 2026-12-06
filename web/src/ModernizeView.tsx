@@ -115,7 +115,7 @@ export default function ModernizeView({ repoId, name, dir, onAssess, onAdopt }: 
     <section className="modernize" aria-label={`Modernize ${name}`}>
       <div className="assess-head">
         <div>
-          <p className="eyebrow">Modernize · secondary module</p>
+          <p className="eyebrow">Modernize</p>
           <h2>{name}</h2>
           <p className="muted small">Fixes your pipeline in place, one reviewed change set. Nothing is written until you apply; files GP Studio generated are never touched.</p>
         </div>

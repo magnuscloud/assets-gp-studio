@@ -148,17 +148,19 @@ link, and can write only inside the output folder. It uses port **8000**
 one (press Enter) or lets you type another; `--port 8080` picks one up front,
 `--port 0` any free port.
 
-- **Layout:** Generate is the primary module. The top bar has **Pipelines**
+- **Layout:** four equally important modules. The start page shows a card
+  for each (Generate, Assess, Modernize, Migrate) with its purpose and main
+  action, then **My pipelines** and **Repositories**. The top bar has **Home**
   (the start page), **Supported** (what this version supports and what comes
   next, by CI system, language, cloud, registry and deploy target, read from
   the template catalog), **Settings** (starting settings, the Assess control
   catalogue with filters, how client profiles and accepted risks work, privacy)
   and **Guide** (what a golden path is, what you get, tips).
-  An open project has the tabs **Generate** (the wizard, first and default),
-  then **Assess**, **Modernize** and **Migrate**, which are secondary. Back, Forward and
+  An open project has four equal tabs: **Generate** (the wizard, opened
+  first), **Assess**, **Modernize** and **Migrate**. Back, Forward and
   reload work; the address names the open project. See
   `docs/design/ui-redesign.md`.
-- **Already have a pipeline?** (start page): repositories with pipelines GP
+- **Repositories** (start page): repositories with pipelines GP
   Studio did not generate: folders in the output folder that are git
   repositories or have a pipeline (or the `--dir` folder itself), plus folders
   added with **+ Add repository** (type the folder's full path, or `~/...`)

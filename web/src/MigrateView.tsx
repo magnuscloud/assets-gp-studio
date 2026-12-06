@@ -97,7 +97,7 @@ export default function MigrateView({ repoId, name, dir, from, available, onAsse
     <section className="modernize migrate" aria-label={`Migrate ${name}`}>
       <div className="assess-head">
         <div>
-          <p className="eyebrow">Migrate · secondary module</p>
+          <p className="eyebrow">Migrate</p>
           <h2>{name}</h2>
           <p className="muted small">Moves this pipeline to another CI system as the golden path: GP Studio's pipeline with the settings read from yours, not a line-by-line copy. Your old files stay in place.</p>
         </div>

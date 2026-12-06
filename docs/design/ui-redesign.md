@@ -1,6 +1,6 @@
 # Design: UI redesign for four modules
 
-Status: **proposal, 2026-12-06, revised the same day: the owner made Generate the primary module** (section 12). UI-0 to UI-5 (section 9) are built. Wireframes are static HTML in [`ui-redesign/wireframes.html`](ui-redesign/wireframes.html) (open it in a browser; no scripts, no network, fake names only) with screenshots beside it. Section 10 lists the questions for the owner.
+Status: **2026-12-06, revised twice the same day: the owner first made Generate the primary module, then ruled that all four modules are equally important** (section 12). UI-0 to UI-5 (section 9) are built. Wireframes are static HTML in [`ui-redesign/wireframes.html`](ui-redesign/wireframes.html) (open it in a browser; no scripts, no network, fake names only) with screenshots beside it. Section 10 lists the questions for the owner.
 
 Related: SPEC.md section 6 (local UI and its security rules), [`assess.md`](assess.md) (Assess design; section 7 "UI" and section 8 "How findings feed Modernize").
 
@@ -17,7 +17,7 @@ Assess  ──finds gaps──▶  Modernize  ──fixes them in place
    └──reads the pipeline──▶ Migrate ──▶ Generate on another CI system
 ```
 
-**Generate is the primary module** (owner, 2026-12-06): it is what GP Studio is for, the start page leads with it, and every repository opens on it. Assess, Modernize and Migrate are **secondary** modules for teams that already have a pipeline. They sit beside Generate and feed it (suggested settings, adopt the golden path); they never replace it as the way in.
+**All four modules are equally important** (owner, 2026-12-06, replacing an earlier "Generate is primary" ruling the same day): the start page shows four equal module cards side by side, each with its purpose and main action, and an open pipeline has four equal tabs. Generate stays the first tab only because a new pipeline opens there. The modules still feed each other (Assess suggests settings for Generate, Modernize and Migrate start from Assess).
 
 So the redesign keeps today's Generate-first start page, makes the **repository** the object every module works on, and gives each repository four tabs with Generate first.
 
@@ -36,7 +36,7 @@ So the redesign keeps today's Generate-first start page, makes the **repository*
 ```
 Top bar:  GP Studio  [Pipelines] [Settings] [Guide]          <workspace path>  🔒 Local only
 
-#/                                   Home: + New pipeline, samples, My pipelines; then "Already have a pipeline?"
+#/                                   Home: four equal module cards, then My pipelines and Repositories
 #/repo/<id>/generate[/<step>]        Generate tab (first and default): today's wizard (settings|architecture|files|apply)
 #/repo/<id>/assess                   Assess tab
 #/repo/<id>/modernize                Modernize tab
@@ -67,24 +67,30 @@ The browser may not choose arbitrary paths (SPEC section 6), so the server owns 
 
 ## 5. Screens
 
-### 5.1 Home: Generate first
-![Home](ui-redesign/home.png)
+### 5.1 Home: four equal modules
+![Home as built](ui-redesign/home-built.png)
 
-Keeps today's start page shape: the hero with **+ New pipeline** (today's "+ New project", same wizard) and starter samples, then **My pipelines** (today's saved projects, with template and file status added). Below it, a smaller **Already have a pipeline?** area holds the secondary modules (Assess, Modernize, Migrate) and the other repositories in the workspace. Today's feature cards, tips and roadmap move to **Guide**; the starting-settings note stays on Home until UI-3 moves it to Settings.
+As built after the owner's equal-modules ruling: a short intro, then four equal cards (Generate, Assess, Modernize, Migrate), each with a one-line purpose, its main action (**+ New pipeline** for Generate; for the others, choose a repository or saved pipeline and press Assess, Fix in place or Move) and the matching CLI command. Below them: **My pipelines** (GP Studio projects) and **Repositories** (pipelines from elsewhere, each row with Assess, Modernize, Migrate and Generate buttons of equal weight, plus **+ Add repository**).
 
-### 5.2 Generate tab (primary, default)
+The earlier wireframe below (Generate first, other modules in an *Already have a pipeline?* area) is superseded:
+
+![Home wireframe, superseded](ui-redesign/home.png)
+
+It kept today's start page shape: the hero with **+ New pipeline** (today's "+ New project", same wizard) and starter samples, then **My pipelines** (today's saved projects, with template and file status added). Below it, a smaller **Already have a pipeline?** area holds the secondary modules (Assess, Modernize, Migrate) and the other repositories in the workspace. Today's feature cards, tips and roadmap move to **Guide**; the starting-settings note stays on Home until UI-3 moves it to Settings.
+
+### 5.2 Generate tab
 ![Generate](ui-redesign/generate.png)
 
 Today's wizard, moved inside the tab with no behaviour change: schema-generated forms, autosave, Architecture, Files, Apply. Two additions later: it can open pre-filled with suggested settings from Assess, Modernize or Migrate, and the header shows when a template update is available (`gpstudio upgrade`).
 
-### 5.3 Assess tab (secondary)
+### 5.3 Assess tab
 ![Assess](ui-redesign/assess.png)
 
 Renders the `gpstudio.assess/v1` JSON report (assess.md section 7): level, score, coverage; **path to the next level** (the controls that block it, with one button to fix them in Modernize); per-category bars; settings to confirm by hand; a gap table filterable by result, severity and category. Expanding a gap shows the evidence snippet (file and line), why it matters, the golden-path setting, and two actions: **Fix in Modernize** and **Accept risk…** (writes an entry to the exceptions file after a preview, see 5.6). Export offers JSON, and HTML/Markdown/SARIF once phase 2 adds them.
 
 A repository with no pipeline shows an empty state: "No pipeline found. Start one with Generate".
 
-### 5.4 Modernize tab (secondary)
+### 5.4 Modernize tab
 ![Modernize](ui-redesign/modernize.png)
 
 Two paths, with the report's recommendation highlighted (assess.md section 8):
@@ -93,7 +99,7 @@ Two paths, with the report's recommendation highlighted (assess.md section 8):
 
 "Download patch" gives a unified diff for teams that want to apply it through their own review.
 
-### 5.5 Migrate tab (secondary)
+### 5.5 Migrate tab
 ![Migrate](ui-redesign/migrate.png)
 
 From (detected platform) → To (platforms GP Studio can generate). A mapping table shows each source job and what it becomes: mapped, added (golden path extras), manual (custom scripts, plugins), unknown (includes outside the repository), and variables to recreate. Coverage from Assess is shown as "how much is automatic". Suggested settings come from the observed model; **Preview files** opens the shared review step. The result is the golden path on the new platform, not a line-by-line copy, and the old files stay until the user removes them. Manual items go to `.gpstudio/MIGRATION.md`.
@@ -159,7 +165,7 @@ Question 4 was answered by the owner (section 12). For the others the recommenda
 1. **Adding repositories outside the workspace.** Browsers may not pick paths. *Recommend:* `gpstudio ui --add <path>` (repeatable) records paths in a workspace file in the user's config folder; the UI's "Add repository" shows that command. Alternative: a server-side folder picker limited to the user's home folder (more convenient, but widens what the local server can read).
 2. **Where assess summaries are cached for Home.** Assess must not write into the repository. *Recommend:* level, score, coverage and timestamp only (no snippets) in the user's cache folder, keyed by repository path; Home offers Re-assess. Alternative: no cache, assess on open (simple, but Home shows nothing until each repo is opened).
 3. **"Assess all" on Home.** Decision 4 put portfolio mode after phase 2. *Recommend:* allow "Assess all" for the local workspace only (it is a loop over repositories), and keep portfolio reports (cross-repo export, trends) for later.
-4. **Default tab. DECIDED (owner): Generate**, for every repository. Assess, Modernize and Migrate are secondary.
+4. **Default tab. DECIDED (owner): Generate** opens first for a saved pipeline; the start page's module cards and the repository rows open any module directly. All four modules are equally important (section 12).
 5. **Branch and commit on apply.** SPEC section 6 lists "optionally create a branch and commit". *Recommend:* offer it in the shared apply step for Modernize and Migrate (`gpstudio/<module>-<date>`), off by default for Generate as today.
 6. **Migrate keeps or removes the old pipeline.** *Recommend:* keep the old files and list them in MIGRATION.md; removing them is the user's own pull request.
 7. **Names in the UI.** *Recommend:* the top-level section is **Pipelines** (Generate's word for what it makes), saved GP Studio projects are **My pipelines**, and other folders are **repositories**; CLI words (`gpstudio.yaml`, `init`, "project" in settings) unchanged.
@@ -173,7 +179,7 @@ Question 4 was answered by the owner (section 12). For the others the recommenda
 
 ## 12. Decisions
 
-- **2026-12-06 (owner): Generate is the primary module; Assess, Modernize and Migrate are secondary.** The first draft of this document made Assess the front door for repositories with a pipeline. Revised: Home leads with "+ New pipeline", samples and My pipelines; Generate is the first and default tab; the secondary modules sit in an *Already have a pipeline?* area on Home and in tabs after Generate. Wireframes updated.
+- **2026-12-06 (owner, superseded later the same day by "all four modules are equally important"): Generate is the primary module; Assess, Modernize and Migrate are secondary.** The first draft of this document made Assess the front door for repositories with a pipeline. Revised: Home leads with "+ New pipeline", samples and My pipelines; Generate is the first and default tab; the secondary modules sit in an *Already have a pipeline?* area on Home and in tabs after Generate. Wireframes updated.
 - **2026-12-06: UI-0 built.** Top bar with Pipelines and Guide; Home leads with + New pipeline, My pipelines and starter samples, then *Already have a pipeline?* (Assess, Modernize, Migrate cards); the guide moved from a fold on Home to its own page; an open project has module tabs Generate | Assess, Modernize, Migrate, where the secondary tabs describe the module (Assess gives its CLI command). Hash routes `#/`, `#/guide`, `#/p/<name>`, `#/new`: Back and Forward move between them (leaving a project saves, as the start-page link always did), and reload reopens a saved project. The wizard, its steps, autosave and apply are unchanged. Differences from section 9's plan: `ReviewApply` extraction waits for UI-4, when it gets a second user; wizard steps are not in the address yet; the top-level label is Pipelines (open question 7's recommendation); Settings appears with UI-3.
 - **2026-12-06: owner: proceed with the remaining phases on the recommendations.** Open questions 1-3 and 5-7 follow section 10's recommendations.
 - **2026-12-06: UI-3 built (Settings).** Top-bar Settings (`#/settings`) with Starting settings (summary, file, back to built-in defaults), Control catalogue (read only, from `/api/info` `controls`, filters by level and severity, why/golden/fix per control), Client profiles and Accepted risks (how they work and the CLI flags; choosing a profile and accepting a risk from a finding come with UI-1, since both belong to an assessed repository), About and privacy. The browser edition shows the same catalogue.
@@ -182,3 +188,4 @@ Question 4 was answered by the owner (section 12). For the others the recommenda
 - **2026-12-06: Assess profiles and exceptions, and UI-4 built (Modernize)** on the Assess thread's d08f22b API. The Assess screen loads a client profile and an exceptions file (YAML, read in the browser, sent as text with each request, kept in the page only; exceptions per repository). Modernize (`#/modernize/<id>` from the Assess screen's **Fix in place**, or a saved project's Modernize tab) previews the change set, lets the person choose controls (each change re-previews), shows each file's fixes and coloured diff, skipped findings (with **Adopt the golden path in Generate** when a gap needs a module) and notes, and applies only after "I reviewed every file's changes"; a 409 re-previews. Read-only folders (`repo:N`) show the diff and the `gpstudio modernize --dir <folder> --apply` command. Shared review-and-apply component with Generate is still to do.
 - **2026-12-06: UI-5 built (Migrate)** on the Migrate module's 9b7f0f1 API. `#/migrate/<id>` from the Assess screen's **Move to another CI (Migrate)**, or a saved project's Migrate tab. The person picks the target CI system (the detected one is left out); the preview shows coverage, score before and after, level after, a job mapping table (mapped, partial, manual, dropped), controls the golden path adds, variables and secrets (replaced, recreate, new), what needs a person, the old pipeline files left in place, and each file's diff. **Edit settings in Generate** opens the plan's settings as a new project. Apply needs "I reviewed the plan and every file", plus a separate tick to overwrite files edited by hand; a stale preview re-previews. Read-only folders show `gpstudio migrate --dir <folder> --to <ci> --apply`. The secondary-module placeholder is gone, since every module now has a screen. Shared `ReviewApply` with Generate and Modernize is still to do.
 - **2026-12-06: owner decision, open question 1: add repositories in the UI.** The owner asked for it ("can it be done through UI?"), replacing the recommendation to show the `--add` command. Built: **+ Add repository** on the start page takes a typed full path (or `~/...`; on Windows `C:\...`), the one request where the browser sends a path. `POST /api/repos/add {path}` refuses relative paths, missing folders, the file system root, the home folder and folders inside the output folder (already listed); it lists the folder read-only as `repo:N` and records it in `<user config>/gpstudio/workspace.yaml`, the same file as `--add`. **Remove** on an added row (`POST /api/repos/remove {id}`) takes it off the list and the file; the folder is not touched. Ids are never reused, so a removed id stays unknown. The Node.js launcher (`gpstudio.cjs ui`) gained `--add`/`--forget` and shares the installed tool's config folder. A server-side folder browser was not built: a typed path reads no more than the person names.
+- **2026-12-06 (owner): all four modules are equally important.** Replaces the earlier "Generate is primary; the rest are secondary" ruling. Built: the start page leads with four equal module cards (purpose, main action, CLI command) and a one-line flow (Assess finds gaps, Modernize fixes in place, Migrate moves CI, Generate starts new); then My pipelines and Repositories, whose rows open Assess, Modernize, Migrate or Generate with equal buttons. The *Already have a pipeline?* area, the tab divider, the bold Generate tab and the "secondary module" labels are gone. The top bar's **Pipelines** is now **Home**, and back links read "← Home".

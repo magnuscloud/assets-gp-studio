@@ -241,12 +241,13 @@ export default function App() {
     if (canUseDefaults) base.project = { ...(base.project ?? {}), name: "" };
     await startProject(base, "", false);
   });
-  const openProject = (name: string) => run(async () => {
+  const openProject = (name: string, at?: Module) => run(async () => {
     const r = await api.load(name);
     if (r.recovered) await api.save(r.config, name); // write the settings file now, so the project keeps them
     await startProject(r.config, name, true, r.recovered
       ? "This project was generated before settings were saved, so only its CI system, language, cloud and registry could be recovered. Other values are back to their defaults: check each section; your changes are saved as you go."
       : undefined);
+    if (at) setModule(at);
   });
   // A sample opens as a new, unsaved project. If its project name is already
   // taken, it gets the first free "-2", "-3"... so saving never replaces a project.
@@ -286,7 +287,7 @@ export default function App() {
   });
   const repoOf = (id: string) => repos.find((r) => r.id === id);
   const projectRepoId = info?.per_project ? `project:${current}` : "dir";
-  const assessRepo = (r: Repo) => { setAssessId(r.id); setView("assess"); window.scrollTo(0, 0); };
+  const repoModule = (m: "assess" | "modernize" | "migrate", r: Repo) => { setAssessId(r.id); setView(m); window.scrollTo(0, 0); };
   const copyProject = (name: string) => run(async () => startProject(withoutProjectValues((await api.load(name)).config), "", false));
 
   /** Leaves the open project for a top-level page. Leaving saves; it never discards without asking. */
@@ -555,7 +556,7 @@ export default function App() {
         {info?.tagline && <span className="tagline">{info.tagline}</span>}
         <span className="ver">v{info?.version} · templates {info?.template_set}</span>
         <nav className="gnav" aria-label="Main">
-          <button disabled={!routed} className={view === "home" || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "page" : undefined}>Pipelines</button>
+          <button disabled={!routed} className={view === "home" || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "page" : undefined}>Home</button>
           <button disabled={!routed} className={view === "supported" ? "cur" : ""} onClick={() => (inProject ? leaveTo("supported") : setView("supported"))} aria-current={view === "supported" ? "page" : undefined}>Supported</button>
           <button disabled={!routed} className={view === "prefs" ? "cur" : ""} onClick={() => (inProject ? leaveTo("prefs") : setView("prefs"))} aria-current={view === "prefs" ? "page" : undefined}>Settings</button>
           <button disabled={!routed} className={view === "guide" ? "cur" : ""} onClick={() => (inProject ? goGuide() : setView("guide"))} aria-current={view === "guide" ? "page" : undefined}>Guide</button>
@@ -602,13 +603,13 @@ export default function App() {
 
         {view === "assess" && (
           <>
-            <button className="link back-link" onClick={() => setView("home")}>← All pipelines</button>
+            <button className="link back-link" onClick={() => setView("home")}>← Home</button>
             <AssessView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} onStart={openFromSettings} onModernize={() => setView("modernize")} onMigrate={() => setView("migrate")} {...assessFiles(assessId)} />
           </>
         )}
         {view === "modernize" && (
           <>
-            <button className="link back-link" onClick={() => setView("home")}>← All pipelines</button>
+            <button className="link back-link" onClick={() => setView("home")}>← Home</button>
             <ModernizeView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} dir={repoOf(assessId)?.dir} onAssess={() => setView("assess")}
               onAdopt={repoOf(assessId) ? () => openFromRepo(repoOf(assessId)!) : undefined} />
           </>
@@ -616,7 +617,7 @@ export default function App() {
 
         {view === "migrate" && (
           <>
-            <button className="link back-link" onClick={() => setView("home")}>← All pipelines</button>
+            <button className="link back-link" onClick={() => setView("home")}>← Home</button>
             <MigrateView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} dir={repoOf(assessId)?.dir} from={repoOf(assessId)?.ci}
               available={info?.available ?? []} onAssess={() => setView("assess")} onSettings={openFromSettings} />
           </>
@@ -673,7 +674,8 @@ export default function App() {
               repos={repos}
               perProject={!!info?.per_project}
               onFromRepo={openFromRepo}
-              onAssessRepo={assessRepo}
+              onRepoModule={repoModule}
+              onProjectModule={(m, n) => openProject(n, m)}
               onReposChanged={BROWSER_EDITION ? undefined : () => api.repos().then(setRepos).catch(() => {})}
               onSample={openSample}
               projects={projects}
