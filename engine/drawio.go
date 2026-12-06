@@ -72,7 +72,7 @@ func (p *Pipeline) ArchitectureDrawio() string {
 	lowTop := runnerY + zl + zp + innerH + zp + rowGap
 	lowY := lowTop + zl + zp
 
-	d.node("source", "<b>Source repository</b><br>"+esc(p.CI.Title)+"<br>Pull requests, and pushes to "+esc(p.DefaultBranch), X(0), mid-nh/2, nw, nh, "#f4f5f7", "#c3cad4", "")
+	d.node("source", "<b>Source repository</b><br>"+esc(p.CI.Title)+"<br>"+esc(capFirst(p.Terms.Change))+"s, and pushes to "+esc(p.DefaultBranch), X(0), mid-nh/2, nw, nh, "#f4f5f7", "#c3cad4", "")
 	for ci, col := range cols {
 		h := len(col)*nh + (len(col)-1)*gy
 		for ri, j := range col {

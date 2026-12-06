@@ -147,3 +147,31 @@ func TestUpgradeNeedsSettings(t *testing.T) {
 }
 
 func sha(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+// validate checks a GitLab pipeline the same way: a hand-edited job that no
+// longer fails the build is an error.
+func TestValidateGitLabPipeline(t *testing.T) {
+	dir := t.TempDir()
+	gl := strings.Replace(cfg, "system: github-actions", "system: gitlab-ci", 1)
+	if gl == cfg {
+		t.Fatal("test settings do not name github-actions")
+	}
+	os.WriteFile(filepath.Join(dir, "gpstudio.yaml"), []byte(gl), 0o644)
+	if out, err := run(t, "", "init", "-d", dir, "--yes"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := run(t, "", "validate", "-d", dir, "--strict"); err != nil {
+		t.Fatalf("fresh GitLab project: %v\n%s", err, out)
+	}
+	p := filepath.Join(dir, ".gitlab", "gpstudio-ci.yml")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Replace(string(b), "  timeout: 30m", "  allow_failure: true\n  timeout: 30m", 1)
+	os.WriteFile(p, []byte(s), 0o644)
+	out, err := run(t, "", "validate", "-d", dir)
+	if err != errValidation || !strings.Contains(out, "a job was set to allow_failure (GitLab)") {
+		t.Fatalf("want an allow_failure error, got %v\n%s", err, out)
+	}
+}

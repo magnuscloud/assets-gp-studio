@@ -36,14 +36,17 @@ function depths(jobs: Job[]): Record<string, number> {
 
 /** Go sends empty lists as null; turn them into arrays once, here. */
 export function normalize(p: Pipeline): Pipeline {
+  // CI systems without per-job token scopes (GitLab): a job's own access is its cloud ID token.
+  const perms = (j: { Permissions: string[] | null; Identity: string }) =>
+    p.Terms?.jobToken ? (j.Identity ? ["id-token:write"] : []) : j.Permissions ?? [];
   return {
     ...p,
-    Jobs: (p.Jobs ?? []).map((j) => ({ ...j, Needs: j.Needs ?? [], Permissions: j.Permissions ?? [], Steps: j.Steps ?? [] })),
+    Jobs: (p.Jobs ?? []).map((j) => ({ ...j, Needs: j.Needs ?? [], Permissions: perms(j), Steps: j.Steps ?? [] })),
     Identities: (p.Identities ?? []).map((id) => ({ ...id, Permissions: id.Permissions ?? [] })),
     CD: p.CD ? {
       ...p.CD,
       Environments: (p.CD.Environments ?? []).map((e) => ({ ...e, Variables: e.Variables ?? [] })),
-      Jobs: (p.CD.Jobs ?? []).map((j) => ({ ...j, Needs: j.Needs ?? [], Permissions: j.Permissions ?? [], Steps: j.Steps ?? [] })),
+      Jobs: (p.CD.Jobs ?? []).map((j) => ({ ...j, Needs: j.Needs ?? [], Permissions: perms(j), Steps: j.Steps ?? [] })),
     } : null,
     Artifacts: p.Artifacts ?? [], Gates: p.Gates ?? [], Mirrors: p.Mirrors ?? [],
     Variables: p.Variables ?? [], Secrets: p.Secrets ?? [], Warnings: p.Warnings ?? [],
@@ -62,7 +65,7 @@ export function ciIdentities(p: Pipeline) {
 
 /** What an identity's trust policy allows, for edge labels. */
 export function oidcLabel(p: Pipeline, env: string) {
-  return env ? `OIDC, environment ${env} only` : `OIDC, ${p.DefaultBranch} only`;
+  return env && p.EnvOIDC ? `OIDC, environment ${env} only` : `OIDC, ${p.DefaultBranch} only`;
 }
 
 /** The KMS key the signing identity may use, if any ("kms:Sign, ... on alias/x"). */
@@ -209,7 +212,7 @@ function NodeBody({ n, p }: { n: DNode; p: Pipeline }) {
       return (<>
         <b>Source repository</b>
         <span className="dn-sub">{p.CI.Title}</span>
-        <span className="dn-sub">Pull requests, and pushes to <code>{p.DefaultBranch}</code></span>
+        <span className="dn-sub">{p.Terms.change.charAt(0).toUpperCase() + p.Terms.change.slice(1)}s, and pushes to <code>{p.DefaultBranch}</code></span>
       </>);
     case "job": {
       const j = n.job!;

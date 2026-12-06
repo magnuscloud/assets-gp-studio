@@ -81,13 +81,25 @@ type Module struct {
 	RequiresCloud string            `yaml:"requires_cloud"` // registry: only valid with this cloud
 	// Deploy targets: the registry they can deploy from, and whether CD needs
 	// signed images to verify.
-	RequiresRegistry string        `yaml:"requires_registry"`
-	RequiresSign     bool          `yaml:"requires_sign"`
-	OIDC             *OIDCSpec     `yaml:"oidc"`
-	OIDCAudience     string        `yaml:"oidc_audience"`
-	Features         []FeatureItem `yaml:"features"` // start-page card items (Card names the card)
-	Tips             []Tip         `yaml:"tips"`     // start-page usage tips
-	Files            []FileSpec    `yaml:"files"`
+	RequiresRegistry string    `yaml:"requires_registry"`
+	RequiresSign     bool      `yaml:"requires_sign"`
+	OIDC             *OIDCSpec `yaml:"oidc"`
+	OIDCAudience     string    `yaml:"oidc_audience"`
+	// CI systems: the Checkov framework that checks their pipeline files
+	// (default github_actions); images the runner itself starts jobs in
+	// (role -> tools.yaml images key, e.g. docker: docker-cli), routed
+	// through any mirror; build_image: the build job runs in the language's
+	// build image (its Dockerfile build stage) instead of setting up the
+	// runtime; the deploy targets it supports (empty: all); and the words
+	// its documents use.
+	CheckovFramework string            `yaml:"checkov_framework"`
+	RunnerImages     map[string]string `yaml:"runner_images"`
+	BuildImage       bool              `yaml:"build_image"`
+	DeployTargets    []string          `yaml:"deploy_targets"`
+	Terms            Terms             `yaml:"terms"`
+	Features         []FeatureItem     `yaml:"features"` // start-page card items (Card names the card)
+	Tips             []Tip             `yaml:"tips"`     // start-page usage tips
+	Files            []FileSpec        `yaml:"files"`
 	Schema           map[string]any
 }
 
@@ -102,6 +114,28 @@ type OIDCSpec struct {
 	// When it is blank the subject shows a placeholder to fill in.
 	RepositoryKey  string `yaml:"repository_key"`
 	RepositoryHint string `yaml:"repository_hint"`
+	// RepositoryPlaceholder fills a blank repository (default <owner>/<name>).
+	RepositoryPlaceholder string `yaml:"repository_placeholder"`
+	// EnvironmentTrust describes a deploy role's trust after the repository,
+	// e.g. "GitHub environment {{environment}} only".
+	EnvironmentTrust string `yaml:"environment_trust"`
+}
+
+// Terms are the words a CI system's documents and views use for its
+// features. Empty fields take the GitHub Actions wording (see terms()).
+type Terms struct {
+	Platform    string `yaml:"platform" json:"platform"`       // GitHub, GitLab
+	Environment string `yaml:"environment" json:"environment"` // GitHub environment
+	Approval    string `yaml:"approval" json:"approval"`       // required reviewers
+	// CDRun says how CD runs and starts ({{branch}} is the default branch).
+	CDRun string `yaml:"cd_run" json:"cdRun"`
+	// Change is what a proposed change is called: pull request, merge request.
+	Change string `yaml:"change" json:"change"`
+	// JobToken, when set, says the CI system has no per-job token scopes
+	// (the architecture view then shows only the cloud ID token).
+	JobToken string `yaml:"job_token" json:"jobToken,omitempty"`
+	// CDWarning is added to the pipeline's warnings when it deploys.
+	CDWarning string `yaml:"cd_warning" json:"-"`
 }
 
 // Pin is a pinned container image or GitHub Action.

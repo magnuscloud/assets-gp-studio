@@ -58,3 +58,29 @@ func TestConfigFileRoundTrip(t *testing.T) {
 		t.Fatalf("number not preserved:\n%s", f.Content)
 	}
 }
+
+func TestDetectGitLab(t *testing.T) {
+	for url, want := range map[string][2]string{
+		"git@gitlab.com:example-group/sub/orders.git":                   {"example-group/sub/orders", ""},
+		"https://gitlab.example.com/platform/orders-service.git":        {"platform/orders-service", "https://gitlab.example.com"},
+		"ssh://git@gitlab.example.com:2222/platform/orders-service.git": {"platform/orders-service", "https://gitlab.example.com"},
+	} {
+		dir := filepath.Join(t.TempDir(), "orders")
+		os.MkdirAll(filepath.Join(dir, ".git"), 0o755)
+		os.WriteFile(filepath.Join(dir, "package.json"), []byte("{}"), 0o644)
+		os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("[remote \"origin\"]\n\turl = "+url+"\n"), 0o644)
+		d, err := Detect(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.CI != "gitlab-ci" || d.Repository != want[0] {
+			t.Errorf("%s: detected %s %s", url, d.CI, d.Repository)
+		}
+		if got, _ := lookup(d.Suggested, "ci.gitlab_url").(string); got != want[1] {
+			t.Errorf("%s: gitlab_url %q, want %q", url, got, want[1])
+		}
+		if got := lookup(d.Suggested, "ci.system"); got != "gitlab-ci" {
+			t.Errorf("%s: suggested ci.system %v", url, got)
+		}
+	}
+}

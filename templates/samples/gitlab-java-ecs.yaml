@@ -1,0 +1,20 @@
+# Starter sample: GitLab CI. A Java service built with Maven, pushed to Amazon
+# ECR, signed with a KMS key and deployed to ECS: DEV from CI, then INT and
+# PROD as manual jobs in protected environments. Fake data only.
+project:
+  name: payments-api
+ci:
+  system: gitlab-ci
+  repository: example-org/payments-api
+language:
+  id: java-maven
+  java_version: 21
+  jar_path: target/payments-api.jar
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+deploy:
+  target: ecs
+  container: app

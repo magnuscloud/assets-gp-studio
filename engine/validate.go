@@ -60,7 +60,7 @@ func (v *Validation) add(level, file, format string, a ...any) {
 //   - settings that are invalid for the current templates;
 //   - generated files that are missing, out of date, changed by hand, or
 //     no longer generated, using the lock of the last run;
-//   - in hand-edited workflows: gates made non-blocking, and pinned scanner
+//   - in hand-edited workflows and GitLab pipeline files: gates made non-blocking, and pinned scanner
 //     images removed or changed;
 //   - in every workflow under .github/workflows (generated or not): actions
 //     not pinned by commit SHA, no top-level permissions, pull_request_target.
@@ -147,8 +147,11 @@ func (c *Catalog) Validate(dir string, cfg map[string]any) (*Validation, error) 
 	return v, nil
 }
 
+// isWorkflow reports whether p is a pipeline file: a GitHub Actions
+// workflow, or a GitLab CI file.
 func isWorkflow(p string) bool {
-	return strings.HasPrefix(p, ".github/workflows/") && (strings.HasSuffix(p, ".yml") || strings.HasSuffix(p, ".yaml"))
+	yml := strings.HasSuffix(p, ".yml") || strings.HasSuffix(p, ".yaml")
+	return yml && (strings.HasPrefix(p, ".github/workflows/") || strings.HasPrefix(p, ".gitlab/") || p == ".gitlab-ci.yml")
 }
 
 // mustJoin joins a path that Compare already checked with SafeJoin.
@@ -174,6 +177,7 @@ var gateMarkers = []struct {
 	{" --error", true, "Semgrep no longer fails the build (--error removed)"},
 	{"--soft-fail", false, "Checkov was switched to --soft-fail"},
 	{"continue-on-error: true", false, "a step was set to continue-on-error"},
+	{"allow_failure: true", false, "a job was set to allow_failure (GitLab)"},
 	{"|| true", false, "a command ignores its exit status (|| true)"},
 }
 

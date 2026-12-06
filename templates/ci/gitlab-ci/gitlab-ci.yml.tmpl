@@ -1,0 +1,8 @@
+# GitLab reads this file. The [[ .Brand.Name ]] pipeline is generated into
+# .gitlab/[[ .Brand.Command ]]-ci.yml; this file only includes it, and is yours to extend.
+#
+# Already have a .gitlab-ci.yml? Add the include below to it instead. The
+# included file sets workflow:rules (merge requests to [[ .P.DefaultBranch ]], pushes to
+# [[ .P.DefaultBranch ]], pipelines run by hand), which then apply to your jobs too.
+include:
+  - local: .gitlab/[[ .Brand.Command ]]-ci.yml

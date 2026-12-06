@@ -1,0 +1,21 @@
+# GitLab CI with an ECS deploy: candidate -> DEV in CI, then CD to INT and PROD in the same pipeline.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: ledger-api
+ci:
+  system: gitlab-ci
+  repository: example-group/payments/ledger-api
+language:
+  id: java-maven
+  java_version: 21
+  jar_path: target/ledger-api.jar
+cloud:
+  provider: aws
+  region: eu-central-1
+registry:
+  type: ecr
+  repository: ledger/api
+deploy:
+  target: ecs
+  container: api
+  smoke_command: sh scripts/smoke-test.sh

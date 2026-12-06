@@ -62,6 +62,27 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		}
 		return r
 	}
+	// Images the runner starts jobs in (CI systems whose jobs run in containers).
+	if len(sel.CI.RunnerImages) > 0 {
+		p.RunnerImages = map[string]string{}
+		roles := make([]string, 0, len(sel.CI.RunnerImages))
+		for r := range sel.CI.RunnerImages {
+			roles = append(roles, r)
+		}
+		sort.Strings(roles)
+		for _, r := range roles {
+			p.RunnerImages[r] = img(sel.CI.RunnerImages[r])
+		}
+	}
+	if sel.CI.BuildImage {
+		r, err := puller.pull("base", expandConfigRefs(sel.Language.BaseImages["build"], cfg))
+		if err != nil {
+			return nil, fmt.Errorf("language %s: %w", sel.Language.ID, err)
+		}
+		p.BuildImage = r
+	}
+	p.Terms = termsOf(sel.CI)
+	p.EnvOIDC = sel.CI.OIDC != nil && sel.CI.OIDC.EnvironmentSubject != sel.CI.OIDC.Subject
 	if flag("container.generate_dockerfile") {
 		p.baseImages = map[string]string{}
 		stages := make([]string, 0, len(sel.Language.BaseImages))
@@ -208,7 +229,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			Gate: gate("IaC", "checkov", "any failed check", iacEnforce),
 			Run: "# --skip-download: use bundled checks only, nothing is sent to a vendor platform.\n" +
 				dockerRun("checkov", "/work") +
-				" \\\n  -d /work --framework terraform,kubernetes,dockerfile,github_actions" +
+				" \\\n  -d /work --framework terraform,kubernetes,dockerfile," + checkovFramework(sel.CI) +
 				" --skip-download --compact --quiet" + soft,
 		})
 	}
@@ -357,7 +378,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			}
 			j.Steps = append([]Step{login}, j.Steps...)
 		}
-		p.Warnings = append(p.Warnings, "Mirror login needs CI secrets, which pull requests from forks do not get: fork PRs cannot pull through the mirror.")
+		p.Warnings = append(p.Warnings, "Mirror login needs CI secrets, which "+p.Terms.Change+"s from forks do not get: they cannot pull through the mirror.")
 	}
 	if d := puller.direct(); len(d) > 0 && len(p.Mirrors) > 0 {
 		if flag("mirror.required") {
@@ -388,7 +409,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if cloudAccess {
 		p.Identities = []Identity{{
 			Name: "ci-push", Cloud: "AWS IAM role",
-			Trust:       fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository")), p.DefaultBranch),
+			Trust:       fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository"), sel.CI.OIDC), p.DefaultBranch),
 			Permissions: perms, UsedBy: "publish",
 		}}
 		if deploying {
@@ -413,7 +434,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		where += " (host in " + p.RegistryHostVar + ")"
 	}
 	if p.CIRepositoryBlank && cloudAccess {
-		p.Warnings = append(p.Warnings, sel.CI.OIDC.RepositoryHint+" not set: the role's trust policy in "+brand.Dir+"/aws-permissions.md shows <owner>/<name> to fill in. Set it in the settings to fill it in for you.")
+		p.Warnings = append(p.Warnings, sel.CI.OIDC.RepositoryHint+" not set: the role's trust policy in "+brand.Dir+"/aws-permissions.md shows "+sel.CI.OIDC.placeholder()+" to fill in. Set it in the settings to fill it in for you.")
 	}
 	if p.RegistryHostVar != "" && str("mirror.login") == "basic" && len(p.Mirrors) > 0 {
 		p.Warnings = append(p.Warnings, "The registry host is set in "+p.RegistryHostVar+": if it is the same host as the mirror, the publish job's registry account also needs pull on the mirror projects.")
@@ -574,16 +595,48 @@ func oidcSubject(cfg map[string]any, o *OIDCSpec, tmpl, env string) string {
 		sub["ci"] = ci
 	}
 	if s, _ := ci[o.RepositoryKey].(string); s == "" && o.RepositoryKey != "" {
-		ci[o.RepositoryKey] = "<owner>/<name>"
+		ci[o.RepositoryKey] = o.placeholder()
 	}
 	sub["environment"] = env
 	return expandConfigRefs(tmpl, sub)
 }
 
 // ciRepoText names the trusted CI repository, or says it is still to be filled in.
-func ciRepoText(repo string) string {
+func ciRepoText(repo string, o *OIDCSpec) string {
 	if repo != "" {
 		return repo
 	}
-	return "<owner>/<name> (to fill in)"
+	return o.placeholder() + " (to fill in)"
+}
+
+// placeholder is what a blank CI repository shows, e.g. <owner>/<name>.
+func (o *OIDCSpec) placeholder() string {
+	if o == nil || o.RepositoryPlaceholder == "" {
+		return "<owner>/<name>"
+	}
+	return o.RepositoryPlaceholder
+}
+
+// checkovFramework is the Checkov framework for the CI system's own files.
+func checkovFramework(m *Module) string {
+	if m.CheckovFramework == "" {
+		return "github_actions"
+	}
+	return m.CheckovFramework
+}
+
+// termsOf fills a CI module's terms, defaulting to the GitHub Actions words.
+func termsOf(m *Module) Terms {
+	t := m.Terms
+	def := func(v *string, d string) {
+		if *v == "" {
+			*v = d
+		}
+	}
+	def(&t.Platform, "GitHub")
+	def(&t.Environment, "GitHub environment")
+	def(&t.Approval, "required reviewers")
+	def(&t.Change, "pull request")
+	def(&t.CDRun, "a separate workflow: after a successful CI run on a push to {{branch}}, or by hand")
+	return t
 }

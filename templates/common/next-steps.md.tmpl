@@ -1,14 +1,15 @@
 [[- $ecr := eq .P.RegistryLogin "ecr" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
+[[- $gl := eq .P.CI.ID "gitlab-ci" -]]
 # Next steps for [[ .P.Project ]]
 
 [[ .Brand.Name ]] generated a [[ if .P.CD ]]CI pipeline that deploys to [[ .P.CD.First.Title ]] and a CD pipeline for [[ .P.CD.LaterTitles "and" ]][[ else ]]CI pipeline[[ end ]]. Nothing has been created in your cloud account yet.
 
-1. **Review the generated files**, especially the workflow[[ if .P.CD ]]s, the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ if $gitops ]], the starter manifests in `[[ .P.CD.ManifestsDir ]]/` (yours from now on: [[ .Brand.Command ]] never overwrites them)[[ end ]][[ if .P.Identities ]] and `[[ .Brand.Dir ]]/aws-permissions.md`[[ end ]].
+1. **Review the generated files**, especially [[ if $gl ]]the pipeline (`.gitlab/[[ .Brand.Command ]]-ci.yml`, included from `.gitlab-ci.yml`)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else ]]the workflow[[ if .P.CD ]]s, the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ if $gitops ]], the starter manifests in `[[ .P.CD.ManifestsDir ]]/` (yours from now on: [[ .Brand.Command ]] never overwrites them)[[ end ]][[ end ]][[ if .P.Identities ]] and `[[ .Brand.Dir ]]/aws-permissions.md`[[ end ]].
 [[- if .P.Identities ]]
-2. **Make sure the AWS resources exist.** [[ .Brand.Name ]] creates nothing in AWS: the IaC that owns your accounts provides [[ if .P.CD ]]the ECR repositories `[[ .P.Repository ]]-candidate` and `[[ .P.Repository ]]`, [[ if $gitops ]]the EKS clusters, a signature-verifying role for [[ .P.CD.LaterTitles "and" ]], [[ else ]]the ECS services and a deploy role per environment, [[ end ]][[ else if $ecr ]]the ECR repository `[[ .P.Repository ]]`, [[ end ]][[ if .Security.sign ]]the KMS signing key `[[ .Cloud.kms_key_alias ]]`, [[ end ]]and an IAM role that GitHub Actions can assume with OIDC. `[[ .Brand.Dir ]]/aws-permissions.md` lists the exact trust and permission policies to give it.
+2. **Make sure the AWS resources exist.** [[ .Brand.Name ]] creates nothing in AWS: the IaC that owns your accounts provides [[ if .P.CD ]]the ECR repositories `[[ .P.Repository ]]-candidate` and `[[ .P.Repository ]]`, [[ if $gitops ]]the EKS clusters, a signature-verifying role for [[ .P.CD.LaterTitles "and" ]], [[ else ]]the ECS services and a deploy role per environment, [[ end ]][[ else if $ecr ]]the ECR repository `[[ .P.Repository ]]`, [[ end ]][[ if .Security.sign ]]the KMS signing key `[[ .Cloud.kms_key_alias ]]`, [[ end ]]and an IAM role that [[ .P.CI.Title ]] can assume with OIDC. `[[ .Brand.Dir ]]/aws-permissions.md` lists the exact trust and permission policies to give it.
 [[- if .RepoBlank ]]
-   The GitHub repository was left blank: fill in `<owner>/<name>` in the trust polic[[ if .P.CD ]]ies[[ else ]]y[[ end ]]. The role[[ if .P.CD ]]s[[ end ]] must trust only that repository.
+   The [[ .P.Terms.Platform ]] [[ if $gl ]]project[[ else ]]repository[[ end ]] was left blank: fill in `[[ .RepoPlaceholder ]]` in the trust polic[[ if .P.CD ]]ies[[ else ]]y[[ end ]]. The role[[ if .P.CD ]]s[[ end ]] must trust only that [[ if $gl ]]project[[ else ]]repository[[ end ]].
 [[- end ]]
 [[- else ]]
 2. **No AWS access is needed** for this pipeline: it neither pushes to ECR nor signs with a KMS key.
@@ -23,7 +24,40 @@
    - `[[ .From ]]` → `[[ .To ]]`
 [[- end ]]
    Set the mirror up as a pull-through cache or proxy (ECR pull-through cache rule, Harbor proxy cache project, Artifactory remote repository, Nexus Docker proxy).
+[[- if $gl ]]
+   The runner itself pulls the job images (Docker CLI, Docker-in-Docker[[ if .P.BuildImage ]], the build image[[ end ]]) through the mirror too.[[ if eq (index .Config "mirror" "login") "basic" ]] Give it the mirror login in the `DOCKER_AUTH_CONFIG` CI/CD variable (masked) or in the runner's configuration.[[ end ]]
 [[- end ]]
+[[- end ]]
+[[- if $gl ]]
+3. **Set [[ if eq (len .P.Variables) 1 ]]one CI/CD variable[[ else ]]these CI/CD variables[[ end ]]** (Settings → CI/CD → Variables; mark them *Protected*, so only protected branches get them[[ if eq (index .Config "mirror" "login") "basic" ]], except the mirror login `[[ .Brand.VarPrefix ]]_MIRROR_*`, which merge request pipelines need too[[ end ]]):
+[[- range .P.Variables ]]
+   - `[[ .Name ]]`: [[ .Description ]]
+[[- end ]]
+[[- if .P.Secrets ]]
+   **And these secret variables** (*Masked and hidden* and *Protected*). [[ .Brand.Name ]] never asks for or stores their values:
+[[- range .P.Secrets ]]
+   - `[[ .Name ]]`: [[ .Description ]]
+[[- end ]]
+[[- else ]]
+   No secret variables or access keys are needed.
+[[- end ]]
+[[- if .P.CD ]]
+   **Create the GitLab environments** (Operate → Environments), and give each its variables with that *Environment scope*, marked *Protected*:
+[[- range .P.CD.Environments ]]
+   - `[[ .Name ]]` ([[ .Title ]], deployed by [[ .Pipeline ]])[[ if .Approval ]]: its deploy job is manual; protect the environment (Settings → CI/CD → Protected environments) so only your release managers may run it, and add required approvals[[ end ]].[[ if .Variables ]] Variables:[[ else ]] No variables.[[ end ]]
+[[- range .Variables ]]
+     - `[[ .Name ]]`: [[ .Description ]]
+[[- end ]]
+[[- end ]]
+   Protected environments and deployment approvals need GitLab Premium. Without them, anyone who can run pipelines on `[[ .P.DefaultBranch ]]` can start the manual deploy jobs.
+   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):
+   `docker run --rm -e AWS_REGION=[[ .Cloud.region ]] -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN [[ toolRef "cosign" ]] public-key --key awskms:///[[ .Cloud.kms_key_alias ]] > [[ .Brand.Dir ]]/cosign.pub`
+   Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
+[[- end ]]
+4. **Protect `[[ .P.DefaultBranch ]]`** (Settings → Repository → Protected branches): no direct pushes, merges by Maintainers, *Pipelines must succeed* before merging (Settings → Merge requests), and Code Owner approval for `.gitlab/` and `[[ .Brand.Dir ]]/`. The cloud roles trust every job on `[[ .P.DefaultBranch ]]`, so whoever can change the pipeline there can use them.
+   **Runners**: every job but the build runs Docker-in-Docker, so runners must allow privileged containers and share `/certs/client` (GitLab.com's hosted runners do).[[ if .CI.runner_tags ]] Jobs ask for runners tagged [[ range $i, $t := .CI.runner_tags ]][[ if $i ]], [[ end ]]`[[ $t ]]`[[ end ]].[[ end ]]
+5. **Keep pins current**: enable Renovate (GitLab has no Dependabot) for Docker images and dependencies, so pinned versions and base-image digests get update merge requests; `[[ .Brand.Command ]] upgrade` brings new scanner pins.
+[[- else ]]
 3. **Set [[ if eq (len .P.Variables) 1 ]]one repository variable[[ else ]]these repository variables[[ end ]]** (Settings → Secrets and variables → Actions → Variables):
 [[- range .P.Variables ]]
    - `[[ .Name ]]`: [[ .Description ]]
@@ -58,6 +92,7 @@
 [[- end ]]
 4. **Protect `[[ .P.DefaultBranch ]]`**: require pull requests and the `Build and test`, `Code security scans` and `Build and scan image` checks.
 5. **Keep pins current**: enable Dependabot or Renovate for GitHub Actions and Docker so pinned versions and base-image digests get update PRs.
+[[- end ]]
 6. **Exceptions**: if a finding must be accepted, add it to `[[ .Brand.Dir ]]/trivyignore.yaml` with a reason and expiry date.
 [[- if .Security.sign ]]
 [[- if .P.CD ]]
@@ -70,7 +105,7 @@
    `--insecure-ignore-tlog` is expected: images are signed without a public transparency log so names stay private.
 [[- end ]]
 [[- if .P.CD ]]
-8. **Rolling back**: run [[ .Brand.Name ]] CD by hand (Actions → [[ .Brand.Name ]] CD → Run workflow) with an earlier release image `<registry>/[[ .P.Repository ]]@sha256:<digest>`. It goes through the same checks and approvals[[ if $gitops ]], with the manifests of `[[ .P.DefaultBranch ]]` as they are now[[ end ]].
+8. **Rolling back**: [[ if $gl ]]run a pipeline on `[[ .P.DefaultBranch ]]` by hand (Build → Pipelines → Run pipeline) with `[[ glInputVar "image" ]]` set to[[ else ]]run [[ .Brand.Name ]] CD by hand (Actions → [[ .Brand.Name ]] CD → Run workflow) with[[ end ]] an earlier release image `<registry>/[[ .P.Repository ]]@sha256:<digest>`. It goes through the same checks and approvals[[ if $gitops ]], with the manifests of `[[ .P.DefaultBranch ]]` as they are now[[ end ]].
 [[- if $gitops ]]
 9. **Set up the clusters** as `[[ .Brand.Dir ]]/kubernetes-setup.md` describes: [[ .P.CD.GitOpsTitle ]] watching `[[ .P.CD.BranchPrefix ]]<env>`[[ if .P.CD.SyncStatus ]], commit status reporting (the deploy jobs wait for it)[[ end ]][[ if .P.CD.Locked ]], the deploy GitHub App and the ruleset that locks [[ .P.CD.LockedList "`%b`" "and" ]] to it (until both exist, those deploys fail)[[ else ]], a ruleset protecting the deploy branches[[ end ]], and signature enforcement in [[ .P.CD.LaterTitles "and" ]].
 [[- else ]]

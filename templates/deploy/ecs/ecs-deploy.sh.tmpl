@@ -18,7 +18,9 @@ cluster="${[[ .Brand.VarPrefix ]]_ECS_CLUSTER:?set [[ .Brand.VarPrefix ]]_ECS_CL
 service="${[[ .Brand.VarPrefix ]]_ECS_SERVICE:?set [[ .Brand.VarPrefix ]]_ECS_SERVICE on the deploy environment}"
 container=[[ shq .P.CD.Container ]]
 
-work=$(mktemp -d)
+# In the job's folder, not /tmp: the AWS CLI container mounts it, and with
+# Docker-in-Docker (GitLab) only the job's folder is shared with the daemon.
+work=$(mktemp -d "$PWD/.[[ .Brand.Command ]]-deploy.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 aws() {

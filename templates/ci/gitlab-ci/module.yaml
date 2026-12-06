@@ -1,0 +1,58 @@
+id: gitlab-ci
+kind: ci
+version: 0.1.0
+title: GitLab CI
+files:
+  # The whole pipeline, CI and CD, generated.
+  - path: ".gitlab/{{command}}-ci.yml"
+    template: pipeline.yml.tmpl
+    comment: "#"
+  # GitLab reads .gitlab-ci.yml; this one only includes the generated file.
+  # The team's file from then on (they may already have one: add the include).
+  - path: ".gitlab-ci.yml"
+    template: gitlab-ci.yml.tmpl
+    seed: true
+# Checkov checks the pipeline file with its GitLab CI rules.
+checkov_framework: gitlab_ci
+# Jobs run in containers the runner starts: the Docker CLI with a
+# Docker-in-Docker service (every scanner and tool runs with docker run, as
+# on GitHub's runners), and the AWS CLI for the OIDC sign-in. The build job
+# runs in the language's build image instead (the Dockerfile's build stage).
+runner_images:
+  docker: docker-cli
+  dind: docker-dind
+  aws: awscli
+build_image: true
+# Kubernetes (GitOps) deploys push deploy branches and wait for commit
+# statuses through GitHub; their GitLab version is still to come.
+deploy_targets: [none, ecs]
+# GitLab ID tokens. The subject names the project and branch only: GitLab
+# cannot put the environment in it, and AWS reads no other claim on
+# self-managed GitLab, so deploy roles trust the default branch too.
+oidc:
+  issuer: "{{ci.gitlab_url}}"
+  subject: "project_path:{{ci.repository}}:ref_type:branch:ref:{{ci.default_branch}}"
+  environment_subject: "project_path:{{ci.repository}}:ref_type:branch:ref:{{ci.default_branch}}"
+  environment_trust: "branch {{ci.default_branch}} only (GitLab ID tokens cannot name the environment)"
+  repository_key: repository
+  repository_hint: "GitLab project (group/project)"
+  repository_placeholder: "<group>/<project>"
+terms:
+  platform: GitLab
+  environment: GitLab environment
+  approval: "manual job, protected environment"
+  change: merge request
+  job_token: project CI/CD job token
+  cd_run: "the later jobs of the same pipeline: after promote on a push to {{branch}}, or in a pipeline run by hand with a release image"
+  cd_warning: >-
+    GitLab ID tokens cannot name the deploy environment, so every deploy role
+    trusts any job on {{branch}}: the separation between environments rests on
+    protected environments, environment-scoped protected variables and who can
+    change the pipeline on {{branch}}. Protect {{branch}} and require Code Owner
+    approval for .gitlab/.
+
+# Start-page feature card items (see catalog.yaml features).
+features:
+  - {card: Least privilege, text: "GitLab CI: an ID token only in the jobs that use the cloud, on the default branch only"}
+  - {card: Reviewable and repeatable, text: "GitLab CI jobs run in a pinned Docker CLI image", tool: docker-cli}
+  - {card: Reviewable and repeatable, text: "GitLab CI: Docker-in-Docker service pinned by digest", tool: docker-dind}

@@ -25,6 +25,10 @@ images:
   crane:    {image: gcr.io/go-containerregistry/crane, tag: v0.22.1, digest: "sha256:1f968817b95790bed063f71175aa6b8ff879fa17064020415f3e18bb6e6a36e1", license: Apache-2.0}
   awscli:   {image: docker.io/amazon/aws-cli, tag: "2.43.3", digest: "sha256:60216609894490414bd7b7e59738bd5fccbc885d131dd2d862c704766307c25d", license: Apache-2.0}
   jq:       {image: ghcr.io/jqlang/jq, tag: "1.8.2", digest: "sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486", license: MIT}
+  # GitLab CI jobs run in the Docker CLI image with a Docker-in-Docker service
+  # (the runner starts both), resolved 2026-12-06.
+  docker-cli:  {image: docker.io/library/docker, tag: 29.10.1-cli, digest: "sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25", license: Apache-2.0}
+  docker-dind: {image: docker.io/library/docker, tag: 29.10.1-dind, digest: "sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679", license: Apache-2.0}
   # Renders the Kubernetes overlays (GitOps target). linux/amd64 only.
   kustomize: {image: registry.k8s.io/kustomize/kustomize, tag: v5.8.3, digest: "sha256:429eda4a1c76a7de458d0c4ca3ded9b5d764899ff6bdaeccc1d98b1b6ee873e4", license: Apache-2.0}
 

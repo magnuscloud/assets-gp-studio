@@ -40,6 +40,18 @@ type Pipeline struct {
 	Artifacts         []Artifact
 	Gates             []Gate
 	Warnings          []string
+	// Terms are the CI system's words for environments and approvals.
+	Terms Terms
+	// EnvOIDC: deploy roles can trust one deploy environment (GitHub). When
+	// false the CI system's identity tokens cannot name it, and deploy roles
+	// trust the default branch (GitLab).
+	EnvOIDC bool
+	// RunnerImages are the images the CI runner starts jobs in (role ->
+	// reference, after mirroring); BuildImage is the build job's image when
+	// the CI module runs it in the language's build image. Both empty for
+	// GitHub Actions, whose hosted runners have Docker and set up runtimes.
+	RunnerImages map[string]string
+	BuildImage   string
 
 	baseImages map[string]string // Dockerfile stage -> image reference
 }
@@ -323,4 +335,12 @@ func (j Job) Tools() []string {
 		out = append(out, s.Tool+" "+s.ToolVersion)
 	}
 	return out
+}
+
+// capFirst upper-cases the first letter: "merge request" -> "Merge request".
+func capFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

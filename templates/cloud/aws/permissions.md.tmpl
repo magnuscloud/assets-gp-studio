@@ -1,4 +1,5 @@
 [[- $ecr := eq .P.RegistryLogin "ecr" -]]
+[[- $gl := eq .P.CI.ID "gitlab-ci" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $runner := "task execution role" ]][[ if $gitops ]][[ $runner = "cluster node role" ]][[ end -]]
 # AWS access needed by the [[ .P.Project ]] pipeline
@@ -15,8 +16,8 @@ environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]
 
 | Resource | Needed for | Value the pipeline uses |
 |---|---|---|
-| GitHub OIDC identity provider (`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`) | keyless sign-in from GitHub Actions | - |
-| IAM role for CI | [[ if $ecr ]]push to ECR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with KMS[[ end ]] | repository variable `[[ index .P.Variables 0 | varName ]]` (role ARN) |
+| [[ .P.Terms.Platform ]] OIDC identity provider (`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`) | keyless sign-in from [[ .P.CI.Title ]] | - |
+| IAM role for CI | [[ if $ecr ]]push to ECR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with KMS[[ end ]] | [[ if $gl ]]CI/CD variable[[ else ]]repository variable[[ end ]] `[[ index .P.Variables 0 | varName ]]` (role ARN) |
 [[- if .P.CD ]]
 | ECR repository `[[ .Repository ]]-candidate` in [[ .Cloud.region ]] | candidates, deployed to [[ .P.CD.First.Title ]] | found from the role's account at run time |
 | ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | released images, deployed to [[ .P.CD.LaterTitles "and" ]] | idem |
@@ -24,21 +25,21 @@ environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]
 | ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | image storage | found from the role's account at run time |
 [[- end ]]
 [[- if .Security.sign ]]
-| KMS key, alias `[[ .Cloud.kms_key_alias ]]` in [[ .Cloud.region ]] | Cosign signatures | the alias, written into the workflow |
+| KMS key, alias `[[ .Cloud.kms_key_alias ]]` in [[ .Cloud.region ]] | Cosign signatures | the alias, written into the [[ if $gl ]]pipeline[[ else ]]workflow[[ end ]] |
 [[- end ]]
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
 [[- if $gitops ]]
-| [[ .Title ]]: existing EKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; GitHub OIDC provider and deploy role (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the GitHub environment `[[ .Name ]]`[[ else ]]-[[ end ]] |
+| [[ .Title ]]: existing EKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; [[ $.P.Terms.Platform ]] OIDC provider and deploy role (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else ]]
-| [[ .Title ]]: GitHub OIDC provider and deploy role, existing ECS service | deploys to [[ .Title ]] ([[ .Pipeline ]]) | variables of the GitHub environment `[[ .Name ]]` |
+| [[ .Title ]]: [[ $.P.Terms.Platform ]] OIDC provider and deploy role, existing ECS service | deploys to [[ .Title ]] ([[ .Pipeline ]]) | variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]` |
 [[- end ]]
 [[- end ]]
 [[- end ]]
 
 ## IAM role for CI
 
-Trust policy. Only the [[ .P.DefaultBranch ]] branch of [[ if .RepoBlank ]]the repository (fill in `<owner>/<name>`)[[ else ]]`[[ .CI.repository ]]`[[ end ]] can use the role; pull requests and other branches cannot.
+Trust policy. Only the [[ .P.DefaultBranch ]] branch of [[ if .RepoBlank ]]the [[ if $gl ]]project[[ else ]]repository[[ end ]] (fill in `[[ .RepoPlaceholder ]]`)[[ else ]]`[[ .CI.repository ]]`[[ end ]] can use the role; [[ if $gl ]]merge requests[[ else ]]pull requests[[ end ]] and other branches cannot.
 
 ```json
 {
@@ -189,6 +190,16 @@ EKS access, and [[ .P.CD.First.Title ]] needs no AWS role at all: its deploy job
 `[[ .Repository ]]`, to verify a release's signature before committing it. Each trusts
 only jobs in its own GitHub environment, which start after the environment's
 required reviewers approve.
+[[- else if not .P.EnvOIDC ]]
+One role per environment, in that environment's account. CI's role has no ECS
+access at all. GitLab ID tokens cannot name the environment, so each role
+trusts jobs on `[[ .P.DefaultBranch ]]` of this project, like CI's role (the subject below is
+the same for every role). What keeps a [[ .P.CD.First.Title ]] job away from another
+environment's role is GitLab itself: each role ARN is a protected CI/CD
+variable scoped to its environment, only the deploy job of that environment
+gets it, and protected environments decide who may run the [[ .P.CD.LaterTitles "and" ]]
+jobs. Anyone who can change the pipeline on `[[ .P.DefaultBranch ]]` could still name a role
+directly, so protect the branch and require Code Owner approval for `.gitlab/`.
 [[- else ]]
 One role per environment, in that environment's account. Each trusts only
 jobs in its own GitHub environment, so a [[ .P.CD.First.Title ]] job cannot use another
@@ -196,7 +207,7 @@ environment's role, and [[ .P.CD.LaterTitles "and" ]] deploys can only start aft
 environment's required reviewers approve. CI's role has no ECS access at all.
 [[- end ]]
 
-[[ if $gitops ]]The [[ .P.CD.LaterTitles "and" ]] accounts need[[ else ]]Every deploy account needs[[ end ]] the GitHub OIDC identity provider
+[[ if $gitops ]]The [[ .P.CD.LaterTitles "and" ]] accounts need[[ else ]]Every deploy account needs[[ end ]] the [[ .P.Terms.Platform ]] OIDC identity provider
 (`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`).
 [[- range .P.Identities ]]
 [[- if .Environment ]]
@@ -204,7 +215,7 @@ environment's required reviewers approve. CI's role has no ECS access at all.
 
 ### [[ upper .Environment ]] deploy role ([[ .Name ]])
 
-Trust policy[[ if $root.RepoBlank ]] (fill in `<owner>/<name>`)[[ end ]]:
+Trust policy[[ if $root.RepoBlank ]] (fill in `[[ $root.RepoPlaceholder ]]`)[[ end ]]:
 
 ```json
 {

@@ -1,0 +1,30 @@
+{
+  "properties": {
+    "repository": {
+      "title": "GitLab project",
+      "description": "group/project (subgroups allowed). The cloud trust policy allows only this project and branch. Optional: if blank, the permissions page shows <group>/<project> to fill in.",
+      "type": "string",
+      "pattern": "^([A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+)?$",
+      "examples": [
+        "your-group/orders-api"
+      ]
+    },
+    "gitlab_url": {
+      "title": "GitLab address",
+      "description": "https://gitlab.com, or your self-managed GitLab. It issues the ID tokens AWS trusts.",
+      "type": "string",
+      "default": "https://gitlab.com",
+      "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]+)?$"
+    },
+    "runner_tags": {
+      "title": "Runner tags",
+      "description": "Tags that pick runners able to run Docker-in-Docker (privileged). Empty: any runner, such as GitLab.com's hosted runners.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]+$"
+      }
+    }
+  }
+}

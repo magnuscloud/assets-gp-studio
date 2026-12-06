@@ -47,7 +47,7 @@ function Details({ pipeline: p, selected }: { pipeline: Pipeline; selected: stri
   const panel = (title: string, body: React.ReactNode) => <div className="panel detail"><h4>{title}</h4>{body}</div>;
   switch (selected) {
     case "source":
-      return panel("Source repository", <p>{p.CI.Title} runs the pipeline on pull requests and on pushes to <code>{p.DefaultBranch}</code>. Pull requests run every job up to the image scan; only pushes to <code>{p.DefaultBranch}</code> publish{p.Artifacts.some((x) => x.Name === "Signature") ? " and sign" : ""}.</p>);
+      return panel("Source repository", <p>{p.CI.Title} runs the pipeline on {p.Terms.change}s and on pushes to <code>{p.DefaultBranch}</code>. Each {p.Terms.change} runs every job up to the image scan; only pushes to <code>{p.DefaultBranch}</code> publish{p.Artifacts.some((x) => x.Name === "Signature") ? " and sign" : ""}.</p>);
     case "registry":
       return panel(p.Registry, <>
         {p.RegistryHost && <p>Host: <code>{p.RegistryHost}</code></p>}
@@ -68,10 +68,10 @@ function Details({ pipeline: p, selected }: { pipeline: Pipeline; selected: stri
       if (!p.CD) return panel("CD", <p className="muted">No deploy target chosen. Choose one on the Deploy settings page: CI then deploys each tested image to the first environment, and a CD pipeline verifies the signature by digest before it deploys to each later one.</p>);
       return (<>
         {panel(`CD: ${p.CD.Target.Title}`, <>
-          <p>A separate workflow. It starts after a successful CI run on a push to <code>{p.DefaultBranch}</code>, or by hand with a release image (for example to roll back), and never builds anything.</p>
+          <p>Runs as {p.Terms.cdRun.replace("{{branch}}", p.DefaultBranch)}, for example to roll back. It never builds anything.</p>
           {p.CD.GitOps && <p>GitOps: each deploy renders <code>{p.CD.ManifestsDir}/overlays/&lt;env&gt;</code> with the image pinned by digest and commits it to the environment's deploy branch; {p.CD.GitOpsTitle} applies it in the cluster{p.CD.SyncStatus ? " and reports back as a commit status, which the deploy job waits for" : ""}. No cluster credentials in CI or CD; cluster setup is in <code>.gpstudio/kubernetes-setup.md</code>.</p>}
           <ul>{p.CD.Environments.map((e) => (
-            <li key={e.Name}><b>{e.Title}</b> (GitHub environment <code>{e.Name}</code>): deployed by {e.Pipeline}, {e.Approval ? "after required reviewers approve" : "no approval"}, {e.Identity ? <>role <i>{e.Identity}</i></> : "no cloud role"}{e.Branch && <>, branch <code>{e.Branch}</code></>}.{(e.Variables ?? []).length > 0 && <> Variables: {(e.Variables ?? []).map((v) => <code key={v.Name}>{v.Name} </code>)}</>}</li>
+            <li key={e.Name}><b>{e.Title}</b> ({p.Terms.environment} <code>{e.Name}</code>): deployed by {e.Pipeline}, {e.Approval ? `approval: ${p.Terms.approval}` : "no approval"}, {e.Identity ? <>role <i>{e.Identity}</i></> : "no cloud role"}{e.Branch && <>, branch <code>{e.Branch}</code></>}.{(e.Variables ?? []).length > 0 && <> Variables: {(e.Variables ?? []).map((v) => <code key={v.Name}>{v.Name} </code>)}</>}</li>
           ))}</ul>
         </>)}
         {p.CD.Jobs.map((j) => <JobCard key={j.ID} job={j} branch={p.DefaultBranch} cloudLabel={cloudName(p)} cd />)}
@@ -106,7 +106,7 @@ export default function Architecture({ pipeline, text, drawio }: { pipeline: Pip
         <div>
           <h2>Pipeline architecture: {p.Project}</h2>
           <p className="muted">
-            {p.CI.Title} · {p.Language.Title} ({p.Runtime.Name} {p.Runtime.Version}) · {p.Cloud.Title}. Pull requests run every gate;
+            {p.CI.Title} · {p.Language.Title} ({p.Runtime.Name} {p.Runtime.Version}) · {p.Cloud.Title}. Every {p.Terms.change} runs every gate;
             only pushes to <code>{p.DefaultBranch}</code> publish{p.Artifacts.some((x) => x.Name === "Signature") ? " and sign" : ""}.
           </p>
           <p className="arch-note">

@@ -376,6 +376,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	if smokeRule(cd) == "" {
 		p.Warnings = append(p.Warnings, "No smoke test: a deploy that starts but does not serve still promotes to the next environment. Set deploy.smoke_path.")
 	}
+	if w := p.Terms.CDWarning; w != "" {
+		p.Warnings = append(p.Warnings, strings.ReplaceAll(w, "{{branch}}", p.DefaultBranch))
+	}
 	if gitops && !cd.LockBranches {
 		p.Warnings = append(p.Warnings, "deploy.lock_branches is off: anyone with write access to the repository can push a deploy branch and skip the approvals.")
 	}
@@ -385,7 +388,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 
 	// Environments and their identities.
 	var ids []Identity
-	trustRepo := ciRepoText(str("ci.repository"))
+	trustRepo := ciRepoText(str("ci.repository"), sel.CI.OIDC)
 	for i, e := range envs {
 		verify := e.pipeline == "CD"
 		var vars []Variable
@@ -433,11 +436,23 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		}
 		ids = append(ids, Identity{
 			Name: "deploy-" + e.name, Cloud: "AWS IAM role (" + e.title + " account)",
-			Trust:       fmt.Sprintf("OIDC: %s, GitHub environment %s only", trustRepo, e.name),
+			Trust:       "OIDC: " + trustRepo + ", " + envTrust(cfg, sel.CI.OIDC, e.name),
 			Environment: e.name, Permissions: perms, UsedBy: "deploy-" + e.name,
 		})
 	}
 	return ids
+}
+
+// envTrust describes whom a deploy role trusts, after the repository: one
+// deploy environment where the CI system's identity token names it.
+func envTrust(cfg map[string]any, o *OIDCSpec, env string) string {
+	t := "GitHub environment {{environment}} only"
+	if o != nil && o.EnvironmentTrust != "" {
+		t = o.EnvironmentTrust
+	}
+	sub := deepCopy(cfg).(map[string]any)
+	sub["environment"] = env
+	return expandConfigRefs(t, sub)
 }
 
 func smokeRule(cd *CD) string {

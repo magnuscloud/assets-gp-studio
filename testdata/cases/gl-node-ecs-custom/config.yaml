@@ -1,0 +1,24 @@
+# GitLab CI with an ECS deploy to the team's own environment names (test
+# from CI without approval, then pre-prod and live as manual jobs). The
+# GitLab project is left blank and gates only warn. Fake example data only.
+project:
+  name: catalog-web
+ci:
+  system: gitlab-ci
+language:
+  id: node
+cloud:
+  provider: aws
+  region: us-west-2
+registry:
+  type: ecr
+  repository: catalog/web
+security:
+  mode: warn
+deploy:
+  target: ecs
+  smoke_path: /healthz
+  environments:
+    - {name: test, approval: false}
+    - {name: pre-prod}
+    - {name: live}

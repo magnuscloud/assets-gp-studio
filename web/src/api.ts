@@ -60,6 +60,10 @@ export interface CD { Target: { ID: string; Title: string; Version: string }; Wo
 export interface Pipeline {
   Project: string;
   DefaultBranch: string;
+  /** The CI system's words for environments, approvals and how CD runs. */
+  /** Deploy roles can trust one environment (GitHub); false on GitLab. */
+  EnvOIDC: boolean;
+  Terms: { platform: string; environment: string; approval: string; cdRun: string; change: string; jobToken?: string };
   CI: { ID: string; Title: string; Version: string };
   Language: { ID: string; Title: string; Version: string };
   Cloud: { ID: string; Title: string; Version: string };

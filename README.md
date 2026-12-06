@@ -8,8 +8,9 @@ leaves your machine.
 
 > Formerly SecureFlow: projects saved under that name still open, and the
 > tool lists the old files to move or delete. Name and checks: `SPEC.md`
-> (section 1). Status: milestone A (engine +
-> GitHub Actions CI for Java/Maven and Node.js on AWS).
+> (section 1). Status: milestones A and B (GitHub Actions CI for Java/Maven
+> and Node.js on AWS; CD to Amazon ECS and to EKS with Argo CD or Flux) and
+> the first part of C: GitLab CI, with CD to Amazon ECS.
 
 ## Get the code
 
@@ -149,6 +150,19 @@ cloud, through OIDC; no long-lived keys.
 owns your accounts. `.gpstudio/aws-permissions.md` lists exactly what that
 code must provide: the role's trust and permission policies as JSON, and the
 repository and key settings. No account IDs are written into any file.
+
+### GitLab CI
+
+With `ci.system: gitlab-ci` the same stages are generated into
+`.gitlab/gpstudio-ci.yml`, included from a starter `.gitlab-ci.yml`. Jobs run
+in a pinned Docker CLI image with a Docker-in-Docker service (runners must
+allow privileged containers; GitLab.com's hosted runners do), the build runs in
+the language's pinned build image, and AWS access comes from a GitLab ID token
+in the jobs that need it. With a deploy target, CD is the later part of the same
+pipeline: INT and PROD are manual jobs in protected environments, and a pipeline
+run by hand with `GPSTUDIO_RELEASE_IMAGE` rolls back. GitLab ID tokens cannot
+name the environment, so the deploy roles trust the default branch; NEXT_STEPS
+says how to protect it. Kubernetes (GitOps) deploys are GitHub-only for now.
 
 ## Your own registry and image mirror
 

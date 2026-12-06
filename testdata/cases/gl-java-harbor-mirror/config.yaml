@@ -1,0 +1,28 @@
+# GitLab CI on a self-managed GitLab with tagged runners: Harbor as both the
+# publish registry and the image mirror (proxy cache projects), for runners
+# without internet access. No deploy target. Fake data only.
+project:
+  name: claims-api
+ci:
+  system: gitlab-ci
+  repository: example-group/claims-api
+  gitlab_url: https://gitlab.example.com
+  runner_tags: [docker-privileged, linux]
+language:
+  id: java-maven
+  java_version: 21
+  jar_path: target/claims-api.jar
+cloud:
+  provider: aws
+  region: ap-south-1
+registry:
+  type: harbor
+  host: harbor.example.com
+  repository: claims/claims-api
+mirror:
+  registries:
+    docker.io: harbor.example.com/dockerhub-proxy
+    ghcr.io: harbor.example.com/ghcr-proxy
+    gcr.io: harbor.example.com/gcr-proxy
+  login: basic
+  required: true

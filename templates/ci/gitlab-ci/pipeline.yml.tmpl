@@ -1,0 +1,266 @@
+#
+[[- $br := .P.DefaultBranch ]]
+[[- $vp := .Brand.VarPrefix ]]
+[[- $release := glInputVar "image" ]]
+[[- if .P.CD ]]
+# [[ .Brand.Name ]] pipeline for [[ .P.Project ]].
+#   CI: build -> scan -> build image -> scan image -> push candidate
+#       -> deploy to [[ .P.CD.First.Title ]] and smoke test -> promote, sign, release.
+#   CD: release -> [[ .P.CD.LaterChain " -> " ]], deploying the image CI released.
+# Merge requests to [[ $br ]] run the build and all security gates. Only pushes to
+# [[ $br ]] push, deploy and release. To roll back, run a pipeline on [[ $br ]] by hand
+# (Build > Pipelines > Run pipeline) with [[ $release ]] set to an earlier release
+# image by digest: only the CD jobs run, with the same checks and approvals.
+[[- else ]]
+# [[ .Brand.Name ]] pipeline for [[ .P.Project ]]: build -> scan -> build image -> scan image -> publish, sign.
+# Merge requests to [[ $br ]] run the build and all security gates. Only pushes to
+# [[ $br ]] publish and sign the image, and only that job can reach the cloud.
+[[- end ]]
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == [[ quote $br ]]
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == [[ quote $br ]]
+    - if: $CI_PIPELINE_SOURCE == "web"
+  # A new commit cancels the running pipeline's interruptible jobs: the build
+  # and scans, never a push, deploy or release.
+  auto_cancel:
+    on_new_commit: interruptible
+
+stages:
+[[- range glJobs .P.AllJobs ]]
+  - [[ .Name ]]
+[[- end ]]
+
+variables:
+  [[ $vp ]]_COMMIT: $CI_COMMIT_SHA
+[[- range .P.Env ]]
+  [[ .Name ]]: [[ if .Var ]][[ quote (printf "$%s" .Var) ]][[ else ]][[ quote .Value ]][[ end ]]
+[[- end ]]
+[[- if .P.CD ]]
+  [[ $release ]]:
+    value: ""
+    description: "Only to deploy by hand (for example to roll back): a release image pinned by digest, <registry>/[[ .P.Repository ]]@sha256:<digest>. Leave empty to run CI."
+[[- end ]]
+
+# Every job but the build runs in the pinned Docker CLI image and starts its
+# tools as pinned containers (docker run image@digest) on a Docker-in-Docker
+# service, so the runner must allow privileged containers.
+.[[ .Brand.Command ]]-docker:
+  image: [[ runnerImage "docker" ]]
+  services:
+    - name: [[ runnerImage "dind" ]]
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_CERT_PATH: /certs/client
+    DOCKER_TLS_VERIFY: "1"
+    # Docker logins live in the project folder, which the Docker service
+    # shares, so tool containers can mount them read-only: under .git, which
+    # no scanner reads, so a login is never scanned or printed. Removed after the job.
+    HOME: $CI_PROJECT_DIR/.git/[[ .Brand.Command ]]-home
+  before_script:
+    - mkdir -p "$HOME"
+[[- $root := . ]]
+[[- range glJobs .P.AllJobs ]]
+[[- $job := . ]]
+
+# [[ .Purpose ]]
+[[ .Name ]]:
+  stage: [[ .Name ]]
+[[- if .Docker ]]
+  extends: .[[ $root.Brand.Command ]]-docker
+[[- else ]]
+  image: [[ .Image ]]
+[[- end ]]
+[[- if .Needs ]]
+  needs:
+[[- range .Needs ]]
+    - job: [[ .Job ]]
+      artifacts: [[ .Artifacts ]]
+[[- if .Optional ]]
+      optional: true # absent when CD was started by hand
+[[- end ]]
+[[- end ]]
+[[- else ]]
+  needs: []
+[[- end ]]
+[[- $when := "" ]][[ if .Manual ]][[ $when = "\n      when: manual" ]][[ end ]]
+[[- if eq .Kind "publish" ]]
+  rules:
+[[- if $root.P.CD ]]
+    - if: $[[ $release ]]
+      when: never
+[[- end ]]
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == [[ quote $br ]][[ $when ]]
+[[- else if eq .Kind "cd" ]]
+  rules:
+    # By hand, with a release image (the release job checks it is on [[ $br ]]).
+    - if: $CI_PIPELINE_SOURCE == "web" && $[[ $release ]][[ $when ]]
+    - if: $[[ $release ]]
+      when: never
+    # After CI promoted a release on a push to [[ $br ]].
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == [[ quote $br ]][[ $when ]]
+[[- else if $root.P.CD ]]
+  rules:
+    - if: $[[ $release ]]
+      when: never # a CD run by hand builds nothing
+    - when: on_success
+[[- end ]]
+[[- if .Manual ]]
+  # Approval: a person starts this job. Protected environment settings decide
+  # who may (and, on GitLab Premium, who must approve first).
+  allow_failure: false
+[[- end ]]
+[[- if .Environment ]]
+  # GitLab environment: its scoped variables and protection apply.
+  environment:
+    name: [[ .Environment ]]
+  resource_group: deploy-[[ .Environment ]] # one deploy at a time per environment
+[[- end ]]
+  interruptible: [[ eq .Kind "ci" ]]
+  timeout: 30m
+[[- if $root.CI.runner_tags ]]
+  tags:
+[[- range $root.CI.runner_tags ]]
+    - [[ quote . ]]
+[[- end ]]
+[[- end ]]
+[[- if or .Vars .GitDepth .NoClone (not .Docker) ]]
+  variables:
+[[- if .NoClone ]]
+    GIT_STRATEGY: none # needs only the artifacts of earlier jobs
+[[- end ]]
+[[- if .GitDepth ]]
+    GIT_DEPTH: "[[ .GitDepth ]]" # full history for secret scanning
+[[- end ]]
+[[- if not .Docker ]]
+[[- if eq $root.P.Runtime.Name "java" ]]
+    MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+[[- else if eq $root.P.Runtime.Name "node" ]]
+    npm_config_cache: "$CI_PROJECT_DIR/.npm"
+[[- end ]]
+[[- end ]]
+[[- range .Vars ]]
+    [[ .Name ]]: [[ .Value ]]
+[[- end ]]
+[[- end ]]
+[[- if .Identity ]]
+  # An ID token for AWS only in this job; the role's trust policy names the
+  # audience, this project and [[ $br ]] (see [[ $root.Brand.Dir ]]/aws-permissions.md).
+  id_tokens:
+    [[ $vp ]]_ID_TOKEN:
+      aud: [[ $root.OIDC.Audience ]]
+[[- end ]]
+[[- if not .Docker ]]
+  cache:
+    key:
+      files:
+[[- if eq $root.P.Runtime.Name "java" ]]
+        - pom.xml
+    paths:
+      - .m2/repository/
+[[- else ]]
+        - package-lock.json
+    paths:
+      - .npm/
+[[- end ]]
+[[- end ]]
+  script:
+[[- if .Exports ]]
+    - |
+      # Values from earlier jobs (dotenv reports) or from the person who ran the pipeline.
+[[- range .Exports ]]
+      export [[ .Name ]]=[[ .Value ]]
+[[- end ]]
+[[- end ]]
+[[- range .Steps ]]
+[[- if eq .Kind "setup-runtime" ]]
+    - |
+      # [[ .Name ]]: the job image ([[ $root.P.Language.Title ]] build image, pinned by digest).
+[[- if eq $root.P.Runtime.Name "java" ]]
+      java -version
+      mvn -v
+[[- else ]]
+      node --version
+      npm --version
+[[- end ]]
+[[- else if eq .Kind "cloud-login" ]]
+    - |
+      # [[ .Name ]]
+[[- if index .With "environment" ]]
+      # Short-lived credentials from this job's GitLab ID token. The role ARN is a
+      # variable scoped to the [[ index .With "environment" ]] environment.
+[[- else ]]
+      # Short-lived credentials from this job's GitLab ID token. The role only trusts
+      # this project's [[ $br ]] branch (see [[ $root.Brand.Dir ]]/aws-permissions.md).
+[[- end ]]
+      creds=$(docker run --rm -e AWS_REGION -e [[ $vp ]]_ID_TOKEN -e ROLE_ARN="$[[ index .With "role_var" ]]" \
+        -e SESSION="[[ $root.Brand.Command ]]-$CI_JOB_ID" --entrypoint sh [[ runnerImage "aws" ]] \
+        -c 'aws sts assume-role-with-web-identity --role-arn "$ROLE_ARN" --role-session-name "$SESSION" --web-identity-token "$[[ $vp ]]_ID_TOKEN" --duration-seconds 3600 --query "Credentials.[AccessKeyId,SecretAccessKey,SessionToken]" --output text')
+      set -- $creds
+      if [ "$#" -ne 3 ]; then echo "AWS sign-in failed: check [[ index .With "role_var" ]] and the role's trust policy." >&2; exit 1; fi
+      export AWS_ACCESS_KEY_ID="$1" AWS_SECRET_ACCESS_KEY="$2" AWS_SESSION_TOKEN="$3"
+[[- else if eq .Kind "registry-login" ]]
+[[- if eq (index .With "login") "ecr" ]]
+    - |
+      # [[ .Name ]]: the registry of the role's account.
+      account=$(docker run --rm -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \
+        [[ runnerImage "aws" ]] sts get-caller-identity --query Account --output text)
+      export [[ $vp ]]_REGISTRY="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+      docker run --rm -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \
+        [[ runnerImage "aws" ]] ecr get-login-password \
+        | docker login --username AWS --password-stdin "$[[ $vp ]]_REGISTRY"
+[[- else ]]
+    - |
+      # [[ .Name ]]
+      # Robot account: name in a CI/CD variable, token in a masked, protected CI/CD variable.
+      printf '%s' "$[[ index .With "password_secret" ]]" \
+        | docker login --username "$[[ index .With "username_var" ]]" --password-stdin [[ if index .With "host_var" ]]"$[[ index .With "host_var" ]]"[[ else ]][[ shq (index .With "host") ]][[ end ]]
+[[- end ]]
+[[- else if eq .Kind "run" ]]
+    - |
+      # [[ .Name ]]
+[[- if .Gate ]]
+      # Gate: [[ .Gate.Rule ]] -> [[ if .Gate.Enforce ]]fail the [[ if $job.Environment ]]deploy[[ else ]]build[[ end ]][[ else ]]warn only[[ end ]]
+[[- end ]]
+[[- if .Env ]]
+      (
+[[- range .Env ]]
+        export [[ .Name ]]=[[ if .Var ]]"$[[ .Var ]]"[[ else ]][[ shq .Value ]][[ end ]]
+[[- end ]]
+[[ indent 8 .Run ]]
+      )
+[[- else ]]
+[[ indent 6 .Run ]]
+[[- end ]]
+[[- if .Output ]]
+      echo "[[ glOutVar $job.ID .OutputName ]]=$(cat [[ .Output ]])" >> [[ $root.Brand.Command ]]-outputs.env
+[[- end ]]
+[[- end ]]
+[[- end ]]
+[[- if .DropPaths ]]
+    - |
+      # Kept for the next job on pushes to [[ $br ]] only.
+      if [ "$CI_PIPELINE_SOURCE" != "push" ] || [ "$CI_COMMIT_BRANCH" != [[ quote $br ]] ]; then rm -f[[ range .DropPaths ]] [[ . ]][[ end ]]; fi
+[[- end ]]
+[[- if .Logins ]]
+  after_script:
+    - rm -rf "$HOME" # registry logins
+[[- end ]]
+[[- if or .Paths .Dotenv ]]
+  artifacts:
+[[- if .Paths ]]
+    paths:
+[[- range .Paths ]]
+      - [[ . ]]
+[[- end ]]
+    expire_in: [[ .ExpireIn ]]
+[[- end ]]
+[[- if .Dotenv ]]
+    reports:
+      dotenv: [[ $root.Brand.Command ]]-outputs.env
+[[- end ]]
+[[- end ]]
+[[- end ]]

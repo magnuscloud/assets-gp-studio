@@ -82,9 +82,21 @@ func Detect(dir string) (*Detection, error) {
 		}
 	}
 	sort.Strings(d.ExistingPipelines)
-	d.Repository = gitHubRemote(abs)
-	if exists(".github") || d.Repository != "" {
+	origin := originURL(abs)
+	d.Repository = gitHubRemote(origin)
+	gitlabURL := ""
+	switch {
+	case exists(".github") || d.Repository != "":
 		d.CI = "github-actions"
+	default:
+		if host, path := gitLabRemote(origin); path != "" {
+			d.CI, d.Repository = "gitlab-ci", path
+			if host != "gitlab.com" {
+				gitlabURL = "https://" + host
+			}
+		} else if exists(".gitlab-ci.yml") {
+			d.CI = "gitlab-ci"
+		}
 	}
 
 	if b, err := readFirst(abs, ConfigFileName, legacyConfigFileName); err == nil {
@@ -100,8 +112,14 @@ func Detect(dir string) (*Detection, error) {
 	} else {
 		name := sanitizeName(filepath.Base(abs))
 		ci := map[string]any{"system": "github-actions"}
+		if d.CI != "" {
+			ci["system"] = d.CI
+		}
 		if d.Repository != "" {
 			ci["repository"] = d.Repository
+		}
+		if gitlabURL != "" {
+			ci["gitlab_url"] = gitlabURL
 		}
 		lang := map[string]any{}
 		if d.Language != "" {
@@ -122,8 +140,28 @@ func Detect(dir string) (*Detection, error) {
 
 var remoteRE = regexp.MustCompile(`github\.com[:/]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(\.git)?/?$`)
 
-// gitHubRemote reads the origin URL from .git/config without running git.
-func gitHubRemote(dir string) string {
+// gitLabRE matches a GitLab remote: a host with "gitlab" in its name, then
+// the project path (groups and subgroups allowed).
+var gitLabRE = regexp.MustCompile(`^(?:https://|ssh://git@|git@)([A-Za-z0-9.-]*gitlab[A-Za-z0-9.-]*)(?::[0-9]+)?[:/]([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+)/?$`)
+
+// gitHubRemote returns owner/name of a GitHub remote URL.
+func gitHubRemote(url string) string {
+	if m := remoteRE.FindStringSubmatch(url); m != nil {
+		return m[1] + "/" + m[2]
+	}
+	return ""
+}
+
+// gitLabRemote returns the host and project path of a GitLab remote URL.
+func gitLabRemote(url string) (string, string) {
+	if m := gitLabRE.FindStringSubmatch(url); m != nil {
+		return m[1], strings.TrimSuffix(m[2], ".git")
+	}
+	return "", ""
+}
+
+// originURL reads the origin URL from .git/config without running git.
+func originURL(dir string) string {
 	f, err := os.Open(filepath.Join(dir, ".git", "config"))
 	if err != nil {
 		return ""
@@ -138,9 +176,7 @@ func gitHubRemote(dir string) string {
 			continue
 		}
 		if k, v, ok := strings.Cut(line, "="); inOrigin && ok && strings.TrimSpace(k) == "url" {
-			if m := remoteRE.FindStringSubmatch(strings.TrimSpace(v)); m != nil {
-				return m[1] + "/" + m[2]
-			}
+			return strings.TrimSpace(v)
 		}
 	}
 	return ""

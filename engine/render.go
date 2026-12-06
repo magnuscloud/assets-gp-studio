@@ -231,6 +231,8 @@ type tmplContext struct {
 	// a placeholder.
 	RepoBlank  bool
 	Repository string
+	// RepoPlaceholder is what a blank CI repository shows, e.g. <owner>/<name>.
+	RepoPlaceholder string
 	// Env is the environment of a per-environment file ({{env}} in its path).
 	Env *Environment
 }
@@ -244,8 +246,9 @@ func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplC
 		P: p,
 	}
 	ctx.Repository = p.Repository
+	ctx.RepoPlaceholder = sel.CI.OIDC.placeholder()
 	if sel.CI.OIDC != nil {
-		ctx.OIDC.Issuer = sel.CI.OIDC.Issuer
+		ctx.OIDC.Issuer = expandConfigRefs(sel.CI.OIDC.Issuer, cfg)
 		sub := cfg
 		if p.CIRepositoryBlank {
 			sub = deepCopy(cfg).(map[string]any)
@@ -254,7 +257,7 @@ func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplC
 				ci = map[string]any{}
 				sub["ci"] = ci
 			}
-			ci[sel.CI.OIDC.RepositoryKey] = "<owner>/<name>"
+			ci[sel.CI.OIDC.RepositoryKey] = sel.CI.OIDC.placeholder()
 			ctx.RepoBlank = true
 		}
 		ctx.OIDC.Subject = expandConfigRefs(sel.CI.OIDC.Subject, sub)
@@ -381,6 +384,18 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 		"trimSuffix": func(suffix, s string) string { return strings.TrimSuffix(s, suffix) },
 		"trimScheme": func(s string) string { return strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://") },
 		"varName":    func(v Variable) string { return v.Name },
+		"capFirst":   capFirst,
+		// GitLab CI: jobs laid out for the pipeline file (see gitlab.go).
+		"glJobs":     func(js []Job) ([]glJob, error) { return gitlabJobs(p, js) },
+		"glOutVar":   glOutVar,
+		"glInputVar": glInputVar,
+		"runnerImage": func(role string) (string, error) {
+			r, ok := p.RunnerImages[role]
+			if !ok {
+				return "", fmt.Errorf("no runner image %q (runner_images in the CI module.yaml)", role)
+			}
+			return r, nil
+		},
 	}
 }
 

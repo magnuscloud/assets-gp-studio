@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/goccy/go-yaml"
@@ -175,6 +176,9 @@ func (c *Catalog) Resolve(raw map[string]any) (map[string]any, Selection, error)
 	}
 	if sign, _ := lookup(cfg, "security.sign").(bool); sel.Deploy.RequiresSign && !sign {
 		return nil, sel, &ConfigError{[]Problem{{"security.sign", "must be on to deploy: CD verifies the image signature before every deploy after the first environment"}}}
+	}
+	if ts := sel.CI.DeployTargets; len(ts) > 0 && !slices.Contains(ts, sel.Deploy.ID) {
+		return nil, sel, &ConfigError{[]Problem{{"deploy.target", fmt.Sprintf("%s is not available with %s yet; choose one of %s", sel.Deploy.Title, sel.CI.Title, strings.Join(ts, ", "))}}}
 	}
 	if err := checkEnvironments(cfg); err != nil {
 		return nil, sel, err

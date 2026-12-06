@@ -17,9 +17,20 @@ environment="${1:?usage: smoke-test.sh <environment>}"
 base="${[[ .Brand.VarPrefix ]]_BASE_URL:?set [[ .Brand.VarPrefix ]]_BASE_URL on the $environment environment}"
 url="${base%/}"[[ shq .P.CD.SmokePath ]]
 
+# The status of the first response (a redirect is not a 200): curl, or BusyBox
+# wget where curl is missing (Alpine-based job images such as docker:cli).
+http_status() {
+  if command -v curl > /dev/null 2>&1; then
+    curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$1"
+  else
+    wget -S -T 10 -O /dev/null "$1" 2>&1 \
+      | awk '/^ *HTTP\// { print $2; found = 1; exit } END { if (!found) print "000" }'
+  fi
+}
+
 attempt=1
 while :; do
-  code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$url") || code=000
+  code=$(http_status "$url") || code=000
   if [ "$code" = 200 ]; then
     echo "$url answered 200."
     break

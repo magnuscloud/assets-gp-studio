@@ -19,7 +19,7 @@ func (p *Pipeline) ArchitectureMermaid() string {
 	cloudRow := len(ids) > 0 || ecr
 
 	w("flowchart LR")
-	w(`  source["Source repository<br/>pull requests, and pushes to %s"]`, mmd(p.DefaultBranch))
+	w(`  source["Source repository<br/>%ss, and pushes to %s"]`, mmd(p.Terms.Change), mmd(p.DefaultBranch))
 
 	w(`  subgraph runner["%s runner"]`, mmd(p.CI.Title))
 	w("    direction LR")
@@ -172,7 +172,7 @@ func (p *Pipeline) ciIdentities() []Identity {
 
 // oidcLabel describes what an identity's trust policy allows.
 func (p *Pipeline) oidcLabel(id Identity) string {
-	if id.Environment != "" {
+	if id.Environment != "" && p.EnvOIDC {
 		return "OIDC, environment " + id.Environment + " only"
 	}
 	return "OIDC, " + p.DefaultBranch + " only"

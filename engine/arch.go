@@ -18,7 +18,7 @@ func (r *Result) ArchitectureText() string {
 	w("%s architecture: %s%s", brand.Name, p.Project, pad(76-len(brand.Name)-len(p.Project)-16, "template set "+r.TemplateSet))
 	w("%s", rule)
 	w("CI   %s · %s · %s", p.CI.Title, p.Language.Title, p.Runtime.Name+" "+p.Runtime.Version)
-	w("     runs on: pull requests and pushes to %s; publishes only from %s", p.DefaultBranch, p.DefaultBranch)
+	w("     runs on: %ss and pushes to %s; publishes only from %s", p.Terms.Change, p.DefaultBranch, p.DefaultBranch)
 	w("")
 	jobs := func(list []Job) {
 		for i, j := range list {
@@ -41,6 +41,13 @@ func (r *Result) ArchitectureText() string {
 			}
 			w(" %d %s%s%s", i+1, j.Name, after, cond)
 			perms := strings.Join(j.Permissions, ", ")
+			if p.Terms.JobToken != "" {
+				// No per-job token scopes: only the cloud ID token is the job's own.
+				perms = p.Terms.JobToken
+				if j.Identity != "" {
+					perms += ", ID token"
+				}
+			}
 			if perms == "" {
 				perms = "none"
 			}
@@ -67,7 +74,7 @@ func (r *Result) ArchitectureText() string {
 	jobs(p.Jobs)
 	w("")
 	if p.CD != nil {
-		w("CD   %s CD, a separate workflow: after a successful CI run on a push to %s, or by hand", brand.Name, p.DefaultBranch)
+		w("CD   %s CD, %s", brand.Name, strings.ReplaceAll(p.Terms.CDRun, "{{branch}}", p.DefaultBranch))
 		w("     deploys the released digest to %s; never builds", strings.Join(cdEnvTitles(p.CD), ", then "))
 		if p.CD.IsGitOps() {
 			w("     GitOps: commits rendered manifests to %s<env>; %s applies them. No cluster credentials in CI or CD.", p.CD.BranchPrefix, p.CD.GitOpsTitle)
@@ -117,7 +124,7 @@ func (r *Result) ArchitectureText() string {
 		for _, e := range p.CD.Environments {
 			how := "no approval"
 			if e.Approval {
-				how = "required reviewers"
+				how = p.Terms.Approval
 			}
 			names := make([]string, len(e.Variables))
 			for i, v := range e.Variables {
