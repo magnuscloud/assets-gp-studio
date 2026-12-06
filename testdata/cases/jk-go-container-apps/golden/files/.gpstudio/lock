@@ -1,15 +1,15 @@
 {
   "config_sha256": "d2476c4fe59610c3e59987c3525ce0ea76d1dd2c6b2933d960b1977a69f67b42",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "e39fb069b3668f76f857bd3c73251d2787b76b00b57cdf518e077d5556ad7ab9",
-    ".gpstudio/architecture.md": "2f1437678d43568a4355648fa5f855060937d422408e9e2d7b66bf760f62ba62",
-    ".gpstudio/azure-permissions.md": "19ff54b16243efd79b74450e28a6cba7c27855ed2f067d1be3dc3a49b84c1f93",
+    ".gpstudio/NEXT_STEPS.md": "cc7eaffc967c3d6ae6bf8f81565e19843c77715d4922b5507468485d7e4b1fef",
+    ".gpstudio/architecture.md": "bba66b8874b73540353ca8175e3b4c416790e05a2c5e8ab1e2c299c65a95ce42",
+    ".gpstudio/azure-permissions.md": "fa79a7b3cab46c9aec85b29c314a4d0182dd455b599b509e5e75f0a05f4ea879",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/containerapp-deploy.sh": "f16b3d376c8c6e62fc68dda62a832d92735b5955104f735ac4bcc1163c1b3ef0",
-    ".gpstudio/deploy/smoke-test.sh": "dfd55d97cca1d75850948863cf0e557088786a2ca838d86f8672f7c84ec580a1",
-    ".gpstudio/policy.yaml": "3b2116d3e4301ce3589b690f1b894c826237ca3393a6502002e7e40ce28339fa",
-    ".jenkins/gpstudio.Jenkinsfile": "1c8bc10f2705ef840531edcf62e224a772b4397ad807afa208b0dca14b16e826",
-    "Dockerfile": "45335d568554d6f85821e1ac87ffbb122dba89beb79c141a77402dc572ac84fd"
+    ".gpstudio/deploy/containerapp-deploy.sh": "a8b5b7bf870d5394f4a7ac06d279367cbb0b11a5040aee3dd0f39c2d7371291a",
+    ".gpstudio/deploy/smoke-test.sh": "2da5c5480bf72da70561c8ea53a6ba4f4edb384d1ede574c93fab12953673f44",
+    ".gpstudio/policy.yaml": "a5d380b5d93acd0ebe7e9372142a194059a1c5e7cc48fbd4ec543dad29eef106",
+    ".jenkins/gpstudio.Jenkinsfile": "697e435a979357fe412d3b1867e7d6c6c6a6988f5976e87ee001f9380c1644ed",
+    "Dockerfile": "490d50e7880c577ddb22a9dcbfce2d94d2ba1032f669bfa25f0ad250c7bcd467"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "go@0.3.0",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.29.0"
+  "template_set": "0.30.0"
 }

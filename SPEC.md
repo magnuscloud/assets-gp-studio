@@ -563,6 +563,12 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Assess learns Azure federated logins (the token request, `--username "$AZURE_CLIENT_ID"`, identities exported to later steps).
 - Azure is refused with GitLab CI, Azure DevOps and Jenkins, and for other deploy targets, until they are built. Golden cases `gha-go-aks-argocd`, `gha-java-azure-acr`. **To verify on a real tenant:** Cosign reading the federated token for Key Vault, and ACR ABAC conditions.
 
+### 2026-12-06: Azure App Service for containers (template set 0.30.0)
+
+- New deploy module `app-service` (Azure only, needs `acr` and signing; all four CI systems): Web App for Containers on Linux. Per environment `GPSTUDIO_WEB_APP` holds the app's resource ID. The deploy checks the slot `deploy.slot` (default `staging`) exists and pulls with its managed identity (`acrUseManagedIdentityCreds`), sets the slot's image by digest (`az webapp config container set`), checks the slot runs exactly `DOCKER|<image>`, swaps into production (warm-up first) and checks production runs it; then the smoke test. The previous release stays in the slot for a swap back.
+- Deploy identities: Website Contributor on their one app; the later ones also Repository Reader on the release repository, to verify. The app and slot pull with their own managed identities.
+- App Service from zip packages (code apps) waits: it would reuse the Functions flow. Golden cases `gha-node-app-service`, `gl-java-maven-app-service`, `jk-go-app-service`, `az-dotnet-app-service`. **To verify on a real tenant:** `linuxFxVersion` after setting a digest reference, and the swap with managed-identity pulls.
+
 ### 2026-12-06: Azure Functions with zip packages in Blob Storage (template set 0.29.0)
 
 - New deploy module `functions` (Azure only, all four CI systems): the zip flow of Lambda/EC2 with **Azure Blob Storage** instead of S3. One storage account (`deploy.storage_account`, or CI variable `GPSTUDIO_STORAGE_ACCOUNT`) with a candidate and a release container (`deploy.candidate_container`, default `candidate`; `deploy.release_container`, default `release`). Packages are `https://<account>.blob.core.windows.net/<container>/<project>/<sha256>/package.zip`; the pinned Azure CLI uploads and downloads with `--auth-mode login` (Entra only, no account keys). Promote uploads the checked package to the release container (no server-side copy), then the Key Vault signature and SBOM attestation beside it.

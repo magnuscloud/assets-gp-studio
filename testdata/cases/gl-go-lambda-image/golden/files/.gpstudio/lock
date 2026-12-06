@@ -1,15 +1,15 @@
 {
   "config_sha256": "55d25a958aefadfc5649115b650b58010c5fef5fc4ab3fdbef75eb13cc5200d6",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "9621a08a6bb2714703580da3e30814d973b6fefc0e04d823edbc58159b0d13a6",
-    ".gpstudio/NEXT_STEPS.md": "5a1e1d545fba726f889d8ca555b5bd2435c2c5b305c836921b5f6f05492370de",
-    ".gpstudio/architecture.md": "652bcb6a9ab64bb37b1c0ad155a8640b8073acff03c86c464c4e57fc3dcfa8c3",
-    ".gpstudio/aws-permissions.md": "981155dd180376916b560d2c50a3a8dde11e1550bf159c4125ebce895b4f9f6b",
+    ".gitlab/gpstudio-ci.yml": "f617d431e5bb48abffbde59c441242db3b19f5fd4149380b7b9ecd21f87ece35",
+    ".gpstudio/NEXT_STEPS.md": "fbb36c078ef8beab64a03c98d073cd48f39829f298ea550508c8666bb5f99acd",
+    ".gpstudio/architecture.md": "fd60851a262a3cb553b10092038cb9cc92f126c451ab56369b2e31ddc3e0c861",
+    ".gpstudio/aws-permissions.md": "796b9629dd88e098a5ef3f6c884c8b2c137f6c6f89af76d6a5ffc9749114256e",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-image-deploy.sh": "04d588b4541dd669737532d6481edfd4a1d0c114a0c1ee6c0995081a45a8015d",
-    ".gpstudio/deploy/smoke-test.sh": "f1e7176896223d235c13c1a75c33634d0ebc9fe170c52f168b74b5df253bb810",
-    ".gpstudio/policy.yaml": "139a69d50bfbf5919cddd1aade73bad5782f38c4f054ea3835ecd51bddc45c86",
-    "Dockerfile": "969c8a813f5e5d5aaf46e026a53fd9df90187d8faa2a24a19434ad743b9f0e7c"
+    ".gpstudio/deploy/lambda-image-deploy.sh": "4129ade21c5aa0a11baeb39dc7c1f96b0a52f3cce3a29ea9bf5fcc774ed4c2ec",
+    ".gpstudio/deploy/smoke-test.sh": "301386453f4b587f8deb44e27b19965b1618090f844e8daabc162e4988b9a74c",
+    ".gpstudio/policy.yaml": "25cb9b2c37875d2ed19eeb1b3671ef0515bf26cc94ad5eaa1796a0cd1af59766",
+    "Dockerfile": "d21e5400e406211ae4f3ac753b92d816aeb3953b73d13d047be50a3c5d7dbfda"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "go@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.29.0"
+  "template_set": "0.30.0"
 }

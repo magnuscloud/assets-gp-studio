@@ -1,0 +1,74 @@
+#
+# Deploys one image, by digest, to an existing Azure web app (App Service,
+# Linux containers): the image goes to its [[ .P.CD.Slot ]] slot, then the slot is
+# swapped into production.
+#   sh [[ .Brand.Dir ]]/deploy/webapp-deploy.sh <registry>/<repository>@sha256:<digest>
+#
+# Reads [[ .Brand.VarPrefix ]]_WEB_APP (variable of the deploy environment: the app's resource
+# ID) and the federated token from the cloud login step. The app pulls the
+# image with its own managed identity. The swap warms the slot up first; the
+# previous release stays in the slot, so swapping again rolls back. The Azure
+# CLI runs as a pinned container.
+set -eu
+
+image="${1:?usage: webapp-deploy.sh <registry>/<repository>@sha256:<digest>}"
+case "$image" in
+  *@sha256:*) ;;
+  *) echo "Refusing to deploy $image: deploy by digest only." >&2; exit 1 ;;
+esac
+app_id="${[[ .Brand.VarPrefix ]]_WEB_APP:?set [[ .Brand.VarPrefix ]]_WEB_APP on the deploy environment}"
+case "$app_id" in
+  /subscriptions/*/resourceGroups/*/providers/Microsoft.Web/sites/*) ;;
+  *) echo "[[ .Brand.VarPrefix ]]_WEB_APP must be the app's resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>)." >&2; exit 1 ;;
+esac
+subscription=$(printf '%s\n' "$app_id" | cut -d/ -f3)
+group=$(printf '%s\n' "$app_id" | cut -d/ -f5)
+name=$(printf '%s\n' "$app_id" | cut -d/ -f9)
+slot=[[ shq .P.CD.Slot ]]
+
+# The CLI's sign-in is kept in the job's folder for this script only.
+work=$(mktemp -d "$PWD/.[[ .Brand.Command ]]-deploy.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+azure() {
+  docker run --rm -i --user "$(id -u):$(id -g)" -e HOME=/tmp -e AZURE_CONFIG_DIR=/azure -v "$work:/azure" \
+    -e AZURE_CLIENT_ID -e AZURE_TENANT_ID -v "$AZURE_FEDERATED_TOKEN_FILE:/var/run/azure/token:ro" \
+    --entrypoint sh [[ toolRef "azcli" ]] -c "$@"
+}
+# The token is read inside the container, so it never shows in a process list.
+# shellcheck disable=SC2016 # expanded by the container's shell
+azure 'az login --service-principal --username "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \
+  --federated-token "$(cat /var/run/azure/token)" --allow-no-subscriptions --output none'
+az() {
+  docker run --rm -i --user "$(id -u):$(id -g)" -e HOME=/tmp -e AZURE_CONFIG_DIR=/azure -v "$work:/azure" \
+    [[ toolRef "azcli" ]] az "$@"
+}
+site() { az "$@" --subscription "$subscription" --resource-group "$group" --name "$name"; }
+
+found=$(site webapp deployment slot list --query "length([?name=='$slot' || name=='$name/$slot'])" --output tsv)
+if [ "$found" != 1 ]; then
+  echo "$name has no slot $slot (set deploy.slot, or create the slot in its IaC)." >&2
+  exit 1
+fi
+mi=$(site webapp config show --slot "$slot" --query acrUseManagedIdentityCreds --output tsv)
+if [ "$mi" != true ]; then
+  echo "Slot $slot of $name does not pull with its managed identity (acrUseManagedIdentityCreds): set it in the IaC." >&2
+  exit 1
+fi
+
+echo "Setting the image of $name, slot $slot, to $image..."
+site webapp config container set --slot "$slot" --container-image-name "$image" --output none
+running=$(site webapp config show --slot "$slot" --query linuxFxVersion --output tsv)
+if [ "$running" != "DOCKER|$image" ]; then
+  echo "Slot $slot runs ${running:-nothing}, not DOCKER|$image." >&2
+  exit 1
+fi
+
+echo "Swapping $slot into production (the swap warms the slot up first)..."
+site webapp deployment slot swap --slot "$slot" --target-slot production --output none
+running=$(site webapp config show --query linuxFxVersion --output tsv)
+if [ "$running" != "DOCKER|$image" ]; then
+  echo "After the swap, production runs ${running:-nothing}, not DOCKER|$image." >&2
+  exit 1
+fi
+echo "Deployed $image to $name. The previous release is in slot $slot: swap again to roll back."

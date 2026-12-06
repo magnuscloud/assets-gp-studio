@@ -1,0 +1,28 @@
+id: app-service
+kind: deploy
+version: 0.1.0
+title: Azure App Service (container, slot swap)
+# Web App for Containers: the image by digest goes to a staging slot of an
+# existing web app, pulled from Azure Container Registry with the app's own
+# managed identity, then the slot is swapped into production
+# (docs/design/azure.md, section 5).
+requires_registry: acr
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/webapp-deploy.sh"
+    template: webapp-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+
+features:
+  - {card: Deployment, text: "Azure App Service: the image by digest on a staging slot, then a slot swap (warm-up first, the old release stays in the slot for a swap back)", tool: azcli}
+
+tips:
+  - title: Let your IaC own the web app, not its image.
+    text: >-
+      Each deploy sets the staging slot's image and swaps it into production.
+      Tell the infrastructure code to ignore the container image of the app
+      and its slot (for Terraform, ignore_changes on site_config's
+      application_stack), or its next run rolls the release back.

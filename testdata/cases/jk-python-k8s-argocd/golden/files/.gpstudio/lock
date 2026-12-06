@@ -1,17 +1,17 @@
 {
   "config_sha256": "55d251a847bfe656e39a00e8735d64b9a4b8b9c0a5730d0985b9b7db2817be31",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "2f41159f3856c13de0a630880327ac7c0080e240a78726c80ecb27dcf3e236bf",
-    ".gpstudio/architecture.md": "e2c9c645700a332c77b4c5013b0474ffb1680a63f5c7042a47ff0f852abc7a03",
-    ".gpstudio/aws-permissions.md": "3fb12ae490c269bdc9c95b2e98b9d9dc75eb8c3d106d1b434a8ea94b198dc2bd",
+    ".gpstudio/NEXT_STEPS.md": "1820e4eabcc7b63527c7c82fe620e02db636793650a9a15e20d5a6621c46236a",
+    ".gpstudio/architecture.md": "554da55bb8dc7ee0cd50e8f3e4fda1cbe91a7f769a11b45fe04873a091db7db8",
+    ".gpstudio/aws-permissions.md": "2f5d7ca964e7677e3d462fddc5d698fa5b020dff69fc61e6cc278f87aea9def0",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/gitops-deploy.sh": "1a17862e5a6c03999c25fef1e38c3428f789d4656795c323a7d5ff29c246cc83",
-    ".gpstudio/deploy/gitops-wait.sh": "ddd596b8321c11967ee7d33133b810d60b1f11612efecd2532ef73e35f7d604c",
-    ".gpstudio/deploy/smoke-test.sh": "ea3fb288da2675afebec1b0324a2ca77ec77e38f7fccc2dc52ff08e593ad6ebc",
-    ".gpstudio/kubernetes-setup.md": "6bf400eaca952574562d85114d57bcf698112d20939e7486eb2defea52628296",
-    ".gpstudio/policy.yaml": "0752bd6ba8f8ea391b3a465880529f694b5cdff4ae9df4be9a21885a98e413bb",
-    ".jenkins/gpstudio.Jenkinsfile": "1d97d57864ff9557792b31043c1b7a72a09862547a574fd270d8f5b1e4fde667",
-    "Dockerfile": "1300ee8c01c9e04956bb08bbf5fd0cf8fd91c76dfca95c3d01c00c7e93ce0494"
+    ".gpstudio/deploy/gitops-deploy.sh": "58cd2b722b2f61ff0b3be840b6f4b83f7c8000fe500f47c03b4cf7da15362d53",
+    ".gpstudio/deploy/gitops-wait.sh": "d13b3c7bfc4a81df19be4ccb20f24db923fecd225e645858999de06017da4f63",
+    ".gpstudio/deploy/smoke-test.sh": "7bc5afff3f29a570b850bfddcc72b61ce69e5509d9b5bbe95246f8d78ffc9d96",
+    ".gpstudio/kubernetes-setup.md": "613b0438973add4fb89c7876799e5ec2eab389b0e1ac4fde627b2a634488b786",
+    ".gpstudio/policy.yaml": "a9050f3460e51d414e9d5785e876c56219afe370444e55c729b4c2ecc1d02226",
+    ".jenkins/gpstudio.Jenkinsfile": "754fe7dc74e7f8d7235c8d0eecf7aac5f779e4a405152d3ef02d5afb85781e83",
+    "Dockerfile": "2c5bcce238894c44bdc801c1ad1b4925d7c09a2ebbbfbdbb16f815aefaed2f1a"
   },
   "generator": "GP Studio",
   "modules": {
@@ -21,5 +21,5 @@
     "language": "python-uv@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.29.0"
+  "template_set": "0.30.0"
 }

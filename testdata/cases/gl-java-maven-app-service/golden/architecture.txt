@@ -1,0 +1,105 @@
+GP Studio architecture: portal-web                                         template set 0.30.0
+────────────────────────────────────────────────────────────────────────────
+CI   GitLab CI · Java (Maven) · java 21
+     runs on: merge requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: project CI/CD job token, no cloud access
+   • Set up Java 21
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: project CI/CD job token, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: project CI/CD job token, no cloud access
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 4 Push candidate  (after image)  [main only]
+   permissions: project CI/CD job token, ID token, assumes ci-push
+   • Log in to Azure (OIDC federated cred…
+   • Log in to Azure Container Registry (… azcli 2.94.0
+   • Push candidate image
+   │
+ 5 Deploy to DEV  (after push-candidate)  [main only]  [environment dev]
+   permissions: project CI/CD job token, ID token, assumes deploy-dev
+   • Log in to Azure as the DEV deploy id…
+   • Deploy to Azure App Service (staging… azcli 2.94.0
+   • Smoke test DEV                                          gate: GET /health not 200 = FAIL
+   │
+ 6 Promote, sign and release  (after push-candidate, deploy-dev)  [main only]
+   permissions: project CI/CD job token, ID token, assumes ci-push
+   • Log in to Azure (OIDC federated cred…
+   • Log in to Azure Container Registry (… azcli 2.94.0
+   • Copy candidate to release (same dige… crane v0.22.1
+   • Renew the Azure token (OIDC)
+   • Sign image (Cosign, Azure Key Vault … cosign v3.1.1
+   • Attest SBOM (Cosign)                  cosign v3.1.1
+
+CD   GP Studio CD, the later jobs of the same pipeline: after promote on a push to main, or in a pipeline run by hand with an earlier release
+     deploys the released digest to INT, then PROD; never builds
+
+ 1 Release to deploy
+   permissions: project CI/CD job token, no cloud access
+   • Release reference
+   │
+ 2 Deploy to INT  (after release)  [environment int, approval]
+   permissions: project CI/CD job token, ID token, assumes deploy-int
+   • Log in to Azure as the INT deploy id…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… azcli 2.94.0
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Deploy to Azure App Service (staging… azcli 2.94.0
+   • Smoke test INT                                          gate: GET /health not 200 = FAIL
+   │
+ 3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
+   permissions: project CI/CD job token, ID token, assumes deploy-prod
+   • Log in to Azure as the PROD deploy i…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… azcli 2.94.0
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Deploy to Azure App Service (staging… azcli 2.94.0
+   • Smoke test PROD                                         gate: GET /health not 200 = FAIL
+
+Output
+   Candidate image  portal-web-candidate in Azure Container Registry (exampleapps.azurecr.io), deployed to DEV by digest; not signed
+   Release image    portal-web in Azure Container Registry (exampleapps.azurecr.io): the same digest, copied after DEV passed; deployed to INT and PROD by CD
+   SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
+   Signature        Cosign, key in Azure Key Vault key gpstudio-cosign in example-signing-kv, no public transparency log
+
+Identities
+   ci-push (Azure managed identity), used by: push-candidate, promote
+     trust: OIDC: example-group/portal-web, branch main only
+     can:   Container Registry Repository Writer on repositories portal-web-candidate and portal-web only (ABAC condition), in exampleapps.azurecr.io; Key Vault Crypto User on the key gpstudio-cosign in example-signing-kv only
+   deploy-dev (Azure managed identity (DEV)), used by: deploy-dev
+     trust: OIDC: example-group/portal-web, branch main only (GitLab ID tokens cannot name the environment)
+     can:   Website Contributor on the DEV web app only (scope: the app's resource ID), to set its staging slot's image and swap it into production; no role on the registry for deploying: the app pulls portal-web-candidate with its own managed identity
+   deploy-int (Azure managed identity (INT)), used by: deploy-int
+     trust: OIDC: example-group/portal-web, branch main only (GitLab ID tokens cannot name the environment)
+     can:   Website Contributor on the INT web app only (scope: the app's resource ID), to set its staging slot's image and swap it into production; no role on the registry for deploying: the app pulls portal-web with its own managed identity; Container Registry Repository Reader on repository portal-web only (ABAC condition) in exampleapps.azurecr.io, to verify the signature
+   deploy-prod (Azure managed identity (PROD)), used by: deploy-prod
+     trust: OIDC: example-group/portal-web, branch main only (GitLab ID tokens cannot name the environment)
+     can:   Website Contributor on the PROD web app only (scope: the app's resource ID), to set its staging slot's image and swap it into production; no role on the registry for deploying: the app pulls portal-web with its own managed identity; Container Registry Repository Reader on repository portal-web only (ABAC condition) in exampleapps.azurecr.io, to verify the signature
+
+CI variables to set (not secrets)
+   GPSTUDIO_AZURE_CI_CLIENT_ID
+
+Deploy environments (variables are set on each, not in the repository)
+   dev   CI, no approval, role deploy-dev
+         GPSTUDIO_AZURE_CLIENT_ID, GPSTUDIO_WEB_APP, GPSTUDIO_BASE_URL
+   int   CD, manual job, protected environment, role deploy-int
+         GPSTUDIO_AZURE_CLIENT_ID, GPSTUDIO_WEB_APP, GPSTUDIO_BASE_URL
+   prod  CD, manual job, protected environment, role deploy-prod
+         GPSTUDIO_AZURE_CLIENT_ID, GPSTUDIO_WEB_APP, GPSTUDIO_BASE_URL
+
+! GitLab ID tokens cannot name the deploy environment, so every deploy role trusts any job on main: the separation between environments rests on protected environments, environment-scoped protected variables and who can change the pipeline on main. Protect main and require Code Owner approval for .gitlab/.
+────────────────────────────────────────────────────────────────────────────
+Files: 10 generated, 3 user-owned (created once, never overwritten)

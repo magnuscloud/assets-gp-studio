@@ -1,0 +1,24 @@
+{
+  "config_sha256": "0aad2f9997019abaa24a89b63539222c04c2abbffd651aee285f8de70a1d1e82",
+  "files": {
+    ".github/workflows/gpstudio-cd.yml": "affe24fe4ce6adc5dd542b262bdd24cc73c76841dd713c3789c270c6069a74e6",
+    ".github/workflows/gpstudio-ci.yml": "ac4424a283cdf1bd72bc33848bf562f5c14588a45dde7ca77230ccee70c68e48",
+    ".gpstudio/NEXT_STEPS.md": "4369c16a41a1c0250637275f49fd6e4cc236bd7b228ce5bbb988d0bf6eef0100",
+    ".gpstudio/architecture.md": "fa467d4df6828fb0a65216c6d73c6e4f3b2058d0ce3e5db84d84c892bc2fc59f",
+    ".gpstudio/azure-permissions.md": "f439a55d245d505eee534a265391f9938efe0558bad641ae0c12d04acbf3d681",
+    ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
+    ".gpstudio/deploy/smoke-test.sh": "d474016d9d4f5fcbbd192fb25461f2dc409b9d55d75f43a6315c4b850f770e8a",
+    ".gpstudio/deploy/webapp-deploy.sh": "4465c0e1b533d374791ac783273f4e3cf1bd363ec83b8987413d5dbd2b25d757",
+    ".gpstudio/policy.yaml": "e00f1880dc3732e912e6fef54aedb74c376b561fa36ed25a0b996db33be54ddc",
+    "Dockerfile": "1b2a654118c3acc4d341ce02c93320d9dd253e5aa1b900df3382d1b77cc36f13"
+  },
+  "generator": "GP Studio",
+  "modules": {
+    "ci": "github-actions@0.14.0",
+    "cloud": "azure@0.1.0",
+    "deploy": "app-service@0.1.0",
+    "language": "node@0.4.0",
+    "registry": "acr@0.1.0"
+  },
+  "template_set": "0.30.0"
+}

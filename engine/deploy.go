@@ -127,6 +127,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		}
 	} else {
 		cd.Container = orDefault(str("deploy.container"), p.Project)
+		cd.Slot = str("deploy.slot")
 		if sel.Deploy.ID == "lambda-image" {
 			cd.Alias = str("deploy.alias")
 			cd.Handler = orDefault(str("deploy.handler"), lambdaHandlers[sel.Language.Runtime])
@@ -218,6 +219,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	lambdaVar := ev("LAMBDA_FUNCTION")
 	appVar := ev("CONTAINER_APP")
 	funcVar := ev("FUNCTION_APP")
+	webVar := ev("WEB_APP")
 	ec2Var := ev("EC2_TARGET_TAG")
 	ltVar, asgVar := ev("LAUNCH_TEMPLATE"), ev("ASG_NAME")
 	siteBucketVar, cdnVar := ev("SITE_BUCKET"), ev("CLOUDFRONT_DISTRIBUTION")
@@ -296,6 +298,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Env = append(j.Env, EnvVar{Name: appVar, Var: appVar})
 		case sel.Deploy.ID == "functions":
 			j.Env = append(j.Env, EnvVar{Name: funcVar, Var: funcVar})
+		case sel.Deploy.ID == "app-service":
+			j.Env = append(j.Env, EnvVar{Name: webVar, Var: webVar})
 		case !gitops:
 			j.Env = append(j.Env, EnvVar{Name: clusterVar, Var: clusterVar}, EnvVar{Name: serviceVar, Var: serviceVar})
 		}
@@ -405,6 +409,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		} else if sel.Deploy.ID == "lambda-image" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to AWS Lambda (image by digest)", Kind: StepRun, Tool: "awscli",
 				Run: `sh ` + script("lambda-image-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
+		} else if sel.Deploy.ID == "app-service" {
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure App Service (" + cd.Slot + " slot, then swap)", Kind: StepRun, Tool: "azcli",
+				Run: `sh ` + script("webapp-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
 		} else if sel.Deploy.ID == "functions" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure Functions (" + cd.Slot + " slot, then swap)", Kind: StepRun, Tool: "azcli",
 				Run: `sh ` + script("functionapp-deploy.sh") + ` "$` + cd.RefVar + `"`})
@@ -613,6 +620,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			vars = append(vars,
 				Variable{ltVar, "Name of the " + e.title + " launch template; each deploy adds a version with the new AMI."},
 				Variable{asgVar, "Name of the " + e.title + " Auto Scaling group (it must already exist); each deploy refreshes its instances."})
+		} else if sel.Deploy.ID == "app-service" {
+			vars = append(vars, Variable{webVar, "Resource ID of the " + e.title + " web app (it must already exist, with the slot " + cd.Slot + "), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>."})
 		} else if sel.Deploy.ID == "functions" {
 			vars = append(vars, Variable{funcVar, "Resource ID of the " + e.title + " Function App (it must already exist, with the slot " + cd.Slot + "), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>."})
 		} else if sel.Deploy.ID == "container-apps" {
@@ -640,6 +649,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				what = "app (its ingress or custom domain)"
 			} else if sel.Deploy.ID == "functions" {
 				what = "Function App (its production host name)"
+			} else if sel.Deploy.ID == "app-service" {
+				what = "web app (its production host name)"
 			}
 			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " " + what + ", e.g. https://" + host + "; the runner must be able to reach it."})
 		}
@@ -703,6 +714,18 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 			if verify {
 				perms = append(perms, "S3 read of "+cd.PackagePrefix+"/* in "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+" (release, to verify the signature; cross-account if needed)")
+			}
+		} else if sel.Deploy.ID == "app-service" {
+			repo := p.Repository + "-candidate"
+			if verify {
+				repo = p.Repository
+			}
+			perms = []string{
+				"Website Contributor on the " + e.title + " web app only (scope: the app's resource ID), to set its " + cd.Slot + " slot's image and swap it into production",
+				"no role on the registry for deploying: the app pulls " + repo + " with its own managed identity",
+			}
+			if verify {
+				perms = append(perms, "Container Registry Repository Reader on repository "+p.Repository+" only (ABAC condition) in "+p.RegistryHost+", to verify the signature")
 			}
 		} else if sel.Deploy.ID == "functions" {
 			container := cd.CandidateBucket + " (candidate)"

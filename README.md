@@ -18,7 +18,8 @@ leaves your machine.
 > plus static sites on S3 and CloudFront. Milestone E (in progress): Microsoft
 > Azure on all four CI systems (Azure Container Registry, Key Vault signing,
 > managed identities with federated credentials; CD to AKS with GitOps, to
-> Azure Container Apps, and to Azure Functions from signed zip packages in Blob Storage).
+> Azure Container Apps, to Azure Functions from signed zip packages in Blob Storage, and to Azure App
+> Service with slot swaps).
 
 ## Download a release
 

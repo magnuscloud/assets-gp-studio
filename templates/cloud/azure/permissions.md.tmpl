@@ -1,6 +1,7 @@
 [[- $acr := eq .P.RegistryLogin "acr" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $fn := and .P.CD (eq .P.CD.Target.ID "functions") -]]
+[[- $web := and .P.CD (eq .P.CD.Target.ID "app-service") -]]
 [[- $root := . -]]
 [[- $gl := eq .P.CI.ID "gitlab-ci" -]]
 [[- $az := eq .P.CI.ID "azure-devops" -]]
@@ -39,6 +40,8 @@ secret or certificate exists anywhere.
 | [[ .Title ]]: existing AKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; managed identity `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else if $fn ]]
 | [[ .Title ]]: existing Function App with the slot `[[ $.P.CD.Slot ]]`; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- else if $web ]]
+| [[ .Title ]]: existing web app (Linux containers) with the slot `[[ $.P.CD.Slot ]]`, pulling with its own managed identity; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else ]]
 | [[ .Title ]]: existing Container App (single revision mode) with a managed identity that pulls from the registry; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- end ]]
@@ -92,7 +95,7 @@ Without ABAC, a role on the registry covers every repository in it.
 - CI identity: **Container Registry Repository Writer**, condition: repository
   name is `[[ .Repository ]]`[[ if .P.CD ]] or `[[ .Repository ]]-candidate`[[ end ]].
 
-Pull-only identities ([[ if $gitops ]]deploy identities, AKS kubelet identities[[ else if .P.CD ]]the later deploy identities, to verify, and each Container App's own identity[[ else ]]any identity that runs the image[[ end ]]) get
+Pull-only identities ([[ if $gitops ]]deploy identities, AKS kubelet identities[[ else if $web ]]the later deploy identities, to verify, and each web app's own identity[[ else if .P.CD ]]the later deploy identities, to verify, and each Container App's own identity[[ else ]]any identity that runs the image[[ end ]]) get
 **Container Registry Repository Reader** with the same kind of condition, on
 `[[ .Repository ]]` only ([[ if .P.CD ]]the [[ .P.CD.First.Title ]] [[ if $gitops ]]cluster[[ else ]]app[[ end ]]: `[[ .Repository ]]-candidate`[[ end ]]).
 Keep the registry's admin user off. Turn on soft delete and, if your SKU
@@ -157,6 +160,27 @@ Give each deploy identity **Website Contributor** on its one Function App
 (scope: the app's resource ID, which covers its slots), not on the resource
 group or subscription. Tell the IaC to ignore the deployed package, or its
 next run may redeploy an old one.
+[[- end ]]
+[[- if $web ]]
+
+## Web apps
+
+Each environment's web app exists already, made by your IaC: App Service on
+Linux, a container app (not code), on a plan that has deployment slots
+(Standard or above), with:
+
+- The slot `[[ .P.CD.Slot ]]`. Each deploy sets its image (by digest), then swaps it
+  into production; the swap warms the slot up first. Mark settings that must
+  not move with the release as *deployment slot settings*.
+- A **managed identity** on the app and on the slot, with *acrUseManagedIdentityCreds*
+  on, and Container Registry Repository Reader on `[[ .Repository ]]-candidate` ([[ .P.CD.First.Title ]])
+  or `[[ .Repository ]]` ([[ .P.CD.LaterTitles "and" ]]), as above. No registry passwords.
+- A health check path, so the platform replaces instances that stop answering.
+
+Give each deploy identity **Website Contributor** on its one web app (scope:
+the app's resource ID, which covers its slots), not on the resource group or
+subscription. Tell the IaC to ignore the container image, or its next run
+rolls the release back.
 [[- end ]]
 [[- if and .P.CD (eq .P.CD.Target.ID "container-apps") ]]
 

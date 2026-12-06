@@ -1,0 +1,19 @@
+# node web app on github-actions: image in Azure Container Registry, signed with a Key
+# Vault key, deployed to an App Service staging slot and swapped.
+# Fake example data only: no real organisation, tenant or registry.
+project:
+  name: portal-web
+ci:
+  system: github-actions
+  repository: example-org/portal-web
+language:
+  id: node
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+registry:
+  type: acr
+  name: exampleapps
+deploy:
+  target: app-service
