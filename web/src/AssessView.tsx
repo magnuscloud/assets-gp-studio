@@ -68,7 +68,7 @@ export default function AssessView({ repoId, name, onStart }: Props) {
     return (
       <section className="assess">
         <h2>Assess {name}</h2>
-        <p>No pipeline files here yet. {onStart ? "Start a golden-path pipeline with Generate." : "Write the generated files first (Generate › Apply); then Assess shows how they score."}</p>
+        <p>{onStart ? "No pipeline files Assess can read here: readers for more CI systems are on the way. You can still start a golden-path pipeline with Generate." : "No pipeline files here yet. Write the generated files first (Generate › Apply); then Assess shows how they score."}</p>
         <p className="muted small">{error}</p>
         <button onClick={() => setTick((t) => t + 1)}>Assess again</button>
       </section>

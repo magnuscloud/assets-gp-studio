@@ -14,7 +14,7 @@ export const SECONDARY: Secondary[] = [
     id: "assess",
     title: "Assess",
     text: "See how an existing pipeline compares with the golden path: a level, a score, coverage and the gaps, with the file and line of each.",
-    status: "Reads GitHub Actions pipelines today; GitLab CI, Azure DevOps and Jenkins come next. Also in the command line.",
+    status: "Open it from a repository below, or a saved pipeline's Assess tab. Also in the command line.",
     cli: "gpstudio assess --dir <repository>",
   },
   {

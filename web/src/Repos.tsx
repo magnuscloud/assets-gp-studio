@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import type { AvailableSection, Repo } from "./api";
 
 interface Props {
@@ -18,7 +18,6 @@ interface Props {
  * its screen lands.
  */
 export default function Repos({ repos, available, folder, perProject, busy, onStart, onAssess }: Props) {
-  const [open, setOpen] = useState<string>();
   const title = (section: string, id?: string) => (id ? available.find((a) => a.section === section)?.modules.find((m) => m.id === id)?.title ?? id : "");
 
   if (repos.length === 0) {
@@ -44,19 +43,10 @@ export default function Repos({ repos, available, folder, perProject, busy, onSt
               <td>{title("language", r.language) || <span className="muted">–</span>}</td>
               <td className="muted small">{r.pipelines.length === 0 ? "none" : r.pipelines.length === 1 ? <code>{r.pipelines[0]}</code> : `${r.pipelines.length} files`}</td>
               <td className="row-actions">
-                <button onClick={() => (r.ci === "github-actions" ? onAssess(r) : setOpen(open === r.id ? undefined : r.id))} aria-expanded={open === r.id} title={r.ci === "github-actions" ? "Compare this pipeline with the golden path (read only)" : undefined}>Assess</button>
+                <button onClick={() => onAssess(r)} title="Compare this pipeline with the golden path (read only)">Assess</button>
                 <button className="primary" onClick={() => onStart(r)} disabled={busy} title="Open Generate with the settings detected in this repository">Start golden path</button>
               </td>
             </tr>
-            {open === r.id && (
-              <tr className="control-more">
-                <td colSpan={5}>
-                  Assess reads GitHub Actions pipelines today; readers for GitLab CI, Azure DevOps and Jenkins come next.
-                  {r.pipelines.length === 0 && " No pipeline files were found in this repository."}
-                  {r.pipelines.length > 1 && <div className="small muted">Pipeline files: {r.pipelines.join(", ")}</div>}
-                </td>
-              </tr>
-            )}
           </Fragment>
         ))}
       </tbody>
