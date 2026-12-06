@@ -69,6 +69,18 @@ section .error { margin: 0 0 12px; }
 .rjsf .error-detail { color: var(--fail); list-style: none; padding: 0; margin: 4px 0 0; font-size: 12px; }
 .rjsf .form-group.has-error > input, .rjsf .form-group.has-error > select { border-color: var(--fail); }
 .rjsf .text-danger { color: var(--fail); }
+/* Lists of objects (deploy environments): full width, one row per item. */
+.rjsf .form-group.rjsf-field-array { grid-column: 1 / -1; }
+.rjsf fieldset fieldset.rjsf-field-array { display: block; }
+.rjsf fieldset.rjsf-field-array > button.link { margin-top: 6px; }
+.rjsf .array-item-toolbox button { white-space: nowrap; }
+.rjsf .rjsf-array-item { align-items: center !important; gap: 16px; padding: 6px 0; border-top: 1px solid var(--line); }
+.rjsf .rjsf-array-item > :first-child { flex: 1; }
+.rjsf .rjsf-array-item fieldset { display: grid; grid-template-columns: minmax(200px, 320px) auto; gap: 4px 24px; align-items: center; }
+.rjsf .rjsf-array-item legend, .rjsf .rjsf-array-item .field-description { display: none; }
+.rjsf .rjsf-array-item .form-group { margin-bottom: 0; }
+.rjsf .rjsf-array-item .control-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.rjsf .array-item-toolbox .btn-group { gap: 12px; }
 
 /* Architecture */
 .arch-note { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid #9db8f2; background: #f3f7ff; border-radius: 4px; font-size: 13px; }

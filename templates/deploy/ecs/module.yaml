@@ -1,11 +1,11 @@
 id: ecs
 kind: deploy
-version: 0.2.0
+version: 0.3.0
 title: Amazon ECS (rolling update)
 # B1 deploys images from ECR only; other registries need pull credentials on
 # the task definition (later).
 requires_registry: ecr
-# CD verifies the signature before every INT and PROD deploy.
+# CD verifies the signature before every deploy after the first environment.
 requires_sign: true
 files:
   - path: "{{dir}}/deploy/ecs-deploy.sh"

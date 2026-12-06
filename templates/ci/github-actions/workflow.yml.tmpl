@@ -1,10 +1,10 @@
 #
 [[- if .P.CD ]]
 # [[ .Brand.Name ]] CI for [[ .P.Project ]]: build -> scan -> build image -> scan image
-#   -> push candidate -> deploy to DEV and smoke test -> promote, sign, release.
+#   -> push candidate -> deploy to [[ .P.CD.First.Title ]] and smoke test -> promote, sign, release.
 # Every pull request runs the build and all security gates. Only pushes to
 # [[ .P.DefaultBranch ]] push, deploy and release. A successful run starts [[ .Brand.Name ]] CD
-# (.github/workflows/[[ .Brand.Command ]]-cd.yml), which deploys the release to INT and PROD.
+# (.github/workflows/[[ .Brand.Command ]]-cd.yml), which deploys the release to [[ .P.CD.LaterTitles "and" ]].
 [[- else ]]
 # [[ .Brand.Name ]] CI for [[ .P.Project ]]: build -> scan -> build image -> scan image -> publish, sign.
 # Every pull request runs the build and all security gates. Only pushes to

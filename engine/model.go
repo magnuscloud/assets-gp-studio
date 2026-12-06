@@ -1,6 +1,9 @@
 package engine
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // The pipeline model is CI-neutral. The engine builds it from the config and
 // modules; each CI template renders it into that CI's native file, and the
@@ -80,7 +83,7 @@ type Job struct {
 	PublishOnly bool     // runs only on pushes to the default branch
 	Permissions []string // neutral scopes, e.g. "contents:read", "id-token:write"
 	Identity    string   // cloud identity this job assumes, if any
-	// Environment is the deploy environment (dev, int, prod) the job deploys
+	// Environment is the deploy environment (e.g. dev, int, prod) the job deploys
 	// to. GitHub Actions maps it to a GitHub environment: its variables,
 	// approvals and branch rules apply, and its OIDC token names it.
 	Environment string
@@ -155,9 +158,61 @@ type CD struct {
 // IsGitOps reports whether the target deploys through a GitOps controller.
 func (cd *CD) IsGitOps() bool { return cd != nil && cd.GitOps != "" }
 
+// First is the environment CI deploys the candidate to.
+func (cd *CD) First() Environment { return cd.Environments[0] }
+
+// Later are the environments CD deploys the release to, in order.
+func (cd *CD) Later() []Environment { return cd.Environments[1:] }
+
+// LaterTitles names the later environments for prose: "INT and PROD", or
+// with conj "or", "INT or PROD"; "QA, UAT and PROD" for three.
+func (cd *CD) LaterTitles(conj string) string {
+	var t []string
+	for _, e := range cd.Later() {
+		t = append(t, e.Title)
+	}
+	return joinWords(t, conj)
+}
+
+// Chain is the deploy order, e.g. "DEV -> INT -> PROD".
+func (cd *CD) Chain(sep string) string { return titles(cd.Environments, sep) }
+
+// LaterChain is the CD deploy order, e.g. "INT -> PROD".
+func (cd *CD) LaterChain(sep string) string { return titles(cd.Later(), sep) }
+
+func titles(envs []Environment, sep string) string {
+	var t []string
+	for _, e := range envs {
+		t = append(t, e.Title)
+	}
+	return strings.Join(t, sep)
+}
+
+// Each formats every environment's title with format (one %s) and joins
+// them as prose: which is "all" or "later" (CD's environments only).
+func (cd *CD) Each(format, conj, which string) string {
+	envs := cd.Environments
+	if which == "later" {
+		envs = cd.Later()
+	}
+	var w []string
+	for _, e := range envs {
+		w = append(w, strings.ReplaceAll(format, "%s", e.Title))
+	}
+	return joinWords(w, conj)
+}
+
+// joinWords joins "a", "b" and "c" as "a, b and c".
+func joinWords(w []string, conj string) string {
+	if len(w) < 2 {
+		return strings.Join(w, "")
+	}
+	return strings.Join(w[:len(w)-1], ", ") + " " + conj + " " + w[len(w)-1]
+}
+
 // Environment is one deploy environment.
 type Environment struct {
-	Name      string // dev, int, prod
+	Name      string // from deploy.environments, e.g. dev, int, prod
 	Title     string
 	Pipeline  string     // "CI" or "CD": which pipeline deploys here
 	Approval  bool       // a person approves each deploy

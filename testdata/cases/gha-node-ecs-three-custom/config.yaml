@@ -1,0 +1,21 @@
+# ECS with the team's own environment names: test from CI, then preprod and
+# live from CD, both with reviewers. Fake example data only.
+project:
+  name: catalog-web
+ci:
+  system: github-actions
+  repository: example-org/catalog-web
+language:
+  id: node
+cloud:
+  provider: aws
+  region: us-west-2
+registry:
+  type: ecr
+  repository: catalog/web
+deploy:
+  target: ecs
+  environments:
+    - {name: test, approval: false}
+    - {name: pre-prod}
+    - {name: live}

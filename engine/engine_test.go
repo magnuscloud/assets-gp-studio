@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -761,7 +762,7 @@ func TestDeployIdentitiesAreSeparated(t *testing.T) {
 }
 
 // deployCases are the golden cases with a deploy target.
-var deployCases = []string{"gha-java-ecs", "gha-node-ecs-mirror", "gha-java-k8s-argocd", "gha-node-k8s-flux"}
+var deployCases = []string{"gha-java-ecs", "gha-node-ecs-mirror", "gha-java-k8s-argocd", "gha-node-k8s-flux", "gha-java-k8s-four-envs", "gha-node-ecs-three-custom"}
 
 // A deploy target needs what CD relies on: ECR and signing. Kubernetes
 // settings that would write outside the manifests folder are refused.
@@ -779,6 +780,11 @@ func TestDeployRequirements(t *testing.T) {
 			}
 			cases["gitops"] = struct{ extra, path string }{"deploy: {target: kubernetes, gitops: jenkins-x}\n", "deploy.gitops"}
 		}
+		envs := func(list string) string { return "deploy: {target: " + target + ", environments: [" + list + "]}\n" }
+		cases["one environment"] = struct{ extra, path string }{envs("{name: prod}"), "deploy.environments"}
+		cases["environment name"] = struct{ extra, path string }{envs("{name: dev}, {name: ../prod}"), "deploy.environments.1.name"}
+		cases["upper case name"] = struct{ extra, path string }{envs("{name: dev}, {name: PROD}"), "deploy.environments.1.name"}
+		cases["duplicate names"] = struct{ extra, path string }{envs("{name: dev}, {name: qa}, {name: dev}"), "deploy.environments.2.name"}
 		for name, tc := range cases {
 			raw, err := engine.ParseConfig([]byte(base + tc.extra))
 			if err != nil {
@@ -989,5 +995,34 @@ func TestApplyRemovesFilesOfAModuleTurnedOff(t *testing.T) {
 	}
 	if a := apply(off); len(a.Written)+len(a.Removed)+len(a.Kept) != 0 {
 		t.Errorf("second apply not a no-op: %+v", a)
+	}
+}
+
+// Environments come from deploy.environments, in order: the first from CI,
+// each later one from CD after the one before it, with approval on unless
+// turned off.
+func TestCustomEnvironments(t *testing.T) {
+	cfg, _ := os.ReadFile(filepath.Join(casesDir, "gha-java-k8s-four-envs", "config.yaml"))
+	p := generate(t, string(cfg)).Pipeline
+	var got []string
+	for _, e := range p.CD.Environments {
+		got = append(got, fmt.Sprintf("%s:%s:%v:%s", e.Name, e.Pipeline, e.Approval, e.Branch))
+	}
+	want := []string{"dev:CI:false:gpstudio-deploy/dev", "qa:CD:false:gpstudio-deploy/qa", "uat:CD:true:gpstudio-deploy/uat", "prod:CD:true:gpstudio-deploy/prod"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("environments %v, want %v", got, want)
+	}
+	needs := map[string]string{}
+	for _, j := range p.CD.Jobs {
+		needs[j.ID] = strings.Join(j.Needs, ",")
+	}
+	wantNeeds := map[string]string{"release": "", "deploy-qa": "release", "deploy-uat": "release,deploy-qa", "deploy-prod": "release,deploy-uat"}
+	if fmt.Sprint(needs) != fmt.Sprint(wantNeeds) {
+		t.Errorf("CD needs %v, want %v", needs, wantNeeds)
+	}
+	for _, j := range p.Jobs {
+		if j.ID == "promote" && strings.Join(j.Needs, ",") != "push-candidate,deploy-dev" {
+			t.Errorf("promote needs %v", j.Needs)
+		}
 	}
 }

@@ -2,11 +2,11 @@
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 # Next steps for [[ .P.Project ]]
 
-[[ .Brand.Name ]] generated a [[ if .P.CD ]]CI pipeline that deploys to DEV and a CD pipeline for INT and PROD[[ else ]]CI pipeline[[ end ]]. Nothing has been created in your cloud account yet.
+[[ .Brand.Name ]] generated a [[ if .P.CD ]]CI pipeline that deploys to [[ .P.CD.First.Title ]] and a CD pipeline for [[ .P.CD.LaterTitles "and" ]][[ else ]]CI pipeline[[ end ]]. Nothing has been created in your cloud account yet.
 
 1. **Review the generated files**, especially the workflow[[ if .P.CD ]]s, the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ if $gitops ]], the starter manifests in `[[ .P.CD.ManifestsDir ]]/` (yours from now on: [[ .Brand.Command ]] never overwrites them)[[ end ]][[ if .P.Identities ]] and `[[ .Brand.Dir ]]/aws-permissions.md`[[ end ]].
 [[- if .P.Identities ]]
-2. **Make sure the AWS resources exist.** [[ .Brand.Name ]] creates nothing in AWS: the IaC that owns your accounts provides [[ if .P.CD ]]the ECR repositories `[[ .P.Repository ]]-candidate` and `[[ .P.Repository ]]`, [[ if $gitops ]]the EKS clusters, a signature-verifying role for INT and PROD, [[ else ]]the ECS services and a deploy role per environment, [[ end ]][[ else if $ecr ]]the ECR repository `[[ .P.Repository ]]`, [[ end ]][[ if .Security.sign ]]the KMS signing key `[[ .Cloud.kms_key_alias ]]`, [[ end ]]and an IAM role that GitHub Actions can assume with OIDC. `[[ .Brand.Dir ]]/aws-permissions.md` lists the exact trust and permission policies to give it.
+2. **Make sure the AWS resources exist.** [[ .Brand.Name ]] creates nothing in AWS: the IaC that owns your accounts provides [[ if .P.CD ]]the ECR repositories `[[ .P.Repository ]]-candidate` and `[[ .P.Repository ]]`, [[ if $gitops ]]the EKS clusters, a signature-verifying role for [[ .P.CD.LaterTitles "and" ]], [[ else ]]the ECS services and a deploy role per environment, [[ end ]][[ else if $ecr ]]the ECR repository `[[ .P.Repository ]]`, [[ end ]][[ if .Security.sign ]]the KMS signing key `[[ .Cloud.kms_key_alias ]]`, [[ end ]]and an IAM role that GitHub Actions can assume with OIDC. `[[ .Brand.Dir ]]/aws-permissions.md` lists the exact trust and permission policies to give it.
 [[- if .RepoBlank ]]
    The GitHub repository was left blank: fill in `<owner>/<name>` in the trust polic[[ if .P.CD ]]ies[[ else ]]y[[ end ]]. The role[[ if .P.CD ]]s[[ end ]] must trust only that repository.
 [[- end ]]
@@ -55,7 +55,7 @@
 6. **Exceptions**: if a finding must be accepted, add it to `[[ .Brand.Dir ]]/trivyignore.yaml` with a reason and expiry date.
 [[- if .Security.sign ]]
 [[- if .P.CD ]]
-7. **Verifying signatures**: CD does this before every INT and PROD deploy. By hand:
+7. **Verifying signatures**: CD does this before every [[ .P.CD.LaterTitles "and" ]] deploy. By hand:
    `cosign verify --key [[ .Brand.Dir ]]/cosign.pub --insecure-ignore-tlog=true <image>@<digest>`
 [[- else ]]
 7. **Verifying signatures** (CD does this automatically when a deploy target is chosen):
@@ -66,7 +66,7 @@
 [[- if .P.CD ]]
 8. **Rolling back**: run [[ .Brand.Name ]] CD by hand (Actions → [[ .Brand.Name ]] CD → Run workflow) with an earlier release image `<registry>/[[ .P.Repository ]]@sha256:<digest>`. It goes through the same checks and approvals[[ if $gitops ]], with the manifests of `[[ .P.DefaultBranch ]]` as they are now[[ end ]].
 [[- if $gitops ]]
-9. **Set up the clusters** as `[[ .Brand.Dir ]]/kubernetes-setup.md` describes: [[ .P.CD.GitOpsTitle ]] watching `[[ .P.CD.BranchPrefix ]]<env>`[[ if .P.CD.SyncStatus ]], commit status reporting (the deploy jobs wait for it)[[ end ]], a ruleset protecting the deploy branches, and signature enforcement in INT and PROD.
+9. **Set up the clusters** as `[[ .Brand.Dir ]]/kubernetes-setup.md` describes: [[ .P.CD.GitOpsTitle ]] watching `[[ .P.CD.BranchPrefix ]]<env>`[[ if .P.CD.SyncStatus ]], commit status reporting (the deploy jobs wait for it)[[ end ]], a ruleset protecting the deploy branches, and signature enforcement in [[ .P.CD.LaterTitles "and" ]].
 [[- else ]]
 9. **Keep the IaC away from the image**: the code that owns each ECS service must ignore its task definition (see `[[ .Brand.Dir ]]/aws-permissions.md`), or its next run rolls the image back.
 [[- end ]]

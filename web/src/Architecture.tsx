@@ -65,7 +65,7 @@ function Details({ pipeline: p, selected }: { pipeline: Pipeline; selected: stri
         <ul>{(p.Mirrors ?? []).map((m) => <li key={m.From}><code>{m.From}</code> → <code>{m.To}</code></li>)}</ul>
       </>);
     case "cd":
-      if (!p.CD) return panel("CD", <p className="muted">No deploy target chosen. Choose one on the Deploy settings page: CI then deploys each tested image to DEV, and a CD pipeline verifies the signature by digest before it deploys to INT and PROD.</p>);
+      if (!p.CD) return panel("CD", <p className="muted">No deploy target chosen. Choose one on the Deploy settings page: CI then deploys each tested image to the first environment, and a CD pipeline verifies the signature by digest before it deploys to each later one.</p>);
       return (<>
         {panel(`CD: ${p.CD.Target.Title}`, <>
           <p>A separate workflow. It starts after a successful CI run on a push to <code>{p.DefaultBranch}</code>, or by hand with a release image (for example to roll back), and never builds anything.</p>
@@ -111,7 +111,7 @@ export default function Architecture({ pipeline, text, drawio }: { pipeline: Pip
           </p>
           <p className="arch-note">
             GP Studio needs no cloud access: it only writes files into your repository. {(p.Identities ?? []).length > 0
-              ? <>This diagram shows what the pipeline will use when it runs in {p.CI.Title}: only {[...p.Jobs, ...(p.CD?.Jobs ?? [])].filter((j) => j.Identity).map((j) => `"${j.Name}"`).join(", ")} use{[...p.Jobs, ...(p.CD?.Jobs ?? [])].filter((j) => j.Identity).length === 1 ? "s" : ""} {cloudName(p)}, through OIDC with no stored keys, and only on pushes to <code>{p.DefaultBranch}</code>{p.CD ? " (INT and PROD only after approval)" : ""}.</>
+              ? <>This diagram shows what the pipeline will use when it runs in {p.CI.Title}: only {[...p.Jobs, ...(p.CD?.Jobs ?? [])].filter((j) => j.Identity).map((j) => `"${j.Name}"`).join(", ")} use{[...p.Jobs, ...(p.CD?.Jobs ?? [])].filter((j) => j.Identity).length === 1 ? "s" : ""} {cloudName(p)}, through OIDC with no stored keys, and only on pushes to <code>{p.DefaultBranch}</code>{p.CD ? ` (${p.CD.Environments.filter((e) => e.Approval).map((e) => e.Title).join(", ")} only after approval)` : ""}.</>
               : <>The pipeline it generates does not use {cloudName(p)} either.</>}
           </p>
         </div>

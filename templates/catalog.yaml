@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.7.0
+template_set: 0.8.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -69,10 +69,10 @@ features:
       - {text: "Only the publish job, on the default branch, gets cloud access"}
   - title: Deployment
     items:
-      - {text: "Optional: one tested digest promoted DEV → INT → PROD, never rebuilt"}
-      - {text: "Candidate repository; only images that pass DEV are signed and released"}
-      - {text: "CD verifies signature and SBOM before INT and PROD, each behind an approval"}
-      - {text: "A separate role per environment; CI never holds INT or PROD access"}
+      - {text: "Optional: one tested digest promoted through your environments (DEV → INT → PROD by default, or your own list), never rebuilt"}
+      - {text: "Candidate repository; only images that pass the first environment are signed and released"}
+      - {text: "CD verifies signature and SBOM before every later environment, each behind an approval"}
+      - {text: "A separate role per environment; CI never holds access to the later ones"}
   - title: Quality gates
     items:
       - {text: "Fail or warn thresholds per scanner"}

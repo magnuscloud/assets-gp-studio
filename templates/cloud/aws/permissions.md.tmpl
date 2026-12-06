@@ -9,8 +9,8 @@ accounts. This page lists exactly what that code must provide. Replace the
 values in angle brackets; no account IDs are written here.
 [[- if .P.CD ]]
 `<ACCOUNT_ID>` is the CI account (ECR repositories, signing key, CI role);
-`<DEV_ACCOUNT_ID>`, `<INT_ACCOUNT_ID>` and `<PROD_ACCOUNT_ID>` hold each
-environment's [[ if $gitops ]]EKS cluster (and, for INT and PROD, the role that verifies signatures)[[ else ]]ECS service and deploy role[[ end ]]. They may be the same account.
+[[ .P.CD.Each "`<%s_ACCOUNT_ID>`" "and" "all" ]] hold each
+environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]], the role that verifies signatures)[[ else ]]ECS service and deploy role[[ end ]]. They may be the same account.
 [[- end ]]
 
 | Resource | Needed for | Value the pipeline uses |
@@ -18,8 +18,8 @@ environment's [[ if $gitops ]]EKS cluster (and, for INT and PROD, the role that 
 | GitHub OIDC identity provider (`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`) | keyless sign-in from GitHub Actions | - |
 | IAM role for CI | [[ if $ecr ]]push to ECR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with KMS[[ end ]] | repository variable `[[ index .P.Variables 0 | varName ]]` (role ARN) |
 [[- if .P.CD ]]
-| ECR repository `[[ .Repository ]]-candidate` in [[ .Cloud.region ]] | candidates, deployed to DEV | found from the role's account at run time |
-| ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | released images, deployed to INT and PROD | idem |
+| ECR repository `[[ .Repository ]]-candidate` in [[ .Cloud.region ]] | candidates, deployed to [[ .P.CD.First.Title ]] | found from the role's account at run time |
+| ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | released images, deployed to [[ .P.CD.LaterTitles "and" ]] | idem |
 [[- else if $ecr ]]
 | ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | image storage | found from the role's account at run time |
 [[- end ]]
@@ -112,7 +112,7 @@ Permissions policy[[ if $ecr ]] (push to one repository[[ if .Security.sign ]], 
 [[- end ]]
 [[- if .P.CD ]]
 The same role pushes candidates and promotes them: promotion copies the
-candidate's digest to `[[ .Repository ]]` after DEV passed, then signs it.
+candidate's digest to `[[ .Repository ]]` after [[ .P.CD.First.Title ]] passed, then signs it.
 
 ## ECR repositories
 
@@ -121,12 +121,12 @@ Two repositories in [[ .Cloud.region ]], both with:
 - Tag immutability on, with an exclusion for `sha256-*` (Cosign stores signatures under those tags and must update them). Deployments pin images by digest.
 - Scan on push on; encryption with KMS.
 
-`[[ .Repository ]]-candidate` holds images that have passed the scans but not DEV.
+`[[ .Repository ]]-candidate` holds images that have passed the scans but not [[ .P.CD.First.Title ]].
 Give it a lifecycle rule that expires untagged and old images (for example
-after 30 days). Repository policy: the DEV [[ $runner ]] may pull.
+after 30 days). Repository policy: the [[ .P.CD.First.Title ]] [[ $runner ]] may pull.
 
 `[[ .Repository ]]` holds released, signed images only. Repository policy, so the
-INT and PROD deploy roles (to verify signatures) and [[ $runner ]]s (to
+[[ .P.CD.LaterTitles "and" ]] deploy roles (to verify signatures) and [[ $runner ]]s (to
 run the image) may pull, even from other accounts:
 
 ```json
@@ -138,10 +138,10 @@ run the image) may pull, even from other accounts:
       "Effect": "Allow",
       "Principal": {
         "AWS": [
-          "arn:aws:iam::<INT_ACCOUNT_ID>:role/<INT_DEPLOY_ROLE>",
-          "arn:aws:iam::<INT_ACCOUNT_ID>:role/<INT_[[ if $gitops ]]NODE_ROLE[[ else ]]TASK_EXECUTION_ROLE[[ end ]]>",
-          "arn:aws:iam::<PROD_ACCOUNT_ID>:role/<PROD_DEPLOY_ROLE>",
-          "arn:aws:iam::<PROD_ACCOUNT_ID>:role/<PROD_[[ if $gitops ]]NODE_ROLE[[ else ]]TASK_EXECUTION_ROLE[[ end ]]>"
+[[- range $i, $e := .P.CD.Later ]][[ if $i ]],[[ end ]]
+          "arn:aws:iam::<[[ $e.Title ]]_ACCOUNT_ID>:role/<[[ $e.Title ]]_DEPLOY_ROLE>",
+          "arn:aws:iam::<[[ $e.Title ]]_ACCOUNT_ID>:role/<[[ $e.Title ]]_[[ if $gitops ]]NODE_ROLE[[ else ]]TASK_EXECUTION_ROLE[[ end ]]>"
+[[- end ]]
         ]
       },
       "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
@@ -151,7 +151,7 @@ run the image) may pull, even from other accounts:
 ```
 [[- if $gitops ]]
 
-If the INT and PROD clusters enforce signatures (`[[ .Brand.Dir ]]/kubernetes-setup.md`,
+If the [[ .P.CD.LaterTitles "and" ]] clusters enforce signatures (`[[ .Brand.Dir ]]/kubernetes-setup.md`,
 section 5), add the role of each cluster's Kyverno admission controller too: it
 reads the signatures from this repository.
 [[- end ]]
@@ -184,19 +184,19 @@ reads the signatures from this repository.
 ## Deploy roles
 [[ if $gitops ]]
 [[ .P.CD.GitOpsTitle ]] deploys inside each cluster, so no role here has any cluster or
-EKS access, and DEV needs no AWS role at all: its deploy job only commits to
-`[[ .P.CD.BranchPrefix ]]dev`. INT and PROD each have a role that can only read
+EKS access, and [[ .P.CD.First.Title ]] needs no AWS role at all: its deploy job only commits to
+`[[ .P.CD.First.Branch ]]`. [[ .P.CD.LaterTitles "and" ]] each have a role that can only read
 `[[ .Repository ]]`, to verify a release's signature before committing it. Each trusts
 only jobs in its own GitHub environment, which start after the environment's
 required reviewers approve.
 [[- else ]]
 One role per environment, in that environment's account. Each trusts only
-jobs in its own GitHub environment, so a DEV job cannot use the PROD role, and
-INT and PROD deploys can only start after the environment's required reviewers
-approve. CI's role has no ECS access at all.
+jobs in its own GitHub environment, so a [[ .P.CD.First.Title ]] job cannot use another
+environment's role, and [[ .P.CD.LaterTitles "and" ]] deploys can only start after the
+environment's required reviewers approve. CI's role has no ECS access at all.
 [[- end ]]
 
-[[ if $gitops ]]The INT and PROD accounts need[[ else ]]Every deploy account needs[[ end ]] the GitHub OIDC identity provider
+[[ if $gitops ]]The [[ .P.CD.LaterTitles "and" ]] accounts need[[ else ]]Every deploy account needs[[ end ]] the GitHub OIDC identity provider
 (`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`).
 [[- range .P.Identities ]]
 [[- if .Environment ]]
@@ -281,7 +281,7 @@ Permissions policy (one service; replace the cluster, service and role names):
         "arn:aws:iam::[[ $acct ]]:role/<TASK_EXECUTION_ROLE>"
       ],
       "Condition": { "StringEquals": { "iam:PassedToService": "ecs-tasks.amazonaws.com" } }
-    }[[ if ne .Environment "dev" ]],
+    }[[ if ne .Environment $root.P.CD.First.Name ]],
     {
       "Sid": "EcrLogin",
       "Effect": "Allow",

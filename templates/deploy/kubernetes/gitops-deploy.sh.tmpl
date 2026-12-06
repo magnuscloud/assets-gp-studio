@@ -15,7 +15,7 @@ set -eu
 environment="${1:?usage: gitops-deploy.sh <environment> <image>}"
 image="${2:?usage: gitops-deploy.sh <environment> <image>}"
 case "$environment" in
-  dev|int|prod) ;;
+  [[ range $i, $e := .P.CD.Environments ]][[ if $i ]]|[[ end ]][[ $e.Name ]][[ end ]]) ;;
   *) echo "Unknown environment $environment." >&2; exit 1 ;;
 esac
 case "$image" in

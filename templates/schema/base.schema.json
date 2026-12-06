@@ -253,7 +253,7 @@
       "properties": {
         "target": {
           "title": "Deploy target",
-          "description": "none: CI only, the image is pushed straight to the release repository. A target adds the candidate stage (push candidate, deploy to DEV, smoke test, then promote and sign) and a CD pipeline for INT and PROD with approvals. The target infrastructure must already exist.",
+          "description": "none: CI only, the image is pushed straight to the release repository. A target adds the candidate stage (push candidate, deploy to the first environment, smoke test, then promote and sign) and a CD pipeline for the later environments, with approvals. Environments default to DEV from CI, then INT and PROD from CD. The target infrastructure must already exist.",
           "type": "string",
           "default": "none"
         }

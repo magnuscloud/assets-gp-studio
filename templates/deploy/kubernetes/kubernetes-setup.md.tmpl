@@ -26,8 +26,8 @@ only add commits, so they are not affected.
 
 Anyone with write access to the repository can still push to these branches,
 skipping the pipeline and its approvals. Limit write access, protect
-`[[ .P.DefaultBranch ]]` as well, and enforce signatures in the INT and PROD clusters
-(section 5), so a pushed manifest cannot run an image that did not pass DEV.
+`[[ .P.DefaultBranch ]]` as well, and enforce signatures in the [[ $cd.LaterTitles "and" ]] clusters
+(section 5), so a pushed manifest cannot run an image that did not pass [[ $cd.First.Title ]].
 [[- if eq $cd.GitOps "argocd" ]]
 
 ## 2. Argo CD applications
@@ -205,16 +205,16 @@ spec:
 
 ## 4. Image pulls
 
-The cluster's nodes pull the images, not the pipeline. The DEV cluster's
-node role pulls candidates from `[[ .P.Repository ]]-candidate`; the INT and PROD node
+The cluster's nodes pull the images, not the pipeline. The [[ $cd.First.Title ]] cluster's
+node role pulls candidates from `[[ .P.Repository ]]-candidate`; the [[ $cd.LaterTitles "and" ]] node
 roles pull releases from `[[ .P.Repository ]]`. `[[ .Brand.Dir ]]/aws-permissions.md` gives the
 repository policies, including pulls from other accounts.
 
-## 5. Enforce signatures in INT and PROD (recommended)
+## 5. Enforce signatures in [[ $cd.LaterTitles "and" ]] (recommended)
 
 The deploy jobs verify each release's signature before they commit it, but
 the cluster applies whatever its branch holds. An admission policy closes
-that gap: in INT and PROD, pods in `[[ $cd.Namespace ]]` may run only release images,
+that gap: in [[ $cd.LaterTitles "and" ]], pods in `[[ $cd.Namespace ]]` may run only release images,
 pinned by digest and signed with the release key. A Kyverno (1.13 or later)
 policy for that, with the contents of `[[ .Brand.Dir ]]/cosign.pub` as the key. Kyverno's
 admission controller needs ECR pull on `[[ .P.Repository ]]` (IAM roles for service
@@ -269,11 +269,11 @@ spec:
               - image: "*.dkr.ecr.[[ .Cloud.region ]].amazonaws.com/[[ .P.Repository ]]@sha256:*"
 ```
 
-Do not apply it in DEV: DEV runs unsigned candidates.
+Do not apply it in [[ $cd.First.Title ]]: [[ $cd.First.Title ]] runs unsigned candidates.
 
 ## 6. Rolling back
 
 Start the [[ .Brand.Name ]] CD workflow by hand with the earlier release image
-(`<registry>/[[ .P.Repository ]]@sha256:<digest>`): it is verified and goes through INT
-and PROD with their approvals, like any release. In an emergency, `git revert`
+(`<registry>/[[ .P.Repository ]]@sha256:<digest>`): it is verified and goes through
+[[ $cd.LaterTitles "and" ]] with their approvals, like any release. In an emergency, `git revert`
 on a deploy branch rolls that environment back at once, without the checks.

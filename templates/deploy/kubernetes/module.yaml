@@ -1,9 +1,9 @@
 id: kubernetes
 kind: deploy
-version: 0.2.0
+version: 0.3.0
 title: Kubernetes with GitOps (Amazon EKS; Argo CD or Flux)
 # Images come from ECR (cluster nodes pull with their own role); CD verifies
-# signatures before INT and PROD, as for ECS.
+# signatures before every environment after the first, as for ECS.
 requires_registry: ecr
 requires_sign: true
 files:
@@ -26,9 +26,8 @@ files:
   - {path: "{{manifests}}/base/deployment.yaml", template: manifests/deployment.yaml.tmpl, seed: true}
   - {path: "{{manifests}}/base/service.yaml", template: manifests/service.yaml.tmpl, seed: true}
   - {path: "{{manifests}}/base/networkpolicy.yaml", template: manifests/networkpolicy.yaml.tmpl, seed: true}
-  - {path: "{{manifests}}/overlays/dev/kustomization.yaml", template: manifests/overlay-dev.yaml.tmpl, seed: true}
-  - {path: "{{manifests}}/overlays/int/kustomization.yaml", template: manifests/overlay-int.yaml.tmpl, seed: true}
-  - {path: "{{manifests}}/overlays/prod/kustomization.yaml", template: manifests/overlay-prod.yaml.tmpl, seed: true}
+  # One overlay per environment ({{env}}: each of deploy.environments).
+  - {path: "{{manifests}}/overlays/{{env}}/kustomization.yaml", template: manifests/overlay.yaml.tmpl, seed: true}
 
 # Start-page feature card items (see catalog.yaml features).
 features:

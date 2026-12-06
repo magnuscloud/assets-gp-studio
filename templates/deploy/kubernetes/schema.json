@@ -1,5 +1,36 @@
 {
   "properties": {
+    "environments": {
+      "title": "Environments",
+      "description": "In deploy order. The first gets every image that passes CI, from CI, before it is signed and released; CD then deploys the release to each later one in turn, verifying its signature first. Each name is a GitHub environment (with its own variables and reviewers), and for Kubernetes also the overlay folder and the deploy branch. Names use lowercase letters, digits and hyphens (qa, uat, preprod). Required reviewers: a person approves each deploy (set up on the GitHub environment); usually off for the first. Default: dev, int, prod.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "default": [
+        {"name": "dev", "approval": false},
+        {"name": "int", "approval": true},
+        {"name": "prod", "approval": true}
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "title": "Name",
+            "description": "Lowercase letters, digits and hyphens, e.g. qa, uat, preprod.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,19}$"
+          },
+          "approval": {
+            "title": "Required reviewers",
+            "description": "Set up required reviewers on this GitHub environment, so a person approves each deploy. Usually off for the first environment, which every push to the default branch deploys.",
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
     "gitops": {
       "title": "GitOps controller",
       "description": "What applies the deploy branches in each cluster. The pipeline is the same for both; only the cluster setup in .gpstudio/kubernetes-setup.md differs.",
@@ -12,7 +43,7 @@
     },
     "manifests_dir": {
       "title": "Manifests folder",
-      "description": "Kustomize base and overlays (overlays/dev, overlays/int, overlays/prod) in the repository. Starter manifests are created here once if missing; after that they are yours.",
+      "description": "Kustomize base and one overlay per environment (overlays/<environment>) in the repository. Starter manifests are created here once if missing; after that they are yours.",
       "type": "string",
       "default": "deploy/k8s",
       "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"

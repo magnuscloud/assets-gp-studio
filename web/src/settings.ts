@@ -14,7 +14,7 @@ const BASE_SECTIONS: Section[] = [
   { id: "cloud", title: "Cloud and registry", keys: ["cloud", "registry"], intro: "Where the signed image is pushed, and the cloud account the pipeline signs in to with short-lived OIDC credentials (no stored keys)." },
   { id: "mirror", title: "Image mirror", keys: ["mirror"], intro: "Optional. Leave it empty to pull scanner and base images from public registries." },
   { id: "security", title: "Security gates", keys: ["security"], intro: "What the pipeline checks and what fails the build. The defaults follow the GP Studio standard." },
-  { id: "deploy", title: "Deploy", keys: ["deploy"], intro: "Optional. Choose a target to deploy each tested image to DEV from CI, then to INT and PROD from a separate CD pipeline with approvals. The target infrastructure must already exist. Amazon ECS: cluster and service names are set on each GitHub environment, not here. Kubernetes: Argo CD or Flux in each cluster applies what the pipeline commits; the pipeline holds no cluster credentials." },
+  { id: "deploy", title: "Deploy", keys: ["deploy"], intro: "Optional. Choose a target to deploy each tested image to the first environment from CI, then to each later one from a separate CD pipeline with approvals (by default DEV, then INT and PROD; add QA, UAT or others under Environments). The target infrastructure must already exist. Amazon ECS: cluster and service names are set on each GitHub environment, not here. Kubernetes: Argo CD or Flux in each cluster applies what the pipeline commits; the pipeline holds no cluster credentials." },
 ];
 
 /** The wizard pages for a schema; sections no page claims get an "Other" page. */
@@ -77,6 +77,11 @@ export function pageUiSchema(schema: Schema, page: Section): UiSchema {
     const s: UiSchema = { "ui:order": fieldOrder(sec, def) };
     for (const [k, p] of Object.entries<any>(def.properties)) {
       if (Array.isArray(p.examples) && p.examples.length) s[k] = { "ui:placeholder": `e.g. ${p.examples[0]}` };
+      // Lists of objects (deploy environments): one compact row per item,
+      // reorderable; the list's own description explains the fields.
+      if (p.type === "array" && p.items?.properties) {
+        s[k] = { "ui:options": { orderable: true }, items: { "ui:order": fieldOrder("", p.items) } };
+      }
     }
     ui[sec] = s;
   }

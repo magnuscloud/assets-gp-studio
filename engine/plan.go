@@ -420,12 +420,16 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	}
 	if deploying {
 		p.Artifacts = append([]Artifact{
-			{"Candidate image", fmt.Sprintf("%s-candidate in %s, deployed to DEV by digest; not signed", repo, where)},
-			{"Release image", fmt.Sprintf("%s in %s: the same digest, copied after DEV passed; deployed to INT and PROD by CD", repo, where)},
+			{"Candidate image", fmt.Sprintf("%s-candidate in %s, deployed to %s by digest; not signed", repo, where, p.CD.First().Title)},
+			{"Release image", fmt.Sprintf("%s in %s: the same digest, copied after %s passed; deployed to %s by CD", repo, where, p.CD.First().Title, p.CD.LaterTitles("and"))},
 		}, p.Artifacts...)
 		if cd := p.CD; cd.IsGitOps() {
+			var branches []string
+			for _, e := range cd.Environments {
+				branches = append(branches, e.Branch)
+			}
 			p.Artifacts = append(p.Artifacts, Artifact{"Deploy branches",
-				fmt.Sprintf("%sdev, %sint, %sprod in this repository: the rendered manifests of each deploy, one commit each; %s applies them", cd.BranchPrefix, cd.BranchPrefix, cd.BranchPrefix, cd.GitOpsTitle)})
+				fmt.Sprintf("%s in this repository: the rendered manifests of each deploy, one commit each; %s applies them", strings.Join(branches, ", "), cd.GitOpsTitle)})
 		}
 	} else {
 		p.Artifacts = append([]Artifact{{"Container image", fmt.Sprintf("%s in %s, referenced by digest", repo, where)}}, p.Artifacts...)

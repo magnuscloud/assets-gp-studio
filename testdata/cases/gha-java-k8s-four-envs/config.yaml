@@ -1,0 +1,23 @@
+# Kubernetes (EKS) with Argo CD and four environments: DEV from CI, then QA
+# (no reviewers), UAT and PROD from CD in that order. Fake example data only.
+project:
+  name: ledger-api
+ci:
+  system: github-actions
+  repository: example-org/ledger-api
+language:
+  id: java-maven
+  java_version: 21
+cloud:
+  provider: aws
+  region: eu-central-1
+registry:
+  type: ecr
+  repository: ledger/api
+deploy:
+  target: kubernetes
+  environments:
+    - {name: dev, approval: false}
+    - {name: qa, approval: false}
+    - {name: uat}
+    - {name: prod}

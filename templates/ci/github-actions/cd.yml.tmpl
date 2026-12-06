@@ -1,10 +1,10 @@
 #
-# [[ .Brand.Name ]] CD for [[ .P.Project ]]: release -> INT -> PROD, deploying the image CI released.
+# [[ .Brand.Name ]] CD for [[ .P.Project ]]: release -> [[ .P.CD.LaterChain " -> " ]], deploying the image CI released.
 # Starts after a successful [[ .Brand.Name ]] CI run on a push to [[ .P.DefaultBranch ]], or by hand
 # with a release image (for example to roll back). Each deploy job verifies the
 # signature against [[ .Brand.Dir ]]/cosign.pub, waits for the environment's
 # required reviewers, and uses that environment's own AWS role. CI never holds
-# INT or PROD access, and this workflow never builds anything.
+# [[ .P.CD.LaterTitles "or" ]] access, and this workflow never builds anything.
 
 name: [[ .Brand.Name ]] CD
 
@@ -24,9 +24,9 @@ on:
 # Least privilege: no token permissions by default; each job asks only for what it needs.
 permissions: {}
 
-# No workflow-wide concurrency: a release waiting for PROD approval must not
-# hold up INT. Each deploy job has its own group, so two deploys never
-# overlap in one environment.
+# No workflow-wide concurrency: a release waiting for approval in one
+# environment must not hold up another. Each deploy job has its own group, so
+# two deploys never overlap in one environment.
 
 jobs:
 [[- template "jobs" (jobs . .P.CD.Jobs) ]]

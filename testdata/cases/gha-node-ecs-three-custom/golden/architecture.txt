@@ -1,0 +1,102 @@
+GP Studio architecture: catalog-web                                        template set 0.8.0
+────────────────────────────────────────────────────────────────────────────
+CI   GitHub Actions · Node.js (npm) · node 24
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: contents:read, no cloud access
+   • Set up Node.js 24
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: contents:read, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: contents:read, no cloud access
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 4 Push candidate  (after image)  [main only]
+   permissions: id-token:write, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Log in to Amazon ECR
+   • Push candidate image
+   │
+ 5 Deploy to TEST  (after push-candidate)  [main only]  [environment test]
+   permissions: contents:read, id-token:write, assumes deploy-test
+   • Log in to AWS as the TEST deploy rol…
+   • Deploy to Amazon ECS                  awscli 2.43.3
+   • Smoke test TEST                                         gate: GET /health not 200 = FAIL
+   │
+ 6 Promote, sign and release  (after push-candidate, deploy-test)  [main only]
+   permissions: contents:read, id-token:write, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Log in to Amazon ECR
+   • Copy candidate to release (same dige… crane v0.22.1
+   • Sign image (Cosign, AWS KMS key)      cosign v3.1.1
+   • Attest SBOM (Cosign)                  cosign v3.1.1
+
+CD   GP Studio CD, a separate workflow: after a successful CI run on a push to main, or by hand
+     deploys the released digest to PRE-PROD, then LIVE; never builds
+
+ 1 Release to deploy
+   permissions: actions:read, no cloud access
+   • Release reference
+   │
+ 2 Deploy to PRE-PROD  (after release)  [environment pre-prod, approval]
+   permissions: contents:read, id-token:write, assumes deploy-pre-prod
+   • Log in to AWS as the PRE-PROD deploy…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… awscli 2.43.3
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Deploy to Amazon ECS                  awscli 2.43.3
+   • Smoke test PRE-PROD                                     gate: GET /health not 200 = FAIL
+   │
+ 3 Deploy to LIVE  (after release, deploy-pre-prod)  [environment live, approval]
+   permissions: contents:read, id-token:write, assumes deploy-live
+   • Log in to AWS as the LIVE deploy rol…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… awscli 2.43.3
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Deploy to Amazon ECS                  awscli 2.43.3
+   • Smoke test LIVE                                         gate: GET /health not 200 = FAIL
+
+Output
+   Candidate image  catalog/web-candidate in Amazon ECR, deployed to TEST by digest; not signed
+   Release image    catalog/web in Amazon ECR: the same digest, copied after TEST passed; deployed to PRE-PROD and LIVE by CD
+   SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
+   Signature        Cosign, key in AWS KMS (alias/gpstudio-cosign), no public transparency log
+
+Identities
+   ci-push (AWS IAM role), used by: push-candidate, promote
+     trust: OIDC: example-org/catalog-web, branch main only
+     can:   ecr:GetAuthorizationToken; ECR push to repositories catalog/web-candidate and catalog/web; kms:Sign, kms:GetPublicKey on alias/gpstudio-cosign
+   deploy-test (AWS IAM role (TEST account)), used by: deploy-test
+     trust: OIDC: example-org/catalog-web, GitHub environment test only
+     can:   ECS: register task definitions; update the TEST service only; iam:PassRole on that service's task and execution roles only
+   deploy-pre-prod (AWS IAM role (PRE-PROD account)), used by: deploy-pre-prod
+     trust: OIDC: example-org/catalog-web, GitHub environment pre-prod only
+     can:   ECS: register task definitions; update the PRE-PROD service only; iam:PassRole on that service's task and execution roles only; ECR pull from catalog/web (release; cross-account if needed)
+   deploy-live (AWS IAM role (LIVE account)), used by: deploy-live
+     trust: OIDC: example-org/catalog-web, GitHub environment live only
+     can:   ECS: register task definitions; update the LIVE service only; iam:PassRole on that service's task and execution roles only; ECR pull from catalog/web (release; cross-account if needed)
+
+CI variables to set (not secrets)
+   GPSTUDIO_AWS_CI_ROLE_ARN
+
+Deploy environments (variables are set on each, not in the repository)
+   test  CI, no approval, role deploy-test
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_ECS_CLUSTER, GPSTUDIO_ECS_SERVICE, GPSTUDIO_BASE_URL
+   pre-prod CD, required reviewers, role deploy-pre-prod
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_ECS_CLUSTER, GPSTUDIO_ECS_SERVICE, GPSTUDIO_BASE_URL
+   live  CD, required reviewers, role deploy-live
+         GPSTUDIO_AWS_DEPLOY_ROLE_ARN, GPSTUDIO_ECS_CLUSTER, GPSTUDIO_ECS_SERVICE, GPSTUDIO_BASE_URL
+────────────────────────────────────────────────────────────────────────────
+Files: 11 generated, 1 user-owned (created once, never overwritten)

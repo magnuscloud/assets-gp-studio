@@ -64,20 +64,40 @@ func (c *Catalog) Generate(raw map[string]any) (*Result, error) {
 		if s.When != "" && !when(s.When, cfg, p) {
 			continue
 		}
-		out := expandPath(s.Path, cfg)
-		if err := checkRelPath(out); err != nil {
-			return nil, fmt.Errorf("template %s: %w", s.Template, err)
+		// A {{env}} path is rendered once per deploy environment.
+		envs := []*Environment{nil}
+		if strings.Contains(s.Path, "{{env}}") {
+			if p.CD == nil {
+				return nil, fmt.Errorf("template %s: {{env}} needs a deploy target", s.Template)
+			}
+			envs = nil
+			for i := range p.CD.Environments {
+				envs = append(envs, &p.CD.Environments[i])
+			}
 		}
-		if seen[out] {
-			return nil, fmt.Errorf("two templates write %s", out)
+		for _, env := range envs {
+			out := expandPath(s.Path, cfg)
+			ectx := ctx
+			if env != nil {
+				out = strings.ReplaceAll(out, "{{env}}", env.Name)
+				ec := *ctx
+				ec.Env = env
+				ectx = &ec
+			}
+			if err := checkRelPath(out); err != nil {
+				return nil, fmt.Errorf("template %s: %w", s.Template, err)
+			}
+			if seen[out] {
+				return nil, fmt.Errorf("two templates write %s", out)
+			}
+			seen[out] = true
+			body, err := c.renderTemplate(path.Join(s.dir, s.Template), ectx)
+			if err != nil {
+				return nil, err
+			}
+			content := normalize(header(s.Comment, sel, c.TemplateSet) + body)
+			r.Files = append(r.Files, File{Path: out, Content: content, Seed: s.Seed})
 		}
-		seen[out] = true
-		body, err := c.renderTemplate(path.Join(s.dir, s.Template), ctx)
-		if err != nil {
-			return nil, err
-		}
-		content := normalize(header(s.Comment, sel, c.TemplateSet) + body)
-		r.Files = append(r.Files, File{Path: out, Content: content, Seed: s.Seed})
 	}
 
 	lock, err := lockFile(r)
@@ -211,6 +231,8 @@ type tmplContext struct {
 	// a placeholder.
 	RepoBlank  bool
 	Repository string
+	// Env is the environment of a per-environment file ({{env}} in its path).
+	Env *Environment
 }
 
 func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplContext {

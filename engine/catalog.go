@@ -58,7 +58,7 @@ type FeatureItem struct {
 
 // FileSpec declares one generated file.
 type FileSpec struct {
-	Path     string `yaml:"path"`     // may contain {{dir}}, {{command}}, {{dockerfile}}, {{manifests}}
+	Path     string `yaml:"path"`     // may contain {{dir}}, {{command}}, {{dockerfile}}, {{manifests}}; {{env}} renders it once per deploy environment (template sees .Env)
 	Template string `yaml:"template"` // relative to the module dir (or template root for common files)
 	Comment  string `yaml:"comment"`  // comment syntax for the header: "#" or "<!--"; empty = no header
 	When     string `yaml:"when"`     // dotted config path that must be true

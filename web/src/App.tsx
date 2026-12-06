@@ -27,7 +27,12 @@ const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 const textButton = (label: string) => (props: IconButtonProps) => (
   <button type="button" className="link" onClick={props.onClick} disabled={props.disabled} title={label}>{label}</button>
 );
-const FORM_TEMPLATES = { ButtonTemplates: { AddButton: textButton("+ Add"), RemoveButton: textButton("Remove") } };
+const FORM_TEMPLATES = {
+  ButtonTemplates: {
+    AddButton: textButton("+ Add"), RemoveButton: textButton("Remove"),
+    MoveUpButton: textButton("↑ Up"), MoveDownButton: textButton("↓ Down"),
+  },
+};
 
 const errText = (e: any) => String(e?.message ?? e);
 

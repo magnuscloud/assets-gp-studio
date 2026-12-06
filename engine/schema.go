@@ -174,7 +174,10 @@ func (c *Catalog) Resolve(raw map[string]any) (map[string]any, Selection, error)
 		return nil, sel, &ConfigError{[]Problem{{"deploy.target", fmt.Sprintf("%s deploys images from %s only; choose registry type %s", d.Title, d.RequiresRegistry, d.RequiresRegistry)}}}
 	}
 	if sign, _ := lookup(cfg, "security.sign").(bool); sel.Deploy.RequiresSign && !sign {
-		return nil, sel, &ConfigError{[]Problem{{"security.sign", "must be on to deploy: CD verifies the image signature before every INT and PROD deploy"}}}
+		return nil, sel, &ConfigError{[]Problem{{"security.sign", "must be on to deploy: CD verifies the image signature before every deploy after the first environment"}}}
+	}
+	if err := checkEnvironments(cfg); err != nil {
+		return nil, sel, err
 	}
 	if err := c.checkMirrors(cfg); err != nil {
 		return nil, sel, err
@@ -286,6 +289,16 @@ func applyDefaults(schema map[string]any, inst map[string]any) {
 		}
 		if child, ok := inst[name].(map[string]any); ok {
 			applyDefaults(p, child)
+		}
+		// Arrays of objects: each item gets its own defaults.
+		if items, ok := p["items"].(map[string]any); ok {
+			if list, ok := inst[name].([]any); ok {
+				for _, it := range list {
+					if child, ok := it.(map[string]any); ok {
+						applyDefaults(items, child)
+					}
+				}
+			}
 		}
 	}
 }

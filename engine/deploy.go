@@ -9,16 +9,19 @@ import (
 	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 )
 
-// Deploy layout (SPEC decisions log, 2026-12-05 and 2026-12-06):
+// Deploy layout (SPEC decisions log, 2026-12-05 and 2026-12-06), for the
+// default environments dev, int and prod (deploy.environments, in order):
 //
-//	CI, default branch: push candidate -> deploy DEV + smoke test -> promote
-//	                    (copy the same digest to release, sign, attest SBOM)
-//	CD, separate:       release ref -> INT (approval) -> PROD (approval),
-//	                    each verifying the signature before it deploys.
+//	CI, default branch: push candidate -> deploy the first environment (DEV)
+//	                    + smoke test -> promote (copy the same digest to
+//	                    release, sign, attest SBOM)
+//	CD, separate:       release ref -> each later environment in turn (INT,
+//	                    PROD), each verifying the signature before it deploys.
 //
 // Every environment that needs cloud access has its own deploy role, trusted
-// only for that GitHub environment, so CI never holds INT or PROD access. The
-// target infrastructure already exists; deploys only change the image.
+// only for that GitHub environment, so CI never holds access to the later
+// environments. The target infrastructure already exists; deploys only
+// change the image.
 //
 // Targets:
 //   - ecs: the deploy job registers a task definition revision with the new
@@ -27,18 +30,49 @@ import (
 //     overlay with the image pinned by digest and commits the result to the
 //     deploy branch gpstudio-deploy/<env>, using the run's own repository
 //     token. Argo CD or Flux applies it and reports back as a commit status.
-//     The pipeline never holds cluster credentials; DEV needs no cloud role
-//     at all, and the INT and PROD roles only read the release repository
-//     to verify signatures.
+//     The pipeline never holds cluster credentials; the first environment
+//     needs no cloud role at all, and the later ones' roles only read the
+//     release repository to verify signatures.
 
-// deployEnvs are the environments, in order. B1 fixes the names.
-var deployEnvs = []struct {
+// deployEnv is one entry of deploy.environments.
+type deployEnv struct {
 	name, title, pipeline string
 	approval              bool
-}{
-	{"dev", "DEV", "CI", false},
-	{"int", "INT", "CD", true},
-	{"prod", "PROD", "CD", true},
+}
+
+// deployEnvironments reads deploy.environments (schema defaults applied):
+// the first is deployed from CI, the rest from CD.
+func deployEnvironments(cfg map[string]any) []deployEnv {
+	list, _ := lookup(cfg, "deploy.environments").([]any)
+	var out []deployEnv
+	for i, item := range list {
+		m, _ := item.(map[string]any)
+		name, _ := m["name"].(string)
+		approval, _ := m["approval"].(bool)
+		pipeline := "CD"
+		if i == 0 {
+			pipeline = "CI"
+		}
+		out = append(out, deployEnv{name, strings.ToUpper(name), pipeline, approval})
+	}
+	return out
+}
+
+// checkEnvironments reports what the schema cannot: duplicate names.
+func checkEnvironments(cfg map[string]any) error {
+	seen := map[string]int{}
+	var probs []Problem
+	for i, e := range deployEnvironments(cfg) {
+		if j, dup := seen[e.name]; dup {
+			probs = append(probs, Problem{fmt.Sprintf("deploy.environments.%d.name", i),
+				fmt.Sprintf("%s is already environment %d: each environment needs its own name", e.name, j+1)})
+		}
+		seen[e.name] = i
+	}
+	if probs != nil {
+		return &ConfigError{probs}
+	}
+	return nil
 }
 
 // planDeploy turns the publish job into push-candidate, deploy-dev and
@@ -48,6 +82,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	str := func(k string) string { s, _ := lookup(cfg, k).(string); return s }
 	sbom, _ := lookup(cfg, "security.sbom").(bool)
 	region := str("cloud.region")
+	envs := deployEnvironments(cfg)
+	first := envs[0]
 	roleVar, clusterVar, serviceVar, urlVar := ev("AWS_DEPLOY_ROLE_ARN"), ev("ECS_CLUSTER"), ev("ECS_SERVICE"), ev("BASE_URL")
 	script := func(name string) string { return brand.Dir + "/deploy/" + name }
 
@@ -225,14 +261,14 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		return j
 	}
 
-	// 2. DEV, from CI, with the candidate.
-	deployDev := deployJob("dev", "DEV", false, []string{"push-candidate"}, "push-candidate.ref")
+	// 2. The first environment, from CI, with the candidate.
+	deployFirst := deployJob(first.name, first.title, false, []string{"push-candidate"}, "push-candidate.ref")
 
 	// 3. Promote: copy the tested digest to the release repository unchanged,
 	// then sign it and attest the SBOM (the publish job's signing steps).
 	promote := Job{
 		ID: "promote", Name: "Promote, sign and release", Purpose: "Copy the tested digest to the release repository, sign it, attest the SBOM",
-		Needs: []string{"push-candidate", "deploy-dev"}, PublishOnly: true,
+		Needs: []string{"push-candidate", deployFirst.ID}, PublishOnly: true,
 		Permissions: []string{"contents:read", "id-token:write"}, Identity: publish.Identity,
 		Env: []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: ev("REPOSITORY"), Value: p.Repository},
 			{Name: ev("CANDIDATE"), Output: "push-candidate.ref"}},
@@ -263,11 +299,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 
 	for i, j := range p.Jobs {
 		if j.ID == publish.ID {
-			p.Jobs = append(p.Jobs[:i:i], pushCandidate, deployDev, promote)
+			p.Jobs = append(p.Jobs[:i:i], pushCandidate, deployFirst, promote)
 		}
 	}
 
-	// CD: the release reference, then INT and PROD.
+	// CD: the release reference, then each later environment in turn.
 	release := Job{
 		ID: "release", Name: "Release to deploy", Purpose: "Take the release reference from CI, or from the person who started CD",
 		StartsCD: true, Permissions: []string{"actions:read"},
@@ -294,18 +330,26 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		},
 	}
 	if gitops {
-		// The commit CI built: its manifests go to INT and PROD with its image.
+		// The commit CI built: its manifests go to every later environment with its image.
 		// Started by hand, the current commit of the default branch.
 		release.Env = append(release.Env, EnvVar{Name: ev("COMMIT"), Context: CtxTriggerCommit})
 		release.Outputs = append(release.Outputs, JobOutput{Name: "commit", Step: "commit"})
 		release.Steps = append(release.Steps, Step{ID: "commit", Name: "Commit whose manifests are deployed", Kind: StepRun,
 			Output: "release-commit.txt", OutputName: "commit", Run: `printf '%s\n' "$` + ev("COMMIT") + `" > release-commit.txt`})
 	}
-	deployInt := deployJob("int", "INT", true, []string{"release"}, "release.ref")
-	deployProd := deployJob("prod", "PROD", true, []string{"release", "deploy-int"}, "release.ref")
-	cd.Jobs = []Job{release, deployInt, deployProd}
+	cd.Jobs = []Job{release}
+	deployJobs := []Job{deployFirst}
+	for i, e := range envs[1:] {
+		needs := []string{"release"}
+		if i > 0 {
+			needs = append(needs, deployJobs[i].ID) // the environment before it
+		}
+		j := deployJob(e.name, e.title, true, needs, "release.ref")
+		cd.Jobs = append(cd.Jobs, j)
+		deployJobs = append(deployJobs, j)
+	}
 	// Deploy gates join the pipeline's gate list, in deploy order.
-	for _, j := range []Job{deployDev, deployInt, deployProd} {
+	for _, j := range deployJobs {
 		for _, s := range j.Steps {
 			if s.Gate != nil {
 				p.Gates = append(p.Gates, *s.Gate)
@@ -322,7 +366,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	// Environments and their identities.
 	var ids []Identity
 	trustRepo := ciRepoText(str("ci.repository"))
-	for _, e := range deployEnvs {
+	for i, e := range envs {
 		verify := e.pipeline == "CD"
 		var vars []Variable
 		if needsRole(verify) {
@@ -335,7 +379,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		}
 		if cd.SmokePath != "" {
 			host := p.Project + "." + e.name + ".example.com"
-			if e.name == "prod" {
+			if i == len(envs)-1 {
 				host = p.Project + ".example.com"
 			}
 			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " service, e.g. https://" + host + "; the runner must be able to reach it."})
