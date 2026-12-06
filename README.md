@@ -155,8 +155,7 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   catalogue with filters, how client profiles and accepted risks work, privacy)
   and **Guide** (what a golden path is, what you get, tips).
   An open project has the tabs **Generate** (the wizard, first and default),
-  then **Assess**, **Modernize** and **Migrate**, which are secondary and not
-  built in the UI yet (Assess runs from the command line). Back, Forward and
+  then **Assess**, **Modernize** and **Migrate**, which are secondary. Back, Forward and
   reload work; the address names the open project. See
   `docs/design/ui-redesign.md`.
 - **Already have a pipeline?** (start page): repositories with pipelines GP
@@ -176,6 +175,13 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   that you reviewed it, then apply (only for folders inside the output folder;
   for folders named on the command line it shows the `gpstudio modernize
   --apply` command). Files GP Studio generated are never touched.
+  **Move to another CI (Migrate)** picks a target CI system and previews the
+  move: how each job maps, the controls the golden path adds, variables and
+  secrets to recreate, what needs a person, and each file's diff; tick that
+  you reviewed it, then write the new pipeline (old pipeline files stay; a
+  `.gpstudio/MIGRATION.md` lists the follow-ups). Read-only folders show the
+  `gpstudio migrate --apply` command instead. A saved project has the same
+  screen in its Migrate tab.
   **Start golden path** opens Generate with the settings detected in it. The
   browser never sends a folder path, and nothing in those folders is written.
 - **Start page (My pipelines):** every project in the output folder, newest

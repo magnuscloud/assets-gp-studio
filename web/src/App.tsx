@@ -12,7 +12,8 @@ import Supported from "./Supported";
 import Settings, { type SettingsSection } from "./Settings";
 import AssessView from "./AssessView";
 import ModernizeView from "./ModernizeView";
-import { ModulePlaceholder, ModuleTabs, type Module } from "./Modules";
+import { ModuleTabs, type Module } from "./Modules";
+import MigrateView from "./MigrateView";
 import Wordmark from "./Wordmark";
 import Review from "./Review";
 import { loadEngine } from "./wasm";
@@ -22,11 +23,11 @@ import {
 
 /**
  * "home", "supported", "prefs" (the Settings page, #/settings), "guide" and
- * "assess" and "modernize" (one repository's screens, #/assess/<id>,
- * #/modernize/<id>) are top-level pages; the rest are the Generate steps of an open project, whose
+ * "assess", "modernize" and "migrate" (one repository's screens, #/assess/<id>,
+ * #/modernize/<id>, #/migrate/<id>) are top-level pages; the rest are the Generate steps of an open project, whose
  * first step is also called "settings".
  */
-type Page = "home" | "supported" | "prefs" | "guide" | "assess" | "modernize";
+type Page = "home" | "supported" | "prefs" | "guide" | "assess" | "modernize" | "migrate";
 type View = Page | "settings" | "architecture" | "files" | "apply";
 const STEPS: { view: View; label: string }[] = [
   { view: "settings", label: "Settings" },
@@ -42,10 +43,11 @@ const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
  * #/new an unsaved one (reload goes to the start page).
  */
 const routeFor = (view: View, current: string, assessId = "") =>
-  view === "assess" || view === "modernize" ? `#/${view}/${encodeURIComponent(assessId)}` : view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "prefs" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
-const parseRoute = (hash: string): { to: Exclude<Page, "assess" | "modernize"> } | { to: "project"; name: string } | { to: "assess" | "modernize"; id: string } => {
-  const a = hash.match(/^#\/(assess|modernize)\/([^/]+)$/);
-  if (a) return { to: a[1] as "assess" | "modernize", id: decodeURIComponent(a[2]) };
+  view === "assess" || view === "modernize" || view === "migrate" ? `#/${view}/${encodeURIComponent(assessId)}` : view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "prefs" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
+type RepoPage = "assess" | "modernize" | "migrate";
+const parseRoute = (hash: string): { to: Exclude<Page, RepoPage> } | { to: "project"; name: string } | { to: RepoPage; id: string } => {
+  const a = hash.match(/^#\/(assess|modernize|migrate)\/([^/]+)$/);
+  if (a) return { to: a[1] as RepoPage, id: decodeURIComponent(a[2]) };
   const m = hash.match(/^#\/p\/([^/]+)$/);
   if (m) return { to: "project", name: decodeURIComponent(m[1]) };
   return { to: hash === "#/guide" ? "guide" : hash === "#/supported" ? "supported" : hash === "#/settings" ? "prefs" : "home" };
@@ -141,7 +143,7 @@ export default function App() {
       const r = parseRoute(window.location.hash);
       // Only a non-start address changes the page: the user may already have moved on.
       if (r.to === "project") await openRoute.current(r.name);
-      else if (r.to === "assess" || r.to === "modernize") { setAssessId(r.id); setView(r.to); }
+      else if (r.to === "assess" || r.to === "modernize" || r.to === "migrate") { setAssessId(r.id); setView(r.to); }
       else if (r.to !== "home") setView(r.to);
       setRouted(true);
     }).catch((e) => setError(errText(e)));
@@ -149,7 +151,7 @@ export default function App() {
 
   const pages = useMemo(() => (schema ? sectionsFor(schema) : []), [schema]);
   const reviewPage = pages.length;
-  const inProject = view !== "home" && view !== "guide" && view !== "supported" && view !== "prefs" && view !== "assess" && view !== "modernize";
+  const inProject = view !== "home" && view !== "guide" && view !== "supported" && view !== "prefs" && view !== "assess" && view !== "modernize" && view !== "migrate";
   const dirty = inProject && !!schema && baseline !== "" && fingerprint(schema, config) !== baseline;
 
   // Warn before closing the tab with unsaved settings.
@@ -330,7 +332,7 @@ export default function App() {
       const r = parseRoute(window.location.hash);
       if (r.to === "project") {
         if (!(inProject && r.name === current)) openRoute.current(r.name);
-      } else if (r.to === "assess" || r.to === "modernize") {
+      } else if (r.to === "assess" || r.to === "modernize" || r.to === "migrate") {
         if (inProject) { leaveTo("home"); return; }
         setAssessId(r.id);
         setView(r.to);
@@ -553,7 +555,7 @@ export default function App() {
         {info?.tagline && <span className="tagline">{info.tagline}</span>}
         <span className="ver">v{info?.version} · templates {info?.template_set}</span>
         <nav className="gnav" aria-label="Main">
-          <button disabled={!routed} className={view === "home" || view === "assess" || view === "modernize" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || view === "assess" || view === "modernize" || inProject ? "page" : undefined}>Pipelines</button>
+          <button disabled={!routed} className={view === "home" || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || view === "assess" || view === "modernize" || view === "migrate" || inProject ? "page" : undefined}>Pipelines</button>
           <button disabled={!routed} className={view === "supported" ? "cur" : ""} onClick={() => (inProject ? leaveTo("supported") : setView("supported"))} aria-current={view === "supported" ? "page" : undefined}>Supported</button>
           <button disabled={!routed} className={view === "prefs" ? "cur" : ""} onClick={() => (inProject ? leaveTo("prefs") : setView("prefs"))} aria-current={view === "prefs" ? "page" : undefined}>Settings</button>
           <button disabled={!routed} className={view === "guide" ? "cur" : ""} onClick={() => (inProject ? goGuide() : setView("guide"))} aria-current={view === "guide" ? "page" : undefined}>Guide</button>
@@ -580,7 +582,7 @@ export default function App() {
       <main className="content">
         {inProject && module === "assess" && (
           current
-            ? <AssessView key={current} repoId={projectRepoId} name={current} onModernize={() => setModule("modernize")} {...assessFiles(projectRepoId)} />
+            ? <AssessView key={current} repoId={projectRepoId} name={current} onModernize={() => setModule("modernize")} onMigrate={() => setModule("migrate")} {...assessFiles(projectRepoId)} />
             : <section><h2>Assess</h2><p>Save this pipeline first (press <b>Save</b> on Generate): Assess reads the files in the project's folder.</p></section>
         )}
         {inProject && module === "modernize" && (
@@ -588,7 +590,11 @@ export default function App() {
             ? <ModernizeView key={current} repoId={projectRepoId} name={current} onAssess={() => setModule("assess")} />
             : <section><h2>Modernize</h2><p>Save this pipeline first (press <b>Save</b> on Generate).</p></section>
         )}
-        {inProject && module === "migrate" && <ModulePlaceholder module={module} dir={info?.per_project ? `${d?.dir ?? ""}/${current || name || "<project>"}` : d?.dir ?? ""} onGenerate={() => setModule("generate")} />}
+        {inProject && module === "migrate" && (
+          current
+            ? <MigrateView key={current} repoId={projectRepoId} name={current} from={config.ci?.system} available={info?.available ?? []} onAssess={() => setModule("assess")} />
+            : <section><h2>Migrate</h2><p>Save this pipeline first (press <b>Save</b> on Generate). To move it to another CI system before you save, change the CI system in Generate.</p></section>
+        )}
 
         {view === "supported" && (
           <Supported name={info?.name ?? "GP Studio"} templateSet={info?.template_set ?? ""} available={info?.available ?? []} comingNext={info?.coming_next ?? []} />
@@ -597,7 +603,7 @@ export default function App() {
         {view === "assess" && (
           <>
             <button className="link back-link" onClick={() => setView("home")}>← All pipelines</button>
-            <AssessView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} onStart={openFromSettings} onModernize={() => setView("modernize")} {...assessFiles(assessId)} />
+            <AssessView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} onStart={openFromSettings} onModernize={() => setView("modernize")} onMigrate={() => setView("migrate")} {...assessFiles(assessId)} />
           </>
         )}
         {view === "modernize" && (
@@ -605,6 +611,14 @@ export default function App() {
             <button className="link back-link" onClick={() => setView("home")}>← All pipelines</button>
             <ModernizeView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} dir={repoOf(assessId)?.dir} onAssess={() => setView("assess")}
               onAdopt={repoOf(assessId) ? () => openFromRepo(repoOf(assessId)!) : undefined} />
+          </>
+        )}
+
+        {view === "migrate" && (
+          <>
+            <button className="link back-link" onClick={() => setView("home")}>← All pipelines</button>
+            <MigrateView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} dir={repoOf(assessId)?.dir} from={repoOf(assessId)?.ci}
+              available={info?.available ?? []} onAssess={() => setView("assess")} onSettings={openFromSettings} />
           </>
         )}
 

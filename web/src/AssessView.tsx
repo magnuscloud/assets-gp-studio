@@ -8,6 +8,7 @@ interface Props {
   onStart?: (settings: Config, name: string) => void;
   /** Open Modernize for this repository. */
   onModernize?: () => void;
+  onMigrate?: () => void;
   /** A client profile and an exceptions file, loaded by the person; kept in the page, sent as text. */
   profile?: LoadedFile;
   exceptions?: LoadedFile;
@@ -56,7 +57,7 @@ function download(filename: string, content: string, type: string) {
  * with its file and line. Read only. Generate stays primary: the main action
  * starts a golden-path pipeline from the suggested settings.
  */
-export default function AssessView({ repoId, name, onStart, onModernize, profile, exceptions, onProfile, onExceptions }: Props) {
+export default function AssessView({ repoId, name, onStart, onModernize, onMigrate, profile, exceptions, onProfile, onExceptions }: Props) {
   const opt = { profile: profile?.text, exceptions: exceptions?.text };
   const [report, setReport] = useState<AssessReport>();
   const [error, setError] = useState<string>();
@@ -142,6 +143,7 @@ export default function AssessView({ repoId, name, onStart, onModernize, profile
           <button className="primary" onClick={() => onStart(report.suggested_settings!, name)} title="Open Generate with settings detected from this pipeline; your pipeline is not changed">Start golden path from this</button>
         )}
         {onModernize && <button onClick={onModernize} title="Preview fixes for this pipeline as one reviewed change set">Fix in place (Modernize)</button>}
+        {onMigrate && <button onClick={onMigrate} title="Move this pipeline to another CI system as the golden path">Move to another CI (Migrate)</button>}
         <button onClick={() => setTick((t) => t + 1)} disabled={loading}>{loading ? "Assessing…" : "Re-assess"}</button>
         <span className="muted small">Export:</span>
         <button className="link" onClick={() => exportAs("html")}>HTML</button>

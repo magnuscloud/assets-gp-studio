@@ -63,6 +63,17 @@ export interface ChangeSet {
   skipped: { control: string; title: string; kind: string; why: string }[]; notes?: string[];
   writable: boolean; score: number; written?: string[];
 }
+/** POST /api/migrate: a plan (gpstudio.migrate/v1) to move one repository's pipeline to another CI system. */
+export interface MigratePlan {
+  schema: string; repo: string; from: string[]; to: string; gpstudio_project: boolean;
+  coverage: number; score_before: number; score_after: number; level_after: number; settings: Config;
+  jobs: { job: string; file: string; line: number; does: string[]; status: string; to: string[]; note?: string }[];
+  variables: { name: string; where?: string; status: string; why: string }[];
+  added: { control: string; title: string; before: string }[];
+  manual: { what: string; file?: string; line?: number; why: string }[];
+  keep: string[]; files: { path: string; status: string; diff?: string }[]; notes?: string[];
+  id: string; writable: boolean; written?: string[]; kept?: string[];
+}
 /** A client profile or exceptions file the person loaded: kept in this page only, sent as text. */
 export interface LoadedFile { name: string; text: string }
 export interface AssessOptions { profile?: string; exceptions?: string }
@@ -136,6 +147,8 @@ const serverApi = {
   modernize: (repo: string, controls?: string[]) => call<ChangeSet>("POST", "/api/modernize", { repo, controls }),
   /** Write the previewed change set (id) after the person confirmed it. */
   modernizeApply: (repo: string, controls: string[] | undefined, id: string) => call<ChangeSet>("POST", "/api/modernize/apply", { repo, controls, id, approved: true }),
+  migrate: (repo: string, to: string) => call<MigratePlan>("POST", "/api/migrate", { repo, to }),
+  migrateApply: (repo: string, to: string, id: string, overwrite = false) => call<MigratePlan>("POST", "/api/migrate/apply", { repo, to, id, approved: true, overwrite_edited: overwrite }),
   schema: (config: Config) => call<Schema>("POST", "/api/schema", { config }),
   preview: (config: Config) => call<Preview>("POST", "/api/preview", { config }),
   /** original: the name the project was opened or last saved under; "" for a new project. */
@@ -201,6 +214,8 @@ const browserApi: typeof serverApi = {
   assessExport: async (): Promise<{ format: string; filename: string; content: string }> => { throw new Error("Assess runs in the installed tool"); },
   modernize: async (): Promise<ChangeSet> => { throw new Error("Modernize runs in the installed tool"); },
   modernizeApply: async (): Promise<ChangeSet> => { throw new Error("Modernize runs in the installed tool"); },
+  migrate: async (): Promise<MigratePlan> => { throw new Error("Migrate runs in the installed tool"); },
+  migrateApply: async (): Promise<MigratePlan> => { throw new Error("Migrate runs in the installed tool"); },
   projects: async () =>
     Object.keys(localStorage)
       .filter((k) => k.startsWith(STORE_PREFIX))

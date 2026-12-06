@@ -294,8 +294,6 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .mtab.primary-mod { font-weight: 600; }
 .mtab.cur { background: var(--panel); border-color: var(--line); color: var(--ink); margin-bottom: -1px; }
 .mtab-sep { width: 1px; background: var(--line); margin: 8px 8px 10px; }
-.module-placeholder { max-width: 760px; }
-.module-placeholder p { line-height: 1.5; }
 .secondary { margin-top: 26px; }
 .secondary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
 .secondary-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fafbfc; }
@@ -396,3 +394,11 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .diff-view .d-d { background: var(--fail-bg); }
 .diff-view .d-h { background: var(--cloud); color: #1e3a8a; }
 .modernize .savebar { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+
+/* Migrate (UI-5) */
+.migrate-stats { align-items: center; margin: 14px 0 6px; }
+.migrate-stats > button { margin-left: auto; }
+.migrate .np-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.mark.st-keep, .mark.st-unchanged { color: var(--muted); }
+.migrate .diff-view { max-height: 460px; overflow: auto; }
+.migrate h3 { margin-top: 18px; }
