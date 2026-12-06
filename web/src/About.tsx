@@ -92,7 +92,7 @@ export default function About({ name, features, tips, steps, fill, open, onToggl
 
         <div className="about-foot">
           <p>
-            What this version supports, and what comes next, is on the <b>Available</b> tab.
+            What this version supports, and what comes next, is on the <b>Supported</b> tab.
           </p>
           <p className="muted">
             🔒 Runs on this machine. No telemetry and no accounts. It never asks for credentials: you create secrets in your CI system yourself.

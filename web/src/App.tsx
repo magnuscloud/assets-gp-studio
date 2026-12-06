@@ -17,8 +17,8 @@ import {
   fingerprint, pageSchema, pageUiSchema, problemsIn, prune, sectionsFor, selectionKey, SELECTORS, toErrorSchema, withDefaults, withoutProjectValues,
 } from "./settings";
 
-/** "home", "available" and "guide" are top-level pages; the rest are the Generate steps of an open project. */
-type Page = "home" | "available" | "guide";
+/** "home", "supported" and "guide" are top-level pages; the rest are the Generate steps of an open project. */
+type Page = "home" | "supported" | "guide";
 type View = Page | "settings" | "architecture" | "files" | "apply";
 const STEPS: { view: View; label: string }[] = [
   { view: "settings", label: "Settings" },
@@ -30,15 +30,15 @@ const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 /**
  * Hash routes for the top-level pages, so Back, Forward and reload work:
- * #/ start page, #/available, #/guide, #/p/<name> a saved project (opens on Generate),
+ * #/ start page, #/supported, #/guide, #/p/<name> a saved project (opens on Generate),
  * #/new an unsaved one (reload goes to the start page).
  */
 const routeFor = (view: View, current: string) =>
-  view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "available" ? "#/available" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
+  view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
 const parseRoute = (hash: string): { to: Page } | { to: "project"; name: string } => {
   const m = hash.match(/^#\/p\/([^/]+)$/);
   if (m) return { to: "project", name: decodeURIComponent(m[1]) };
-  return { to: hash === "#/guide" ? "guide" : hash === "#/available" ? "available" : "home" };
+  return { to: hash === "#/guide" ? "guide" : hash === "#/supported" ? "supported" : "home" };
 };
 
 /** rjsf's default add/remove buttons use an icon font this page does not load; use text. */
@@ -116,7 +116,7 @@ export default function App() {
       await loadSchema(i.detection.suggested, true);
       await refreshHome();
       const r = parseRoute(window.location.hash);
-      if (r.to === "guide" || r.to === "available") setView(r.to);
+      if (r.to === "guide" || r.to === "supported") setView(r.to);
       else if (r.to === "project") await openRoute.current(r.name);
       setRouted(true);
     }).catch((e) => setError(errText(e)));
@@ -124,7 +124,7 @@ export default function App() {
 
   const pages = useMemo(() => (schema ? sectionsFor(schema) : []), [schema]);
   const reviewPage = pages.length;
-  const inProject = view !== "home" && view !== "guide" && view !== "available";
+  const inProject = view !== "home" && view !== "guide" && view !== "supported";
   const dirty = inProject && !!schema && baseline !== "" && fingerprint(schema, config) !== baseline;
 
   // Warn before closing the tab with unsaved settings.
@@ -497,8 +497,8 @@ export default function App() {
         {info?.tagline && <span className="tagline">{info.tagline}</span>}
         <span className="ver">v{info?.version} · templates {info?.template_set}</span>
         <nav className="gnav" aria-label="Main">
-          <button className={view !== "guide" && view !== "available" ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view !== "guide" && view !== "available" ? "page" : undefined}>Pipelines</button>
-          <button className={view === "available" ? "cur" : ""} onClick={() => (inProject ? leaveTo("available") : setView("available"))} aria-current={view === "available" ? "page" : undefined}>Available</button>
+          <button className={view !== "guide" && view !== "supported" ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view !== "guide" && view !== "supported" ? "page" : undefined}>Pipelines</button>
+          <button className={view === "supported" ? "cur" : ""} onClick={() => (inProject ? leaveTo("supported") : setView("supported"))} aria-current={view === "supported" ? "page" : undefined}>Supported</button>
           <button className={view === "guide" ? "cur" : ""} onClick={() => (inProject ? goGuide() : setView("guide"))} aria-current={view === "guide" ? "page" : undefined}>Guide</button>
         </nav>
         {inProject && <span className="crumb">› {title}</span>}
@@ -523,7 +523,7 @@ export default function App() {
       <main className="content">
         {inProject && module !== "generate" && <ModulePlaceholder module={module} dir={info?.per_project ? `${d?.dir ?? ""}/${current || name || "<project>"}` : d?.dir ?? ""} onGenerate={() => setModule("generate")} />}
 
-        {view === "available" && (
+        {view === "supported" && (
           <Supported name={info?.name ?? "GP Studio"} templateSet={info?.template_set ?? ""} available={info?.available ?? []} comingNext={info?.coming_next ?? []} />
         )}
 

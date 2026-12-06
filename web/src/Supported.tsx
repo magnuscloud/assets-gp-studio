@@ -12,7 +12,7 @@ const rich = (text: string) =>
   text.split(/(`[^`]+`)/).map((part, i) => (part.length > 1 && part.startsWith("`") && part.endsWith("`") ? <code key={i}>{part.slice(1, -1)}</code> : part));
 
 /**
- * The Available tab: what this version supports and what comes next, by the
+ * The Supported tab: what this version supports and what comes next, by the
  * same types (CI systems, languages, clouds, registries, deploy targets).
  * Both tables come from the template catalog, so they never go stale.
  */
@@ -22,14 +22,14 @@ export default function Supported({ name, templateSet, available, comingNext }: 
   const other = comingNext.filter((c) => !types.some((t) => t.section === c.section));
 
   return (
-    <section className="supported" aria-label="Available">
-      <h2>Available in this version</h2>
+    <section className="supported" aria-label="Supported">
+      <h2>Supported now</h2>
       <p className="muted intro">
         What {name} can generate today (template set {templateSet}). Pick any combination in a project's settings; the form only offers
         what fits together.
       </p>
       <table className="support-table">
-        <thead><tr><th>Type</th><th>Available now</th><th className="num">Count</th></tr></thead>
+        <thead><tr><th>Type</th><th>Supported now</th><th className="num">Count</th></tr></thead>
         <tbody>
           {available.map((s) => (
             <tr key={s.section}>

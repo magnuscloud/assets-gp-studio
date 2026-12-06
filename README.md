@@ -103,7 +103,7 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
 `--port 0` any free port.
 
 - **Layout:** Generate is the primary module. The top bar has **Pipelines**
-  (the start page), **Available** (what this version supports and what comes
+  (the start page), **Supported** (what this version supports and what comes
   next, by CI system, language, cloud, registry and deploy target, read from
   the template catalog) and **Guide** (what a golden path is, what you get, tips).
   An open project has the tabs **Generate** (the wizard, first and default),
