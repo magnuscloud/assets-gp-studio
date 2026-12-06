@@ -1,4 +1,4 @@
-GP Studio architecture: claims-api                                         template set 0.4.1
+GP Studio architecture: claims-api                                         template set 0.4.2
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Java (Maven) · java 21
      runs on: pull requests and pushes to main; publishes only from main
@@ -60,6 +60,5 @@ CD   not generated yet (milestone B): deploys will verify the signature by diges
 ! Harbor login uses a long-lived robot account token (CI secret GPSTUDIO_REGISTRY_PASSWORD), not OIDC: limit it to push on claims/claims-api, set an expiry and rotate it.
 ! Mirror login needs CI secrets, which pull requests from forks do not get: fork PRs cannot pull through the mirror.
 ! Semgrep downloads the rule set p/default from semgrep.dev at run time; without internet access, set security.semgrep_config to rules kept in the repository.
-! 8 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).
 ────────────────────────────────────────────────────────────────────────────
 Files: 8 generated, 1 user-owned (created once, never overwritten)

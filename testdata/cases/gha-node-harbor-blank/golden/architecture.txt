@@ -1,4 +1,4 @@
-GP Studio architecture: intake-web                                         template set 0.4.1
+GP Studio architecture: intake-web                                         template set 0.4.2
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -52,6 +52,5 @@ CD   not generated yet (milestone B): deploys will verify the signature by diges
 
 ! Harbor login uses a long-lived robot account token (CI secret GPSTUDIO_REGISTRY_PASSWORD), not OIDC: limit it to push on the repository in GPSTUDIO_REGISTRY_REPOSITORY, set an expiry and rotate it.
 ! GitHub repository (owner/name) not set: the role's trust policy in .gpstudio/aws-permissions.md shows <owner>/<name> to fill in. Set it in the settings to fill it in for you.
-! 8 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).
 ────────────────────────────────────────────────────────────────────────────
 Files: 8 generated, 1 user-owned (created once, never overwritten)

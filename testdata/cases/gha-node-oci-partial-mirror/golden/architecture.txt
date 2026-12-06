@@ -1,4 +1,4 @@
-GP Studio architecture: search-ui                                          template set 0.4.1
+GP Studio architecture: search-ui                                          template set 0.4.2
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -47,6 +47,5 @@ CD   not generated yet (milestone B): deploys will verify the signature by diges
 ! Other OCI registry (Artifactory, Nexus, Quay, ...) login uses a long-lived robot account token (CI secret GPSTUDIO_REGISTRY_PASSWORD), not OIDC: limit it to push on docker-local/search/search-ui, set an expiry and rotate it.
 ! Pulled from the public internet, not a mirror: gcr.io (distroless-node24); ghcr.io (gitleaks).
 ! Image signing is disabled: CD cannot verify image origin.
-! 8 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).
 ────────────────────────────────────────────────────────────────────────────
 Files: 6 generated, 1 user-owned (created once, never overwritten)

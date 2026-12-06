@@ -1,18 +1,18 @@
 {
   "config_sha256": "3f9b08a52a7e26f08b031f74e14d23903a1f7c09a5da58011f9767e1e8348f30",
   "files": {
-    ".github/workflows/gpstudio-ci.yml": "8d4f3db2320f05199aed6e5cb7635c361431c572c8ea6edb36b7ed7475ae6f22",
-    ".gpstudio/NEXT_STEPS.md": "3e55b9560bda695bb38f9c2d13acac5d6f45249889add479dded5173ccd19ef5",
-    ".gpstudio/architecture.md": "aa89b14d9988e0132947621098952b8b8c606a7d635d3bbfba732bc0b163d6d0",
-    ".gpstudio/aws-permissions.md": "0fbe9df55a96c4bfaf4db5b70ed3038b365bad17a68b3e153e06658ecd2f6cee",
-    ".gpstudio/policy.yaml": "efa0468baa09af055f3bc8f0e33bfa380d868556ec3aa251a95c96616ce30db7"
+    ".github/workflows/gpstudio-ci.yml": "cd5ad7948245cf1e4452b6a3f5a747c7a68b91727029bc3e9d18d2e6d4ae8671",
+    ".gpstudio/NEXT_STEPS.md": "d0ec6994f4c8d2ad2937407032853296bc6629c340fbd662c2f773d1a0ee3dc3",
+    ".gpstudio/architecture.md": "aa1ab4ca388b7a2661eb3f88ec2effb9075fd00efc2eca18916d460c546d78d4",
+    ".gpstudio/aws-permissions.md": "217685934cb3e6f8e1cddf6b93a051007eda3420a03e04fe032a22ddbb3ac4e8",
+    ".gpstudio/policy.yaml": "305e29b2e91b296444f6192b4edf81c4606e59daecb4dc912c77e571f6b3095f"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "github-actions@0.3.0",
+    "ci": "github-actions@0.3.1",
     "cloud": "aws@0.3.0",
     "language": "node@0.1.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.4.1"
+  "template_set": "0.4.2"
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -420,6 +421,41 @@ func TestAvailableListsEveryModule(t *testing.T) {
 				t.Errorf("module %s/%s needs a title in module.yaml", s.Section, m.ID)
 			}
 		}
+	}
+}
+
+// SPEC section 9: actions are pinned by commit SHA, with an exact release tag
+// for the comment, and no generated workflow references an action by tag.
+func TestActionsPinnedBySHA(t *testing.T) {
+	c := catalog(t)
+	sha := regexp.MustCompile(`^[0-9a-f]{40}$`)
+	tag := regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
+	for name, a := range c.Tools.Actions {
+		if !sha.MatchString(a.SHA) {
+			t.Errorf("tools.yaml action %s: sha %q is not a full commit SHA", name, a.SHA)
+		}
+		if !tag.MatchString(a.Tag) {
+			t.Errorf("tools.yaml action %s: tag %q should be an exact release (vX.Y.Z)", name, a.Tag)
+		}
+	}
+	uses := regexp.MustCompile(`uses:\s*\S+@(\S+)`)
+	err := filepath.WalkDir(casesDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".yml") {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		for _, m := range uses.FindAllStringSubmatch(string(b), -1) {
+			if !sha.MatchString(m[1]) {
+				t.Errorf("%s: action not pinned by commit SHA: %s", p, m[0])
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -1,4 +1,4 @@
-GP Studio architecture: legacy-portal                                      template set 0.4.1
+GP Studio architecture: legacy-portal                                      template set 0.4.2
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Node.js (npm) · node 24
      runs on: pull requests and pushes to main; publishes only from main
@@ -40,6 +40,5 @@ CD   not generated yet (milestone B): deploys will verify the signature by diges
 ! Gate mode is warn: findings are reported but do not fail the build.
 ! SAST is disabled.
 ! Image signing is disabled: CD cannot verify image origin.
-! 8 GitHub Actions are pinned by tag, not commit SHA (see tools.yaml).
 ────────────────────────────────────────────────────────────────────────────
 Files: 6 generated, 1 user-owned (created once, never overwritten)
