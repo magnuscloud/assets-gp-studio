@@ -34,3 +34,43 @@ files:
   - path: "{{dir}}/NEXT_STEPS.md"
     template: common/next-steps.md.tmpl
     comment: "<!--"
+
+# What every generated pipeline gets, shown as cards on the UI start page.
+# Describes the output, so keep it true to the templates. `code` in backticks
+# is shown as code; quote text values (a comma ends an unquoted one). `tool` names an image in tools.yaml; the start page shows
+# its pinned version, and a test checks every scanner appears on some card.
+# Modules add their own items with `features:` in module.yaml (card: <title>).
+features:
+  - title: Code security
+    items:
+      - {text: "Secret scanning (Gitleaks)", tool: gitleaks}
+      - {text: "Static analysis, SAST (Semgrep)", tool: semgrep}
+      - {text: "Dependency scanning, SCA (Trivy)", tool: trivy}
+      - {text: "IaC and Dockerfile checks (Checkov)", tool: checkov}
+  - title: Container security
+    items:
+      - {text: "Hardened Dockerfile: distroless, non-root"}
+      - {text: "Base images pinned by digest"}
+      - {text: "Image scan for vulnerabilities and embedded secrets (Trivy)", tool: trivy}
+  - title: Supply chain
+    items:
+      - {text: "SBOM in SPDX format (Syft)", tool: syft}
+      - {text: "Image signed with Cosign, key held in cloud KMS", tool: cosign}
+      - {text: "SBOM attached as a signed attestation"}
+      - {text: "Images handed over by digest, never by tag"}
+  - title: Least privilege
+    items:
+      - {text: "Minimal permissions for every job"}
+      - {text: "OIDC instead of stored cloud keys"}
+      - {text: "Only the publish job, on the default branch, gets cloud access"}
+  - title: Quality gates
+    items:
+      - {text: "Fail or warn thresholds per scanner"}
+      - {text: "Thresholds kept in `.secureflow/policy.yaml`"}
+      - {text: "Exceptions need a reason and an expiry date (`trivyignore.yaml`)"}
+  - title: Reviewable and repeatable
+    items:
+      - {text: "Architecture view before any file is shown"}
+      - {text: "Every file shown with a diff before it is written"}
+      - {text: "Every tool and action pinned to a version"}
+      - {text: "Template version recorded in `.secureflow/lock`"}

@@ -22,7 +22,23 @@ type Catalog struct {
 	TemplateSet string                       `yaml:"template_set"`
 	Modules     map[string]map[string]string `yaml:"modules"` // section -> id -> dir
 	Files       []FileSpec                   `yaml:"files"`
+	Features    []FeatureCard                `yaml:"features"`
 	Tools       Tools                        `yaml:"-"`
+}
+
+// FeatureCard is one start-page card describing what pipelines get.
+type FeatureCard struct {
+	Title string        `yaml:"title" json:"title"`
+	Items []FeatureItem `yaml:"items" json:"items"`
+}
+
+// FeatureItem is one line of a card. Tool names an image in tools.yaml;
+// Version is filled in from its pin when the cards are listed.
+type FeatureItem struct {
+	Card    string `yaml:"card" json:"-"` // module features only: the card to add to
+	Text    string `yaml:"text" json:"text"`
+	Tool    string `yaml:"tool" json:"tool,omitempty"`
+	Version string `yaml:"-" json:"version,omitempty"`
 }
 
 // FileSpec declares one generated file.
@@ -50,6 +66,7 @@ type Module struct {
 	RequiresCloud string            `yaml:"requires_cloud"` // registry: only valid with this cloud
 	OIDC          *OIDCSpec         `yaml:"oidc"`
 	OIDCAudience  string            `yaml:"oidc_audience"`
+	Features      []FeatureItem     `yaml:"features"` // start-page card items (Card names the card)
 	Files         []FileSpec        `yaml:"files"`
 	Schema        map[string]any
 }
@@ -166,22 +183,7 @@ var sectionTitles = map[string]string{
 // Available lists every module in the catalog with its title, section by
 // section, so front ends can say what is supported without hard-coding it.
 func (c *Catalog) Available() ([]AvailableSection, error) {
-	var sections []string
-	seen := map[string]bool{}
-	for _, s := range sectionOrder {
-		if _, ok := c.Modules[s]; ok {
-			sections = append(sections, s)
-			seen[s] = true
-		}
-	}
-	var rest []string
-	for s := range c.Modules {
-		if !seen[s] {
-			rest = append(rest, s)
-		}
-	}
-	sort.Strings(rest)
-	sections = append(sections, rest...)
+	sections := c.sectionsOrdered()
 
 	out := make([]AvailableSection, 0, len(sections))
 	for _, s := range sections {
@@ -203,4 +205,101 @@ func (c *Catalog) Available() ([]AvailableSection, error) {
 		out = append(out, as)
 	}
 	return out, nil
+}
+
+// FeatureCards lists the start-page cards: the catalog's own, with items that
+// modules add appended to the card they name, and each tool's pinned version
+// filled in. Unknown cards or tools are errors, so the page cannot drift
+// from the template set.
+func (c *Catalog) FeatureCards() ([]FeatureCard, error) {
+	cards := make([]FeatureCard, len(c.Features))
+	index := map[string]int{}
+	for i, f := range c.Features {
+		cards[i] = FeatureCard{Title: f.Title, Items: append([]FeatureItem(nil), f.Items...)}
+		index[f.Title] = i
+	}
+	for _, s := range c.sectionsOrdered() {
+		for _, id := range c.ModuleIDs(s) {
+			m, err := c.Module(s, id)
+			if err != nil {
+				return nil, err
+			}
+			for _, it := range m.Features {
+				i, ok := index[it.Card]
+				if !ok {
+					return nil, fmt.Errorf("%s/module.yaml: feature card %q is not in catalog.yaml", m.Dir, it.Card)
+				}
+				cards[i].Items = append(cards[i].Items, it)
+			}
+		}
+	}
+	for ci := range cards {
+		for ii := range cards[ci].Items {
+			it := &cards[ci].Items[ii]
+			it.Card = ""
+			if it.Text == "" {
+				return nil, fmt.Errorf("feature card %q has an item without text", cards[ci].Title)
+			}
+			if it.Tool == "" {
+				continue
+			}
+			pin, ok := c.Tools.Images[it.Tool]
+			if !ok {
+				return nil, fmt.Errorf("feature %q: tool %q is not in tools.yaml images", it.Text, it.Tool)
+			}
+			it.Version = pin.Tag
+		}
+	}
+	return cards, nil
+}
+
+// sectionsOrdered lists the catalog's sections: the known ones in the usual
+// order, then any others sorted.
+func (c *Catalog) sectionsOrdered() []string {
+	var sections []string
+	seen := map[string]bool{}
+	for _, s := range sectionOrder {
+		if _, ok := c.Modules[s]; ok {
+			sections = append(sections, s)
+			seen[s] = true
+		}
+	}
+	var rest []string
+	for s := range c.Modules {
+		if !seen[s] {
+			rest = append(rest, s)
+		}
+	}
+	sort.Strings(rest)
+	return append(sections, rest...)
+}
+
+// CheckStrict re-reads catalog.yaml and every module.yaml rejecting unknown
+// fields, so a typo or an unquoted comma in inline YAML (which turns the rest
+// of a value into a stray key) fails instead of silently losing text.
+func (c *Catalog) CheckStrict() error {
+	var probe Catalog
+	if err := readYAMLStrict(c.fsys, "catalog.yaml", &probe); err != nil {
+		return err
+	}
+	for _, s := range c.sectionsOrdered() {
+		for _, id := range c.ModuleIDs(s) {
+			var m Module
+			if err := readYAMLStrict(c.fsys, path.Join(c.Modules[s][id], "module.yaml"), &m); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func readYAMLStrict(fsys fs.FS, name string, v any) error {
+	b, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return err
+	}
+	if err := yaml.UnmarshalWithOptions(b, v, yaml.DisallowUnknownField()); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return nil
 }

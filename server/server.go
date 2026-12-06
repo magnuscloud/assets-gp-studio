@@ -216,6 +216,7 @@ type infoResponse struct {
 	Detection   *engine.Detection         `json:"detection"`
 	PerProject  bool                      `json:"per_project"` // files go to <detection.dir>/<project name>
 	Available   []engine.AvailableSection `json:"available"`   // modules in the catalog, for the start page
+	Features    []engine.FeatureCard      `json:"features"`    // what pipelines get, for the start page
 	Privacy     string                    `json:"privacy"`
 }
 
@@ -234,8 +235,13 @@ func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	features, err := s.cat.FeatureCards()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, infoResponse{
-		Name: brand.Name, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d, PerProject: s.perProject, Available: available,
+		Name: brand.Name, Version: brand.Version, TemplateSet: s.cat.TemplateSet, Detection: d, PerProject: s.perProject, Available: available, Features: features,
 		Privacy: "Runs only on this computer. No telemetry; no repository content or credentials leave this machine.",
 	})
 }

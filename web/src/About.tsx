@@ -1,71 +1,20 @@
-import { BROWSER_EDITION, type AvailableSection } from "./api";
+import { BROWSER_EDITION, type AvailableSection, type FeatureCard } from "./api";
 
 interface Props {
   name: string;
   available: AvailableSection[]; // from the template catalog, so it never goes stale
+  features: FeatureCard[]; // from the template catalog (catalog.yaml features)
   open: boolean;
   onToggle: (open: boolean) => void;
 }
 
-// What the generated pipelines contain today. Keep in step with the templates
-// (templates/catalog.yaml, tools.yaml) and the golden test output.
-const features: { title: string; items: React.ReactNode[] }[] = [
-  {
-    title: "Code security",
-    items: [
-      "Secret scanning (Gitleaks)",
-      "Static analysis, SAST (Semgrep)",
-      "Dependency scanning, SCA (Trivy)",
-      "IaC and Dockerfile checks (Checkov)",
-    ],
-  },
-  {
-    title: "Container security",
-    items: [
-      "Hardened Dockerfile: distroless, non-root",
-      "Base images pinned by digest",
-      "Image scan for vulnerabilities and embedded secrets (Trivy)",
-    ],
-  },
-  {
-    title: "Supply chain",
-    items: [
-      "SBOM in SPDX format (Syft)",
-      "Image signed with Cosign, key held in cloud KMS",
-      "SBOM attached as a signed attestation",
-      "Images handed over by digest, never by tag",
-    ],
-  },
-  {
-    title: "Least privilege",
-    items: [
-      "Minimal permissions for every job",
-      "OIDC instead of stored cloud keys",
-      "Only the publish job, on the default branch, gets cloud access",
-      <>Exact role and key requirements in <code>aws-permissions.md</code></>,
-    ],
-  },
-  {
-    title: "Quality gates",
-    items: [
-      "Fail or warn thresholds per scanner",
-      <>Thresholds kept in <code>.secureflow/policy.yaml</code></>,
-      <>Exceptions need a reason and an expiry date (<code>trivyignore.yaml</code>)</>,
-    ],
-  },
-  {
-    title: "Reviewable and repeatable",
-    items: [
-      "Architecture view before any file is shown",
-      "Every file shown with a diff before it is written",
-      "Every tool and action pinned to a version",
-      <>Template version recorded in <code>.secureflow/lock</code></>,
-    ],
-  },
-];
+/** Shows `backticked` parts of catalog text as code. */
+function withCode(text: string) {
+  return text.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
+}
 
 /** Start-page guide: what the tool is, what it generates, and how to use it well. */
-export default function About({ name, available, open, onToggle }: Props) {
+export default function About({ name, available, features, open, onToggle }: Props) {
   return (
     <details className="about" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
       <summary>
@@ -87,15 +36,26 @@ export default function About({ name, available, open, onToggle }: Props) {
           </p>
         </div>
 
-        <h3>What every pipeline gets</h3>
-        <div className="feature-grid">
-          {features.map((f) => (
-            <div key={f.title} className="feature">
-              <h4>{f.title}</h4>
-              <ul>{f.items.map((it, i) => <li key={i}>{it}</li>)}</ul>
+        {features.length > 0 && (
+          <>
+            <h3>What every pipeline gets</h3>
+            <div className="feature-grid">
+              {features.map((f) => (
+                <div key={f.title} className="feature">
+                  <h4>{f.title}</h4>
+                  <ul>
+                    {f.items.map((it, i) => (
+                      <li key={i}>
+                        {withCode(it.text)}
+                        {it.version && <span className="ver-chip" title={`Pinned version of ${it.tool}`}>{it.version}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </>
+        )}
 
         <div className="about-cols">
           <div>

@@ -421,3 +421,54 @@ func TestAvailableListsEveryModule(t *testing.T) {
 		}
 	}
 }
+
+// Start-page feature cards come from the catalog: every scanner and signing
+// tool must appear on a card, and module items must land on a known card.
+func TestFeatureCardsCoverEveryTool(t *testing.T) {
+	c := catalog(t)
+	cards, err := c.FeatureCards()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cards) == 0 {
+		t.Fatal("catalog.yaml has no features")
+	}
+	used := map[string]bool{}
+	for _, card := range cards {
+		if card.Title == "" || len(card.Items) == 0 {
+			t.Errorf("card %q needs a title and items", card.Title)
+		}
+		for _, it := range card.Items {
+			if it.Tool != "" {
+				used[it.Tool] = true
+				if it.Version != c.Tools.Images[it.Tool].Tag {
+					t.Errorf("%s: version %q, pin is %q", it.Tool, it.Version, c.Tools.Images[it.Tool].Tag)
+				}
+			}
+			if strings.Count(it.Text, "`")%2 != 0 {
+				t.Errorf("unbalanced backticks in %q", it.Text)
+			}
+		}
+	}
+	for name := range c.Tools.Images {
+		if !used[name] {
+			t.Errorf("tool %s is in tools.yaml but on no start-page feature card", name)
+		}
+	}
+	// The AWS module adds its permissions file to the least-privilege card.
+	found := false
+	for _, card := range cards {
+		for _, it := range card.Items {
+			found = found || (card.Title == "Least privilege" && strings.Contains(it.Text, "aws-permissions.md"))
+		}
+	}
+	if !found {
+		t.Error("module feature items are not merged into their cards")
+	}
+}
+
+func TestCatalogYAMLHasNoUnknownFields(t *testing.T) {
+	if err := catalog(t).CheckStrict(); err != nil {
+		t.Fatal(err)
+	}
+}

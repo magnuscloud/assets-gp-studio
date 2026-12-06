@@ -11,3 +11,7 @@ files:
     # Only when the pipeline needs an AWS identity (ECR push or KMS signing).
     when: pipeline.cloud_identity
 oidc_audience: sts.amazonaws.com
+
+# Start-page feature card items (see catalog.yaml features).
+features:
+  - {card: Least privilege, text: "Exact AWS role, trust policy and key listed in `aws-permissions.md`"}
