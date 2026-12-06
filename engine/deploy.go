@@ -309,7 +309,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Env = append(j.Env, EnvVar{Name: appVar, Var: appVar})
 		case sel.Deploy.ID == "functions":
 			j.Env = append(j.Env, EnvVar{Name: funcVar, Var: funcVar})
-		case sel.Deploy.ID == "app-service":
+		case sel.Deploy.ID == "app-service" || sel.Deploy.ID == "app-service-zip":
 			j.Env = append(j.Env, EnvVar{Name: webVar, Var: webVar})
 		case vmss:
 			j.Env = append(j.Env, EnvVar{Name: vmssVar, Var: vmssVar})
@@ -440,6 +440,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		} else if sel.Deploy.ID == "app-service" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure App Service (" + cd.Slot + " slot, then swap)", Kind: StepRun, Tool: "azcli",
 				Run: `sh ` + script("webapp-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
+		} else if sel.Deploy.ID == "app-service-zip" {
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure App Service (zip to the " + cd.Slot + " slot, then swap)", Kind: StepRun, Tool: "azcli",
+				Run: `sh ` + script("webapp-zip-deploy.sh") + ` "$` + cd.RefVar + `"`})
 		} else if sel.Deploy.ID == "functions" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure Functions (" + cd.Slot + " slot, then swap)", Kind: StepRun, Tool: "azcli",
 				Run: `sh ` + script("functionapp-deploy.sh") + ` "$` + cd.RefVar + `"`})
@@ -659,7 +662,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				Variable{asgVar, "Name of the " + e.title + " Auto Scaling group (it must already exist); each deploy refreshes its instances."})
 		} else if vmss {
 			vars = append(vars, Variable{vmssVar, "Resource ID of the " + e.title + " VM scale set (it must already exist, with a Rolling upgrade policy), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Compute/virtualMachineScaleSets/<name>."})
-		} else if sel.Deploy.ID == "app-service" {
+		} else if sel.Deploy.ID == "app-service" || sel.Deploy.ID == "app-service-zip" {
 			vars = append(vars, Variable{webVar, "Resource ID of the " + e.title + " web app (it must already exist, with the slot " + cd.Slot + "), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>."})
 		} else if sel.Deploy.ID == "functions" {
 			vars = append(vars, Variable{funcVar, "Resource ID of the " + e.title + " Function App (it must already exist, with the slot " + cd.Slot + "), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>."})
@@ -688,7 +691,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				what = "app (its ingress or custom domain)"
 			} else if sel.Deploy.ID == "functions" {
 				what = "Function App (its production host name)"
-			} else if sel.Deploy.ID == "app-service" {
+			} else if sel.Deploy.ID == "app-service" || sel.Deploy.ID == "app-service-zip" {
 				what = "web app (its production host name)"
 			} else if vmss {
 				what = "service (the load balancer or Application Gateway in front of the scale set)"
@@ -776,13 +779,14 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			if verify {
 				perms = append(perms, "Container Registry Repository Reader on repository "+p.Repository+" only (ABAC condition) in "+p.RegistryHost+", to verify the signature")
 			}
-		} else if sel.Deploy.ID == "functions" {
+		} else if sel.Deploy.ID == "functions" || sel.Deploy.ID == "app-service-zip" {
 			container := cd.CandidateBucket + " (candidate)"
 			if verify {
 				container = cd.ReleaseBucket + " (release, to verify the signature)"
 			}
+			kind := map[bool]string{true: "web app", false: "Function App"}[sel.Deploy.ID == "app-service-zip"]
 			perms = []string{
-				"Website Contributor on the " + e.title + " Function App only (scope: the app's resource ID), to deploy to its " + cd.Slot + " slot and swap it into production",
+				"Website Contributor on the " + e.title + " " + kind + " only (scope: the app's resource ID), to deploy to its " + cd.Slot + " slot and swap it into production",
 				"Storage Blob Data Reader on the container " + container + " of " + cd.accountText() + " only",
 			}
 		} else if sel.Deploy.ID == "container-apps" {

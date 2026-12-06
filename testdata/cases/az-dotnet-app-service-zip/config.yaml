@@ -1,0 +1,18 @@
+# dotnet web app (code) on azure-devops to Azure App Service: zip package in
+# Blob Storage, slot deploy and swap.
+# Fake example data only: no real organisation, tenant or storage account.
+project:
+  name: portal-web
+ci:
+  system: azure-devops
+  repository: example-org/portal-web
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000aa
+language:
+  id: dotnet
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+deploy:
+  target: app-service-zip
+  storage_account: examplepackages

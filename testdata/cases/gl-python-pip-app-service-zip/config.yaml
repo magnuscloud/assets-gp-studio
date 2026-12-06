@@ -1,0 +1,16 @@
+# Python web app (code) on gitlab-ci to Azure App Service: zip package with its
+# dependencies, slot deploy and swap. Storage account left blank.
+# Fake example data only: no real organisation, tenant or storage account.
+project:
+  name: forms-web
+ci:
+  system: gitlab-ci
+  repository: example-group/forms-web
+language:
+  id: python-pip
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+deploy:
+  target: app-service-zip

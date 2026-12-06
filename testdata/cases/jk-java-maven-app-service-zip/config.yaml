@@ -1,0 +1,17 @@
+# Java (Maven) web app on jenkins to Azure App Service (Java SE): app.jar in a
+# zip package, slot deploy and swap. Storage account left blank.
+# Fake example data only: no real organisation, tenant or storage account.
+project:
+  name: quotes-web
+ci:
+  system: jenkins
+  repository: example-org/quotes-web
+  jenkins_url: https://jenkins.example.com
+language:
+  id: java-maven
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+deploy:
+  target: app-service-zip

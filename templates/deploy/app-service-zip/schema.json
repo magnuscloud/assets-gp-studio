@@ -1,0 +1,87 @@
+{
+  "properties": {
+    "environments": {
+      "title": "Environments",
+      "description": "In deploy order. The first gets every package that passes CI, from CI, before it is signed and released; CD then deploys the release to each later one in turn, verifying its signature first. Each name is a GitHub environment (with its own variables and reviewers). Names use lowercase letters, digits and hyphens (qa, uat, preprod). Required reviewers: a person approves each deploy (set up on the GitHub environment); usually off for the first. Default: dev, int, prod.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "default": [
+        {
+          "name": "dev",
+          "approval": false
+        },
+        {
+          "name": "int",
+          "approval": true
+        },
+        {
+          "name": "prod",
+          "approval": true
+        }
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "title": "Name",
+            "description": "Lowercase letters, digits and hyphens, e.g. qa, uat, preprod.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,19}$"
+          },
+          "approval": {
+            "title": "Required reviewers",
+            "description": "Set up required reviewers on this GitHub environment, so a person approves each deploy. Usually off for the first environment, which every push to the default branch deploys.",
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
+    "storage_account": {
+      "title": "Storage account",
+      "description": "Azure storage account that keeps the packages (Azure AD sign-in only; shared keys off). Leave blank to set it as the CI variable GPSTUDIO_STORAGE_ACCOUNT.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9]{3,24})?$"
+    },
+    "candidate_container": {
+      "title": "Candidate container",
+      "description": "Container for candidate packages (every build of the default branch, deployed to the first environment).",
+      "type": "string",
+      "default": "candidate",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+    },
+    "release_container": {
+      "title": "Release container",
+      "description": "Container for released packages (signed, deployed by CD).",
+      "type": "string",
+      "default": "release",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+    },
+    "slot": {
+      "title": "Deployment slot",
+      "description": "The slot each deploy goes to before it is swapped into production. It must exist on every environment's web app.",
+      "type": "string",
+      "default": "staging",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,58}$"
+    },
+    "smoke_path": {
+      "title": "Smoke test path",
+      "description": "Checked after each deploy at the environment's base URL (CI variable GPSTUDIO_BASE_URL); must return HTTP 200. Leave blank to skip the HTTP check (not recommended).",
+      "type": "string",
+      "default": "/health",
+      "pattern": "^(/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?$"
+    },
+    "smoke_command": {
+      "title": "Extra smoke test command",
+      "description": "Optional shell command run after the HTTP check, from the repository root, with GPSTUDIO_BASE_URL and GPSTUDIO_ENVIRONMENT set. A non-zero exit fails the deploy.",
+      "type": "string",
+      "default": ""
+    }
+  }
+}

@@ -3,6 +3,7 @@
 [[- $fn := and .P.CD (eq .P.CD.Target.ID "functions") -]]
 [[- $web := and .P.CD (eq .P.CD.Target.ID "app-service") -]]
 [[- $vmss := and .P.CD (eq .P.CD.Target.ID "vmss") -]]
+[[- $webzip := and .P.CD (eq .P.CD.Target.ID "app-service-zip") -]]
 [[- $blob := and .P.CD .P.CD.Blob -]]
 [[- $root := . -]]
 [[- $gl := eq .P.CI.ID "gitlab-ci" -]]
@@ -42,6 +43,8 @@ secret or certificate exists anywhere.
 | [[ .Title ]]: existing AKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; managed identity `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else if $vmss ]]
 | [[ .Title ]]: existing VM scale set (Rolling upgrade policy); managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- else if $webzip ]]
+| [[ .Title ]]: existing web app (code, Linux) with the slot `[[ $.P.CD.Slot ]]`; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else if $fn ]]
 | [[ .Title ]]: existing Function App with the slot `[[ $.P.CD.Slot ]]`; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else if $web ]]
@@ -169,6 +172,28 @@ Give each deploy identity **Website Contributor** on its one Function App
 (scope: the app's resource ID, which covers its slots), not on the resource
 group or subscription. Tell the IaC to ignore the deployed package, or its
 next run may redeploy an old one.
+[[- end ]]
+[[- if $webzip ]]
+
+## Web apps
+
+Each environment's web app exists already, made by your IaC: App Service on
+Linux, a code app (not a container) with the runtime the package is built for
+([[ .P.Language.Title ]]), on a plan that has deployment slots (Standard or above), with:
+
+- The slot `[[ .P.CD.Slot ]]`. Each deploy zip-deploys to it (replacing its files), then
+  swaps it into production; the swap warms the slot up first. Mark settings
+  that must not move with the code as *deployment slot settings*.
+- The app setting `SCM_DO_BUILD_DURING_DEPLOYMENT=false` on both slots: CI built
+  the package with its dependencies, so the server must not build it again.
+- A startup command that runs the package if the platform default does not
+  (for example `java -jar /home/site/wwwroot/app.jar`, or gunicorn for Python).
+- A health check path, so the platform replaces instances that stop answering.
+
+Give each deploy identity **Website Contributor** on its one web app (scope:
+the app's resource ID, which covers its slots), not on the resource group or
+subscription. Keep basic (publishing credential) authentication off: the
+deploy signs in with Entra. Tell the IaC not to deploy code itself.
 [[- end ]]
 [[- if $web ]]
 

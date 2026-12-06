@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.31.0
+template_set: 0.32.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -41,6 +41,7 @@ modules:
     functions: deploy/functions
     app-service: deploy/app-service
     vmss: deploy/vmss
+    app-service-zip: deploy/app-service-zip
 
 # Files every pipeline gets, independent of the chosen modules.
 files:
@@ -198,6 +199,7 @@ roadmap:
     id: vmss
   - text: "Azure App Service from zip packages"
     section: deploy
+    id: app-service-zip
   - text: "Google Cloud (Artifact Registry, GKE, Cloud Run)"
     section: cloud
     id: gcp

@@ -1,0 +1,30 @@
+id: app-service-zip
+kind: deploy
+version: 0.1.0
+title: Azure App Service (zip package, slot swap)
+# A code app (not a container) on App Service for Linux: the Functions flow
+# with a web app. A zip package kept in Azure Blob Storage (candidate and
+# release containers of one storage account), deployed to a staging slot of an
+# existing web app, then swapped into production. The package runs as built
+# by CI: no build on the server.
+package_kind: zip
+# CD verifies the package's signature before every later environment.
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/webapp-zip-deploy.sh"
+    template: webapp-zip-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+
+features:
+  - {card: Deployment, text: "Azure App Service (code): zip deploy to a staging slot, then a slot swap (warm-up first, the old release stays in the slot for a swap back)", tool: azcli}
+  - {card: Supply chain, text: "Zip packages in Azure Blob Storage, named by SHA-256, signed and SBOM-attested with the Key Vault key"}
+
+tips:
+  - title: Swap back to roll back.
+    text: >-
+      After a swap the previous release sits in the staging slot until the
+      next deploy. Swapping again restores it at once; a CD run with an
+      earlier package does the same through all the checks.

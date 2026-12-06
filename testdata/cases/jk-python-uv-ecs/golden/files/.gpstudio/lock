@@ -1,15 +1,15 @@
 {
   "config_sha256": "a937104735db8ff0ac5a42af7e9167fb09792b4d2b294aacf2f103db6e7ab4df",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "f3016aa9dea142f08dc93a8bbbe4b3bc17848ccd0ebcc1825304e9308cc2a113",
-    ".gpstudio/architecture.md": "5018679c00f6febd9486b4794833c3be0f61562e2746b97132009ffe20c65b3e",
-    ".gpstudio/aws-permissions.md": "ca01dbb41e1d275bfd99d372030ac7b613c6e081245e031528346e4323afc31f",
+    ".gpstudio/NEXT_STEPS.md": "99baf520ae7fe3932eb0a1a8a2fbea9da2cc93643ba449ce5a2944936b68d22e",
+    ".gpstudio/architecture.md": "dffe35b002b47253fd0e9af7c84628c852744c1f2438a5d7a37746f15194538e",
+    ".gpstudio/aws-permissions.md": "e22a6a1d5b31757804719b9e76e886785b0fbbf4a63e86a295db3a241d94cf42",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "17e91a1f884af3bbe577c04d4bdaf75046a317c68602d2e28f65f0e69bbccb24",
-    ".gpstudio/deploy/smoke-test.sh": "ac975963870d5b2a49539af0a53e247d51ff342953133a2bf8dd2d1f22d45afb",
-    ".gpstudio/policy.yaml": "70bd76a049fdd948be8340150a2752684ee74b5470979bfe2a46737f6e5d0435",
-    ".jenkins/gpstudio.Jenkinsfile": "a3558b78146596ed0db9f76e0352b9d1774932fb515ccf39f0f5ec232017f1d5",
-    "Dockerfile": "05412b16eecb1404d80f63b60da8e1ebf244887015c0ba198ac1dc2d383bb311"
+    ".gpstudio/deploy/ecs-deploy.sh": "0a13baf24bb8bf5499403afcb4989e0a6201b53a11ece2737a23f4881108864b",
+    ".gpstudio/deploy/smoke-test.sh": "b6d19b843f5f4d93096afb7dd81d7063737cac1fe6eed58bd8193733965bcff5",
+    ".gpstudio/policy.yaml": "5c287989b29f766b7a56610fd35173191fb6e4c1b7bfeb9addfa298541653b9a",
+    ".jenkins/gpstudio.Jenkinsfile": "e101a216a38210181166d2bf4212498542dc09a55f3ca540cce27bbdd14609ef",
+    "Dockerfile": "d91cba2de960e7c522547745d38f1347ecb9516a1a583b25bc27d05370f85663"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "python-uv@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.31.0"
+  "template_set": "0.32.0"
 }

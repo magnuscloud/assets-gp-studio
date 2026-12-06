@@ -1,0 +1,111 @@
+GP Studio architecture: quotes-web                                         template set 0.32.0
+────────────────────────────────────────────────────────────────────────────
+CI   Jenkins · Java (Maven) · java 21
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: no repository token, no cloud access
+   • Set up Java 21
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: no repository token, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build package  (after build)
+   permissions: no repository token, no cloud access
+   • Set up Java 21
+   • Build package files
+   │
+ 4 Zip and scan package  (after package, code-scan)
+   permissions: no repository token, no cloud access
+   • Zip package (reproducible)            python 3.13-slim-trixie
+   • Package scan (Trivy)                  trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 5 Upload candidate  (after package-scan)  [main only]
+   permissions: no repository token, ID token, assumes ci-push
+   • Log in to Azure (OIDC federated cred…
+   • Upload candidate package              azcli 2.94.0
+   │
+ 6 Deploy to DEV  (after upload-candidate)  [main only]  [environment dev]
+   permissions: no repository token, ID token, assumes deploy-dev
+   • Log in to Azure as the DEV deploy id…
+   • Download the package                  azcli 2.94.0
+   • Deploy to Azure App Service (zip to … azcli 2.94.0
+   • Smoke test DEV                                          gate: GET /health not 200 = FAIL
+   │
+ 7 Promote, sign and release  (after upload-candidate, deploy-dev)  [main only]
+   permissions: no repository token, ID token, assumes ci-push
+   • Log in to Azure (OIDC federated cred…
+   • Check it is the package that was dep…
+   • Renew the Azure token (OIDC)
+   • Sign package (Cosign sign-blob, Azur… cosign v3.1.1
+   • Attest SBOM (Cosign attest-blob)      cosign v3.1.1
+   • Upload to the release container (the… azcli 2.94.0
+
+CD   GP Studio CD, the later stages of the same build: after promote on a build of main, or in a build of main started by hand with an earlier release
+     deploys the released package to INT, then PROD; never builds
+
+ 1 Release to deploy
+   permissions: no repository token, no cloud access
+   • Release reference
+   │
+ 2 Deploy to INT  (after release)  [environment int, approval]
+   permissions: no repository token, ID token, assumes deploy-int
+   • Log in to Azure as the INT deploy id…
+   • Check the package comes from the rel…
+   • Download the package and its signatu… azcli 2.94.0
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: package not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Deploy to Azure App Service (zip to … azcli 2.94.0
+   • Smoke test INT                                          gate: GET /health not 200 = FAIL
+   │
+ 3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
+   permissions: no repository token, ID token, assumes deploy-prod
+   • Log in to Azure as the PROD deploy i…
+   • Check the package comes from the rel…
+   • Download the package and its signatu… azcli 2.94.0
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: package not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Deploy to Azure App Service (zip to … azcli 2.94.0
+   • Smoke test PROD                                         gate: GET /health not 200 = FAIL
+
+Output
+   Candidate package https://$GPSTUDIO_STORAGE_ACCOUNT.blob.core.windows.net/candidate/quotes-web/<sha256>/package.zip, deployed to DEV; not signed
+   Release package  the same bytes in https://$GPSTUDIO_STORAGE_ACCOUNT.blob.core.windows.net/release/quotes-web/<sha256>/, with signature and SBOM attestation beside it; deployed to INT and PROD by CD
+   SBOM             SPDX JSON; build artifact, and a signed attestation beside the released package
+   Signature        Cosign, key in Azure Key Vault key gpstudio-cosign in example-signing-kv, no public transparency log
+
+Identities
+   ci-push (Azure managed identity), used by: upload-candidate, promote
+     trust: OIDC: example-org/quotes-web, branch main only
+     can:   Storage Blob Data Contributor on the containers candidate and release of the account in GPSTUDIO_STORAGE_ACCOUNT only; Key Vault Crypto User on the key gpstudio-cosign in example-signing-kv only
+   deploy-dev (Azure managed identity (DEV)), used by: deploy-dev
+     trust: OIDC: example-org/quotes-web, the main branch job only (Jenkins id tokens cannot name the environment)
+     can:   Website Contributor on the DEV web app only (scope: the app's resource ID), to deploy to its staging slot and swap it into production; Storage Blob Data Reader on the container candidate (candidate) of the account in GPSTUDIO_STORAGE_ACCOUNT only
+   deploy-int (Azure managed identity (INT)), used by: deploy-int
+     trust: OIDC: example-org/quotes-web, the main branch job only (Jenkins id tokens cannot name the environment)
+     can:   Website Contributor on the INT web app only (scope: the app's resource ID), to deploy to its staging slot and swap it into production; Storage Blob Data Reader on the container release (release, to verify the signature) of the account in GPSTUDIO_STORAGE_ACCOUNT only
+   deploy-prod (Azure managed identity (PROD)), used by: deploy-prod
+     trust: OIDC: example-org/quotes-web, the main branch job only (Jenkins id tokens cannot name the environment)
+     can:   Website Contributor on the PROD web app only (scope: the app's resource ID), to deploy to its staging slot and swap it into production; Storage Blob Data Reader on the container release (release, to verify the signature) of the account in GPSTUDIO_STORAGE_ACCOUNT only
+
+CI variables to set (not secrets)
+   GPSTUDIO_AZURE_CI_CLIENT_ID
+   GPSTUDIO_STORAGE_ACCOUNT
+
+Deploy environments (variables are set on each, not in the repository)
+   dev   CI, no approval, role deploy-dev
+         GPSTUDIO_AZURE_CLIENT_ID, GPSTUDIO_WEB_APP, GPSTUDIO_BASE_URL
+   int   CD, input step, submitter group, role deploy-int
+         GPSTUDIO_AZURE_CLIENT_ID, GPSTUDIO_WEB_APP, GPSTUDIO_BASE_URL
+   prod  CD, input step, submitter group, role deploy-prod
+         GPSTUDIO_AZURE_CLIENT_ID, GPSTUDIO_WEB_APP, GPSTUDIO_BASE_URL
+
+! Jenkins id tokens name the job, not the deploy environment, so every deploy role trusts any build of main: the separation between environments rests on who can change the Jenkinsfile on main, the credentials scoped to this job's folder and the input steps' submitter groups. Protect main and require review for .jenkins/.
+────────────────────────────────────────────────────────────────────────────
+Files: 9 generated, 2 user-owned (created once, never overwritten)

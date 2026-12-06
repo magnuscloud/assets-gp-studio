@@ -62,6 +62,17 @@ func planPackage(p *Pipeline, cfg map[string]any, sel Selection, t zipTools) ([]
 	if cmds == nil && (sel.Deploy.ID == "ec2-asg" || sel.Deploy.ID == "vmss") {
 		cmds = sel.Language.PackageCmds["ec2"] // the same files, baked into an image
 	}
+	if sel.Deploy.ID == "app-service-zip" {
+		// App Service runs the package as deployed (no build on the server):
+		// the EC2 layout (app.jar, dependencies beside the code) where a
+		// language has one. Go has no App Service runtime.
+		if strings.HasPrefix(sel.Language.ID, "go") {
+			return nil, &ConfigError{[]Problem{{"deploy.target", "Azure App Service has no Go runtime: use App Service (containers), Container Apps or VM Scale Sets"}}}
+		}
+		if cmds == nil {
+			cmds = sel.Language.PackageCmds["ec2"]
+		}
+	}
 	if cmds == nil {
 		cmds = sel.Language.PackageCmds["all"]
 	}

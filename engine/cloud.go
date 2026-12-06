@@ -84,8 +84,8 @@ func acrHost(name string) string { return strings.ToLower(name) + ".azurecr.io" 
 
 // azureTargets are the deploy targets that work on Azure; azureOnlyTargets
 // work nowhere else.
-var azureTargets = map[string]bool{NoModule: true, "kubernetes": true, "container-apps": true, "functions": true, "app-service": true, "vmss": true}
-var azureOnlyTargets = map[string]bool{"container-apps": true, "functions": true, "app-service": true, "vmss": true}
+var azureTargets = map[string]bool{NoModule: true, "kubernetes": true, "container-apps": true, "functions": true, "app-service": true, "app-service-zip": true, "vmss": true}
+var azureOnlyTargets = map[string]bool{"container-apps": true, "functions": true, "app-service": true, "app-service-zip": true, "vmss": true}
 
 // awsOnly reports Azure deploy targets chosen with another cloud.
 func awsOnly(sel Selection) error {

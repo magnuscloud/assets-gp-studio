@@ -1,0 +1,17 @@
+# node web app (code) on GitHub Actions to Azure App Service: zip package in
+# Blob Storage, signed with a Key Vault key, staging slot deploy and swap.
+# Fake example data only: no real organisation, tenant or storage account.
+project:
+  name: shop-web
+ci:
+  system: github-actions
+  repository: example-org/shop-web
+language:
+  id: node
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+deploy:
+  target: app-service-zip
+  storage_account: examplepackages
