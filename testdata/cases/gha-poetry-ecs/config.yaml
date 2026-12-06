@@ -1,0 +1,19 @@
+# Python service managed with Poetry on GitHub Actions, with an ECS deploy.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: rates-api
+ci:
+  system: github-actions
+  repository: example-org/rates-api
+language:
+  id: python-poetry
+  start: -m uvicorn app.main:app --host 0.0.0.0 --port 8080
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: rates/api
+deploy:
+  target: ecs
+  container: api

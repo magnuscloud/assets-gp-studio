@@ -1,0 +1,17 @@
+# Python service managed with Poetry on Jenkins, deployed in place to EC2.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: reports-svc
+ci:
+  system: jenkins
+  repository: reports/reports-svc
+  jenkins_url: https://jenkins.example.com
+language:
+  id: python-poetry
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: ec2
+  candidate_bucket: example-reports-candidate
+  release_bucket: example-reports-release

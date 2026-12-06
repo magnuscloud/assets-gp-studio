@@ -1,0 +1,19 @@
+# Node.js service using pnpm on GitHub Actions, deployed to EKS with Flux.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: profile-web
+ci:
+  system: github-actions
+  repository: example-org/profile-web
+language:
+  id: node-pnpm
+  node_version: 22
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: profile/web
+deploy:
+  target: kubernetes
+  gitops: flux

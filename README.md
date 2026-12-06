@@ -11,8 +11,8 @@ leaves your machine.
 > (section 1). Status: milestones A and B (GitHub Actions CI for Java/Maven
 > and Node.js on AWS; CD to Amazon ECS and to EKS with Argo CD or Flux) and
 > C: GitLab CI, Azure DevOps Pipelines and Jenkins, each with CD to Amazon
-> ECS and to EKS with GitOps. Milestone D: Go, Python (pip or uv), Java with
-> Gradle and .NET builds on all four CI systems, and AWS Lambda and Amazon
+> ECS and to EKS with GitOps. Milestone D: Go, Python (pip, uv or Poetry),
+> Node.js with npm, pnpm or Yarn, Java with Gradle and .NET builds on all four CI systems, and AWS Lambda and Amazon
 > EC2 deploys (signed zip packages in S3; EC2 in place through SSM Run Command).
 
 ## Get the code

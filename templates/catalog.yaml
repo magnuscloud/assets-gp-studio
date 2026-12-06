@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.18.0
+template_set: 0.19.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -13,9 +13,12 @@ modules:
     java-maven: lang/java-maven
     java-gradle: lang/java-gradle
     node: lang/node
+    node-pnpm: lang/node-pnpm
+    node-yarn: lang/node-yarn
     go: lang/go
     python-pip: lang/python-pip
     python-uv: lang/python-uv
+    python-poetry: lang/python-poetry
     dotnet: lang/dotnet
   cloud:
     aws: cloud/aws
@@ -163,8 +166,6 @@ roadmap:
   - text: Jenkins
     section: ci
     id: jenkins
-  - text: "Python with Poetry"
-    section: language
   - text: Deploy to Amazon EC2
     section: deploy
     id: ec2

@@ -1,0 +1,68 @@
+id: python-poetry
+kind: language
+version: 0.1.0
+title: Python (Poetry)
+runtime: python
+toolchain:
+  label: Python
+  version: "{{language.python_version}}"
+  dependabot: pip
+  check: [python --version]
+  notes:
+    - "`pyproject.toml` and `poetry.lock` at the repository root; the build fails when the lock file does not match `pyproject.toml` (`poetry check --lock`). Images and packages install exactly the locked main dependencies, checking their hashes (exported with poetry-plugin-export)."
+    - "pytest in a dev group (`poetry add --group dev pytest`); the build runs `poetry run pytest`, which fails when it finds no tests."
+    - "The build installs Poetry {{language.poetry_version}} with pip, pinned by version (not by hash) in its own virtual environment. To avoid that download, use a runner image with Poetry already installed, or move to uv."
+    - "Python 3.13: the runtime image is distroless Python on Debian 13. Packages with C extensions need wheels for 3.13 on glibc (manylinux)."
+    - "Add a `.dockerignore` (at least `.git`, `.venv`, tests and local settings): the runtime image copies the build context into `/app`."
+  setup:
+    action: setup-python
+    with:
+      - {name: python-version, value: "{{language.python_version}}"}
+  cache:
+    id: poetry
+    path: .poetry-cache
+    env:
+      - {name: POETRY_CACHE_DIR, value: "{dir}"}
+      - {name: PIP_CACHE_DIR, value: "{dir}/pip"}
+    key: [poetry.lock]
+# Poetry in its own virtual environment, and the project's environment, both
+# outside the checkout (so later scans do not read the installed packages).
+build:
+  - tools="$(mktemp -d)"
+  - python -m venv "$tools/poetry"
+  - '"$tools/poetry/bin/pip" install --quiet --disable-pip-version-check poetry=={{language.poetry_version}} poetry-plugin-export==1.10.2'
+  - PATH="$tools/poetry/bin:$PATH"
+  - POETRY_VIRTUALENVS_PATH="$tools/venvs"
+  - export PATH POETRY_VIRTUALENVS_PATH
+  - poetry check --lock
+  - poetry sync --no-interaction
+  - poetry run pytest
+manifests: [poetry.lock]
+# Zip packages (Lambda, EC2): the locked main dependencies, exported with
+# their hashes and installed into package/ (Lambda's layout; EC2 runs with
+# PYTHONPATH set to it), and the source. For Lambda, wheels for its platform.
+package:
+  lambda:
+    - tools="$(mktemp -d)"
+    - python -m venv "$tools/poetry"
+    - '"$tools/poetry/bin/pip" install --quiet --disable-pip-version-check poetry=={{language.poetry_version}} poetry-plugin-export==1.10.2'
+    - '"$tools/poetry/bin/poetry" export --only main --format requirements.txt --output "$tools/requirements.txt"'
+    - mkdir -p package
+    - 'python -m pip install --require-hashes --target package --platform manylinux2014_x86_64 --implementation cp --python-version {{language.python_version}} --only-binary=:all: -r "$tools/requirements.txt"'
+    - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
+  ec2:
+    - tools="$(mktemp -d)"
+    - python -m venv "$tools/poetry"
+    - '"$tools/poetry/bin/pip" install --quiet --disable-pip-version-check poetry=={{language.poetry_version}} poetry-plugin-export==1.10.2'
+    - '"$tools/poetry/bin/poetry" export --only main --format requirements.txt --output "$tools/requirements.txt"'
+    - mkdir -p package
+    - python -m pip install --require-hashes --target package -r "$tools/requirements.txt"
+    - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
+base_images:
+  build: "python-{{language.python_version}}"
+  runtime: "distroless-python3"
+files:
+  - path: "{{dockerfile}}"
+    template: Dockerfile.tmpl
+    comment: "#"
+    when: pipeline.dockerfile

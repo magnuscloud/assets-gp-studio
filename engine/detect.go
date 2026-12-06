@@ -72,10 +72,16 @@ func Detect(dir string) (*Detection, error) {
 		d.Language = "java-maven"
 	case exists("build.gradle") || exists("build.gradle.kts"):
 		d.Language = "java-gradle"
+	case exists("package.json") && exists("pnpm-lock.yaml"):
+		d.Language = "node-pnpm"
+	case exists("package.json") && exists("yarn.lock"):
+		d.Language = "node-yarn"
 	case exists("package.json"):
 		d.Language = "node"
 	case exists("uv.lock"):
 		d.Language = "python-uv"
+	case exists("poetry.lock"):
+		d.Language = "python-poetry"
 	case exists("requirements.txt"):
 		d.Language = "python-pip"
 	case exists("go.mod"):

@@ -1,0 +1,15 @@
+# Starter NetworkPolicy, created once by GP Studio; yours to change. Lets traffic
+# reach the application port only; outbound traffic is not restricted here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: profile-web
+  namespace: profile-web
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: profile-web
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: http

@@ -1,0 +1,16 @@
+# Starter Service, created once by GP Studio; yours to change.
+apiVersion: v1
+kind: Service
+metadata:
+  name: profile-web
+  namespace: profile-web
+  labels:
+    app.kubernetes.io/name: profile-web
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: profile-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -1,15 +1,15 @@
 {
   "config_sha256": "aaf14682537c18f5cf6bcd9495075f35ae6a4ced81e693afdfa3331b85f1cb99",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "6410373d247dc1dbcd82fb68cd85a0f88e90c00b2bc36b5b724f73afcb9a3bda",
-    ".gpstudio/architecture.md": "251663b9ac3d5fca0de443a0a4229a583af247f3124b3d4fbf1a60a79479d466",
-    ".gpstudio/aws-permissions.md": "e3c4495557f0ae8daa98d5a537d13dc62e9ac846f1c29a360345a91d77570bfe",
+    ".gpstudio/NEXT_STEPS.md": "01f18b17792a26b82398d05c82013e111d889ef3110b5faccc260751457d42bf",
+    ".gpstudio/architecture.md": "df9af26a9077f049a3c6ae67ff03cdbb55fe954e533dd03e45b70a97b55bfd6b",
+    ".gpstudio/aws-permissions.md": "9d06b15c22dc33db7130e832be71b837569e73505e939355165af4a088350194",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "31cac9fea3bd903428984305c2f443e0cb639b731d62e2d8a45b6ab4c181a198",
-    ".gpstudio/deploy/smoke-test.sh": "19844c830d2b43a407b7af6835cd5068b10405d923b1c859862ca8a392a519aa",
-    ".gpstudio/policy.yaml": "5d81fc3dec56414b90a37dfa1a8d9792013bc056f69940b9e830d18260ddefbd",
-    ".jenkins/gpstudio.Jenkinsfile": "1ec089fb995768b324ce12aeddb94e5c2fe87b67e12ce6ebbd798efedc497df6",
-    "Dockerfile": "ed439e1080715d0e3457db7e45b59edb2e39a2d93cfc8b0a7b7ea66eabd1a543"
+    ".gpstudio/deploy/ecs-deploy.sh": "eb2609065e814b7cb2e63ff4049b5a9d425da8cf2f402c614ebff8525abf3009",
+    ".gpstudio/deploy/smoke-test.sh": "d6da22627293c147c28ae5c970bfd5958b79d95d7cc1af62ceb0454d5b8a73fe",
+    ".gpstudio/policy.yaml": "a4a5ddf0422e84464ed40b9fafaec3207f3539b49b5b9c003393f3309783a94d",
+    ".jenkins/gpstudio.Jenkinsfile": "63404541ec2c1c5e9d4349f505379714479c929b9990004d1df84246aebb3643",
+    "Dockerfile": "2aef8e1638ff521f5dd2f40e3af2ab9650983819571fd09d132f5753b7208c1d"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "java-maven@0.2.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.18.0"
+  "template_set": "0.19.0"
 }

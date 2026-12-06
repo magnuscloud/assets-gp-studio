@@ -1,0 +1,50 @@
+id: node-pnpm
+kind: language
+version: 0.1.0
+title: Node.js (pnpm)
+runtime: node
+toolchain:
+  label: Node.js
+  version: "{{language.node_version}}"
+  dependabot: npm
+  check: [node --version, corepack --version]
+  notes:
+    - "`package.json` names the pnpm release in `packageManager`, with its hash (`corepack use pnpm@<version>` writes it, e.g. `pnpm@12.26.0+sha512.…`); Corepack, which ships with Node.js 22 and 24, downloads exactly that release and checks it. The build fails without it."
+    - "`pnpm-lock.yaml` committed; installs use `--frozen-lockfile`, so an outdated lock file fails the build."
+    - "Images and zip packages use a flat `node_modules` (`node-linker=hoisted`), so they need no symbolic links."
+  setup:
+    action: setup-node
+    with:
+      - {name: node-version, value: "{{language.node_version}}"}
+  cache:
+    id: pnpm
+    path: .pnpm-store
+    env:
+      - {name: npm_config_store_dir, value: "{dir}"}
+      - {name: COREPACK_HOME, value: "{dir}/corepack"}
+    key: [pnpm-lock.yaml]
+build:
+  - export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+  - 'node -e "const pm = require(\"./package.json\").packageManager || \"\"; if (!/^pnpm@\d+\.\d+\.\d+\+sha(256|512)\./.test(pm)) { console.error(\"package.json needs packageManager pnpm@<version>+sha512.<hash>: run corepack use pnpm@<version>\"); process.exit(1) }"'
+  - corepack pnpm install --frozen-lockfile
+  - corepack pnpm test
+  - corepack pnpm run --if-present build
+manifests: [pnpm-lock.yaml]
+# Zip packages (Lambda, EC2): the built app with production dependencies
+# only, in a flat node_modules, without .git.
+package:
+  all:
+    - export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+    - corepack pnpm install --frozen-lockfile --config.node-linker=hoisted
+    - corepack pnpm run --if-present build
+    - corepack pnpm prune --prod --config.node-linker=hoisted
+    - mkdir -p package
+    - tar --exclude=./.git --exclude=./package -cf - . | tar -xf - -C package
+base_images:
+  build: "node-{{language.node_version}}"
+  runtime: "distroless-node{{language.node_version}}"
+files:
+  - path: "{{dockerfile}}"
+    template: Dockerfile.tmpl
+    comment: "#"
+    when: pipeline.dockerfile

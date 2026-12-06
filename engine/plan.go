@@ -182,7 +182,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		Steps: []Step{
 			{ID: "checkout", Name: "Check out code", Kind: StepCheckout},
 			{ID: "setup", Name: fmt.Sprintf("Set up %s %s", rt.Label, rt.Version), Kind: StepSetupRuntime},
-			{ID: "build", Name: "Build and unit test", Kind: StepRun, Run: strings.Join(sel.Language.Build, "\n")},
+			{ID: "build", Name: "Build and unit test", Kind: StepRun, Run: expandConfigRefs(strings.Join(sel.Language.Build, "\n"), cfg)},
 		},
 	}
 
@@ -566,6 +566,10 @@ func runtimeFor(m *Module, cfg map[string]any) (Runtime, error) {
 		CacheKey: t.Cache.Key, CacheAzureKey: t.Cache.AzureKey}
 	for _, w := range t.Setup.With {
 		rt.SetupWith = append(rt.SetupWith, NameVal{w.Name, x(w.Value)})
+	}
+	rt.Notes = nil
+	for _, n := range t.Notes {
+		rt.Notes = append(rt.Notes, x(n))
 	}
 	if rt.CacheAzureKey == "" {
 		rt.CacheAzureKey = strings.Join(rt.CacheKey, " | ")

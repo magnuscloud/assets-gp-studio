@@ -1,0 +1,18 @@
+# Node.js service using pnpm on GitLab CI, with an ECS deploy.
+# Fake example data only: no real organisation, account or repository.
+project:
+  name: checkout-web
+ci:
+  system: gitlab-ci
+  repository: example-group/checkout-web
+language:
+  id: node-pnpm
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: checkout/web
+deploy:
+  target: ecs
+  container: web
