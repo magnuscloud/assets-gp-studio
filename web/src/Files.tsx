@@ -14,7 +14,7 @@ const NOTE: Partial<Record<FileView["status"], string>> = {
 };
 
 export default function Files({ files }: { files: FileView[] }) {
-  const [sel, setSel] = useState(files.find((f) => f.path.startsWith(".github/") || f.path.startsWith(".gitlab/") || f.path.startsWith(".azure-pipelines/"))?.path ?? files[0]?.path);
+  const [sel, setSel] = useState(files.find((f) => f.path.startsWith(".github/") || f.path.startsWith(".gitlab/") || f.path.startsWith(".azure-pipelines/") || f.path.startsWith(".jenkins/"))?.path ?? files[0]?.path);
   const [tab, setTab] = useState<"content" | "diff">("content");
   const [copied, setCopied] = useState("");
   const file = files.find((f) => f.path === sel);

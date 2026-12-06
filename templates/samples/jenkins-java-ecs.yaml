@@ -1,0 +1,22 @@
+# Starter sample: Jenkins. A Java service built with Maven, pushed to Amazon
+# ECR, signed with a KMS key and deployed to ECS: DEV from CI, then INT and
+# PROD as later stages behind input steps. AWS access through OpenID Connect
+# id tokens issued by Jenkins. Fake data only.
+project:
+  name: invoice-api
+ci:
+  system: jenkins
+  repository: example-org/invoice-api
+  jenkins_url: https://jenkins.example.com
+language:
+  id: java-maven
+  java_version: 21
+  jar_path: target/invoice-api.jar
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+deploy:
+  target: ecs
+  container: app

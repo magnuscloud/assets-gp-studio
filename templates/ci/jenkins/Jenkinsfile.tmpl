@@ -1,0 +1,161 @@
+//
+[[- $br := .P.DefaultBranch ]]
+[[- $vp := .Brand.VarPrefix ]]
+[[- $root := . ]]
+[[- $label := groovy .CI.agent_label ]]
+[[- $stages := jkStages ]]
+[[- if .P.CD ]]
+// [[ .Brand.Name ]] pipeline for [[ .P.Project ]].
+//   CI: build -> scan -> build image -> scan image -> push candidate
+//       -> deploy to [[ .P.CD.First.Title ]] and smoke test -> promote, sign, release.
+//   CD: release -> [[ .P.CD.LaterChain " -> " ]], deploying the image CI released.
+// Pull requests and other branches run the build and all security gates. Only
+// builds of [[ $br ]] push, deploy and release. To roll back, build [[ $br ]] with
+// parameters (Build with Parameters) and set [[ jkInput "image" ]] to an earlier
+// release image by digest: only the CD stages run, with the same checks and approvals.
+[[- else ]]
+// [[ .Brand.Name ]] pipeline for [[ .P.Project ]]: build -> scan -> build image -> scan image -> publish, sign.
+// Pull requests and other branches run the build and all security gates. Only
+// builds of [[ $br ]] publish and sign the image, and only that stage can reach the cloud.
+[[- end ]]
+// For a multibranch Pipeline job: Build Configuration > Script Path
+// .jenkins/[[ .Brand.Command ]].Jenkinsfile (see [[ .Brand.Dir ]]/NEXT_STEPS.md for the plugins it needs).
+
+pipeline {
+  agent none
+  options {
+    skipDefaultCheckout()
+    disableConcurrentBuilds() // one build of a branch at a time, so deploys never overlap
+    buildDiscarder(logRotator(numToKeepStr: '50'))
+  }
+[[- if .P.CD ]]
+  parameters {
+    string(name: '[[ jkInput "image" ]]', defaultValue: '', trim: true,
+      description: [[ groovy (printf "Only to deploy by hand (for example to roll back): a release image pinned by digest, <registry>/%s@sha256:<digest>. Leave empty to run CI." .P.Repository) ]])
+  }
+[[- end ]]
+[[- if .P.Env ]]
+  environment {
+[[- range .P.Env ]]
+    [[ .Name ]] = [[ if .Var ]]"${env.[[ .Var ]] ?: ''}"[[ else ]][[ groovy .Value ]][[ end ]]
+[[- end ]]
+  }
+[[- end ]]
+  stages {
+    // Every job up to [[ if .P.CD ]]the release[[ else ]]publishing[[ end ]] runs on one agent and shares its workspace.
+    stage('CI') {
+[[- if .P.CD ]]
+      when {
+        beforeAgent true
+        expression { !params.[[ jkInput "image" ]]?.trim() } // a CD build by hand builds nothing
+      }
+[[- end ]]
+      agent { label [[ $label ]] }
+      environment {
+        // Docker logins and the AWS session stay in this build's temporary
+        // folder, removed when the stage ends.
+        HOME = "${env.WORKSPACE_TMP}/[[ .Brand.Command ]]-home"
+        [[ $vp ]]_AWS_ENV = "${env.WORKSPACE_TMP}/[[ .Brand.Command ]]-aws.env"
+      }
+      stages {
+        stage('Prepare') {
+          steps {
+            deleteDir() // nothing left from an earlier build
+            // The revision this build is for, with full history for secret
+            // scanning (do not set a shallow clone on the job).
+            script { env.GIT_COMMIT = checkout(scm).GIT_COMMIT; env.[[ $vp ]]_COMMIT = env.GIT_COMMIT }
+            sh 'mkdir -p "$HOME"'
+          }
+        }
+[[- range $stages ]]
+[[- if .Group ]]
+[[ indent 8 (include "jkStage" (dict "Root" $root "Stage" .)) ]]
+[[- end ]]
+[[- end ]]
+      }
+      post {
+        always {
+          sh 'rm -rf "$HOME" "$[[ $vp ]]_AWS_ENV"'
+        }
+      }
+    }
+[[- range $stages ]]
+[[- if not .Group ]]
+[[ indent 4 (include "jkStage" (dict "Root" $root "Stage" . "Own" true)) ]]
+[[- end ]]
+[[- end ]]
+  }
+}
+[[- define "jkStage" ]]
+[[- $root := .Root ]][[ $st := .Stage ]][[ $vp := $root.Brand.VarPrefix ]][[ $br := $root.P.DefaultBranch ]]
+// [[ $st.Purpose ]]
+stage([[ groovy $st.Job.Name ]]) {
+[[- if or (ne $st.Kind "ci") $st.Manual ]]
+  when {
+[[- if $st.Manual ]]
+    beforeInput true
+[[- end ]]
+[[- if index . "Own" ]]
+    beforeAgent true
+[[- end ]]
+    branch [[ groovy $br ]]
+  }
+[[- end ]]
+[[- if $st.Manual ]]
+  // Approval: only the [[ $root.Brand.Command ]]-[[ $st.Environment ]]-approvers group (or users) may go on.
+  input {
+    message [[ groovy (printf "Deploy to %s?" (upper $st.Environment)) ]]
+    ok 'Deploy'
+    submitter [[ groovy (printf "%s-%s-approvers" $root.Brand.Command $st.Environment) ]]
+  }
+[[- end ]]
+[[- if $st.Container ]]
+  agent {
+    docker {
+      image [[ groovy $st.Container ]]
+[[- if $st.MirrorHost ]]
+      registryUrl [[ groovy (printf "https://%s" $st.MirrorHost) ]]
+      registryCredentialsId '[[ $root.Brand.Command ]]-mirror' // username and password of the mirror's robot account
+[[- end ]]
+      reuseNode true // the same workspace as the other CI stages
+    }
+  }
+[[- else if index . "Own" ]]
+  agent { label [[ groovy $root.CI.agent_label ]] }
+[[- end ]]
+[[- if or $st.Vars (index . "Own") $st.Container ]]
+  environment {
+[[- if index . "Own" ]]
+    HOME = "${env.WORKSPACE_TMP}/[[ $root.Brand.Command ]]-home"
+    [[ $vp ]]_AWS_ENV = "${env.WORKSPACE_TMP}/[[ $root.Brand.Command ]]-aws.env"
+[[- end ]]
+[[- if $st.Container ]]
+[[- if eq $root.P.Runtime.Name "java" ]]
+    MAVEN_OPTS = "-Dmaven.repo.local=${env.WORKSPACE}/.m2/repository"
+[[- else if eq $root.P.Runtime.Name "node" ]]
+    npm_config_cache = "${env.WORKSPACE_TMP}/npm-cache"
+[[- end ]]
+[[- end ]]
+[[- range $st.Vars ]]
+    [[ .Name ]] = [[ .Value ]]
+[[- end ]]
+  }
+[[- end ]]
+  steps {
+[[- if index . "Own" ]]
+    deleteDir() // nothing left from an earlier build
+    sh 'mkdir -p "$HOME"'
+[[- end ]]
+[[- range $st.Steps ]]
+[[ indent 4 (trim (include "jkStep" (jkStep $root $st .))) ]]
+[[- end ]]
+  }
+[[- if index . "Own" ]]
+  post {
+    always {
+      sh 'rm -rf "$HOME" "$[[ $vp ]]_AWS_ENV"'
+    }
+  }
+[[- end ]]
+}
+[[- end ]]

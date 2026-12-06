@@ -1,0 +1,26 @@
+# Jenkins with an ECS deploy to the team's own environment names (test from
+# CI without approval, then pre-prod and live behind input steps). Gates only
+# warn. Fake example data only.
+project:
+  name: catalog-web
+ci:
+  system: jenkins
+  repository: retail/catalog/catalog-web
+  jenkins_url: https://ci.example.com/jenkins
+language:
+  id: node
+cloud:
+  provider: aws
+  region: us-west-2
+registry:
+  type: ecr
+  repository: catalog/web
+security:
+  mode: warn
+deploy:
+  target: ecs
+  smoke_path: /healthz
+  environments:
+    - {name: test, approval: false}
+    - {name: pre-prod}
+    - {name: live}

@@ -1,0 +1,24 @@
+# Jenkins agents without internet access: Harbor as both the publish
+# registry and the image mirror (proxy cache projects). The job and the
+# Jenkins address are left blank. No deploy target. Fake data only.
+project:
+  name: claims-web
+ci:
+  system: jenkins
+  agent_label: linux && docker
+language:
+  id: node
+cloud:
+  provider: aws
+  region: ap-south-1
+registry:
+  type: harbor
+  host: harbor.example.com
+  repository: claims/claims-web
+mirror:
+  registries:
+    docker.io: harbor.example.com/dockerhub-proxy
+    ghcr.io: harbor.example.com/ghcr-proxy
+    gcr.io: harbor.example.com/gcr-proxy
+  login: basic
+  required: true

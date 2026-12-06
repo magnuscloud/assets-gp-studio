@@ -1,0 +1,65 @@
+GP Studio architecture: claims-web                                         template set 0.13.0
+────────────────────────────────────────────────────────────────────────────
+CI   Jenkins · Node.js (npm) · node 24
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: no repository token, no cloud access
+   • Set up Node.js 24
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: no repository token, no cloud access
+   • Log in to image mirror (pull only)
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: no repository token, no cloud access
+   • Log in to image mirror (pull only)
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 4 Publish and sign  (after image)  [main only]
+   permissions: no repository token, ID token, assumes ci-push
+   • Log in to AWS (OIDC, no stored keys)
+   • Log in to Harbor (robot account)
+   • Push image
+   • Sign image (Cosign, AWS KMS key)      cosign v3.1.1
+   • Attest SBOM (Cosign)                  cosign v3.1.1
+
+Output
+   Container image  claims/claims-web in Harbor (harbor.example.com), referenced by digest
+   SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
+   Signature        Cosign, key in AWS KMS (alias/gpstudio-cosign), no public transparency log
+
+Image mirrors (digests unchanged)
+   docker.io        -> harbor.example.com/dockerhub-proxy
+   gcr.io           -> harbor.example.com/gcr-proxy
+   ghcr.io          -> harbor.example.com/ghcr-proxy
+
+Identities
+   ci-push (AWS IAM role), used by: publish
+     trust: OIDC: <folder>/<job> (to fill in), branch main only
+     can:   kms:Sign, kms:GetPublicKey on alias/gpstudio-cosign
+
+CI variables to set (not secrets)
+   GPSTUDIO_AWS_CI_ROLE_ARN
+   GPSTUDIO_REGISTRY_USERNAME
+   GPSTUDIO_MIRROR_USERNAME
+
+CI secrets to create (values never pass through GP Studio)
+   GPSTUDIO_REGISTRY_PASSWORD
+   GPSTUDIO_MIRROR_PASSWORD
+
+CD   none: no deploy target chosen. With one, CD verifies the signature by digest, then deploys.
+
+! Harbor login uses a long-lived robot account token (CI secret GPSTUDIO_REGISTRY_PASSWORD), not OIDC: limit it to push on claims/claims-web, set an expiry and rotate it.
+! Mirror login needs CI secrets, which pull requests from forks do not get: they cannot pull through the mirror.
+! Semgrep downloads the rule set p/default from semgrep.dev at run time; without internet access, set security.semgrep_config to rules kept in the repository.
+! Jenkins multibranch job (folder/name) not set: the role's trust policy in .gpstudio/aws-permissions.md shows <folder>/<job> to fill in. Set it in the settings to fill it in for you.
+────────────────────────────────────────────────────────────────────────────
+Files: 8 generated, 1 user-owned (created once, never overwritten)

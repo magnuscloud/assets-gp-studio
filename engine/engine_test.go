@@ -631,7 +631,7 @@ func TestComingNextHidesShippedModules(t *testing.T) {
 			t.Errorf("%q is listed as coming but module %s/%s is available", it.Text, it.Section, it.ID)
 		}
 	}
-	// Pretend Jenkins shipped: it must leave the list.
+	// Pretend Lambda deploys shipped: they must leave the list.
 	shipped := *c
 	shipped.Modules = map[string]map[string]string{}
 	for s, m := range c.Modules {
@@ -640,18 +640,18 @@ func TestComingNextHidesShippedModules(t *testing.T) {
 			shipped.Modules[s][id] = dir
 		}
 	}
-	shipped.Modules["ci"]["jenkins"] = "ci/jenkins"
+	shipped.Modules["deploy"]["lambda"] = "deploy/lambda"
 	after, err := shipped.ComingNext()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, it := range after {
-		if it.ID == "jenkins" {
+		if it.ID == "lambda" {
 			t.Error("a shipped module is still listed as coming next")
 		}
 	}
 	if len(after) != len(next)-1 {
-		t.Errorf("want %d items after Jenkins ships, got %d", len(next)-1, len(after))
+		t.Errorf("want %d items after Lambda ships, got %d", len(next)-1, len(after))
 	}
 }
 

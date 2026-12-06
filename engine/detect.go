@@ -75,7 +75,7 @@ func Detect(dir string) (*Detection, error) {
 	}
 	d.HasDockerfile = exists("Dockerfile")
 
-	for _, pat := range []string{".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", "Jenkinsfile"} {
+	for _, pat := range []string{".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", "Jenkinsfile", ".jenkins/*.Jenkinsfile"} {
 		matches, _ := filepath.Glob(filepath.Join(abs, filepath.FromSlash(pat)))
 		for _, m := range matches {
 			rel, _ := filepath.Rel(abs, m)
@@ -101,6 +101,8 @@ func Detect(dir string) (*Detection, error) {
 			d.CI = "gitlab-ci"
 		} else if exists("azure-pipelines.yml") {
 			d.CI = "azure-devops"
+		} else if exists("Jenkinsfile") {
+			d.CI = "jenkins"
 		}
 	}
 

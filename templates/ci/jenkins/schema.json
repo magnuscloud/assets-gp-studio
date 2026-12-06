@@ -1,0 +1,27 @@
+{
+  "properties": {
+    "repository": {
+      "title": "Jenkins job",
+      "description": "Path of the multibranch Pipeline job, folder/name (as in /job/folder/job/name/). The cloud trust policy allows only this job's default-branch builds. Optional: if blank, the permissions page shows <folder>/<job> to fill in.",
+      "type": "string",
+      "pattern": "^([A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*)?$",
+      "examples": [
+        "payments/ledger-api"
+      ]
+    },
+    "jenkins_url": {
+      "title": "Jenkins address",
+      "description": "Root URL of the Jenkins controller, e.g. https://jenkins.example.com. It issues the id tokens AWS trusts (at /oidc). Optional: if blank, the permissions page shows <JENKINS_URL> to fill in.",
+      "type": "string",
+      "default": "",
+      "pattern": "^(https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._-]+)*)?$"
+    },
+    "agent_label": {
+      "title": "Agent label",
+      "description": "Label of Linux agents with Docker and bash.",
+      "type": "string",
+      "default": "docker",
+      "pattern": "^[A-Za-z0-9_.&|! -]+$"
+    }
+  }
+}

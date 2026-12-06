@@ -1,12 +1,13 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.12.0
+template_set: 0.13.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
   ci:
     github-actions: ci/github-actions
     gitlab-ci: ci/gitlab-ci
+    jenkins: ci/jenkins
     azure-devops: ci/azure-devops
   language:
     java-maven: lang/java-maven
@@ -154,6 +155,13 @@ roadmap:
   - text: Jenkins
     section: ci
     id: jenkins
+  - text: "Kubernetes (GitOps) deploys from GitLab CI, Azure DevOps and Jenkins"
+  - text: Deploy to AWS Lambda
+    section: deploy
+    id: lambda
+  - text: Deploy to Amazon EC2
+    section: deploy
+    id: ec2
 
 # Starter samples on the UI start page (and `init --sample <id>`). Each is a
 # complete settings file in samples/<id>.yaml with fake data only; a test
@@ -169,6 +177,9 @@ samples:
   - id: azure-java-ecs
     title: Azure DevOps to Amazon ECS
     text: "The same golden path on Azure DevOps: one AWS service connection per role, DEV from CI, then INT and PROD behind approval checks."
+  - id: jenkins-java-ecs
+    title: Jenkins to Amazon ECS
+    text: "The same golden path on Jenkins: OIDC id tokens for AWS, DEV from CI, then INT and PROD behind input steps for their approvers."
   - id: node-web-aws
     title: Node.js web app on AWS
     text: "Blocks only critical findings and runs the OWASP Top 10 rules: a common first gate for web apps."

@@ -3,6 +3,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -107,5 +108,19 @@ func TestDetectAzureDevOps(t *testing.T) {
 		if got := lookup(d.Suggested, "ci.system"); got != "azure-devops" {
 			t.Errorf("%s: suggested ci.system %v", url, got)
 		}
+	}
+}
+
+func TestDetectJenkins(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "orders")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "pom.xml"), []byte("<project/>"), 0o644)
+	os.WriteFile(filepath.Join(dir, "Jenkinsfile"), []byte("pipeline {}\n"), 0o644)
+	d, err := Detect(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.CI != "jenkins" || lookup(d.Suggested, "ci.system") != "jenkins" || !slices.Contains(d.ExistingPipelines, "Jenkinsfile") {
+		t.Errorf("detected %s, suggested %v, pipelines %v", d.CI, lookup(d.Suggested, "ci.system"), d.ExistingPipelines)
 	}
 }

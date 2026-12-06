@@ -188,8 +188,8 @@ func header(style string, sel Selection, set string) string {
 		fmt.Sprintf("`%s upgrade` shows what changes between template versions.", brand.Command),
 	}
 	switch style {
-	case "#":
-		return "# " + strings.Join(lines, "\n# ") + "\n"
+	case "#", "//":
+		return style + " " + strings.Join(lines, "\n"+style+" ") + "\n"
 	case "<!--":
 		return "<!--\n" + strings.Join(lines, "\n") + "\n-->\n"
 	}
@@ -269,37 +269,40 @@ func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplC
 	return ctx
 }
 
-// expandOrPlaceholder is expandConfigRefs, but a blank value shows as a
-// placeholder to fill in: {{ci.organization_id}} -> <ORGANIZATION_ID>.
-func expandOrPlaceholder(s string, cfg map[string]any) string {
-	for {
-		i := strings.Index(s, "{{")
-		j := strings.Index(s, "}}")
-		if i < 0 || j < i {
-			return s
-		}
-		key := strings.TrimSpace(s[i+2 : j])
-		v := fmt.Sprint(lookup(cfg, key))
-		if v == "" || v == "<nil>" {
-			v = "<" + strings.ToUpper(key[strings.LastIndex(key, ".")+1:]) + ">"
-		}
-		s = s[:i] + v + s[j+2:]
-	}
-}
+// expandOrPlaceholder is expandConfigRefs; kept for the issuer, whose blank
+// parts show as placeholders to fill in: {{ci.organization_id}} -> <ORGANIZATION_ID>.
+func expandOrPlaceholder(s string, cfg map[string]any) string { return expandConfigRefs(s, cfg) }
 
 // expandConfigRefs replaces {{a.b}} with config values (module.yaml strings).
+// A blank value shows as a placeholder: {{ci.jenkins_url}} -> <JENKINS_URL>.
+// {{a.b|jobpath}} writes a Jenkins job path: folder/name -> folder/job/name.
 func expandConfigRefs(s string, cfg map[string]any) string {
+	var b strings.Builder
 	for {
 		i := strings.Index(s, "{{")
 		if i < 0 {
-			return s
+			b.WriteString(s)
+			return b.String()
 		}
 		j := strings.Index(s[i:], "}}")
 		if j < 0 {
-			return s
+			b.WriteString(s)
+			return b.String()
 		}
-		key := strings.TrimSpace(s[i+2 : i+j])
-		s = s[:i] + fmt.Sprint(lookup(cfg, key)) + s[i+j+2:]
+		key, filter, _ := strings.Cut(strings.TrimSpace(s[i+2:i+j]), "|")
+		key = strings.TrimSpace(key)
+		v := ""
+		if x := lookup(cfg, key); x != nil {
+			v = fmt.Sprint(x)
+		}
+		if v == "" {
+			v = "<" + strings.ToUpper(key[strings.LastIndex(key, ".")+1:]) + ">"
+		}
+		if strings.TrimSpace(filter) == "jobpath" {
+			v = strings.ReplaceAll(strings.Trim(v, "/"), "/", "/job/")
+		}
+		b.WriteString(s[:i] + v)
+		s = s[i+j+2:]
 	}
 }
 
@@ -420,6 +423,25 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 		"glOutVar": glOutVar,
 		"azStages": func() ([]azStage, error) { return azureStages(p) },
 		"azInput":  azInput,
+		// Jenkins: stages laid out for the Jenkinsfile (see jenkins.go).
+		"jkStages": func() ([]jkStage, error) { return jenkinsStages(p) },
+		"jkStep":   func(root *tmplContext, st jkStage, s jkStep) jkCtx { return jkCtx{root, st, s} },
+		"jkEnvVar": jkEnvVar,
+		// dict builds a map from key, value pairs, to pass to a [[ define ]].
+		"dict": func(kv ...any) (map[string]any, error) {
+			if len(kv)%2 != 0 {
+				return nil, fmt.Errorf("dict: odd number of arguments")
+			}
+			m := map[string]any{}
+			for i := 0; i < len(kv); i += 2 {
+				m[fmt.Sprint(kv[i])] = kv[i+1]
+			}
+			return m, nil
+		},
+		"jkCredential": jkCredential,
+		"jkInput":      jkInput,
+		"groovy":       groovyQuote,
+		"groovyShell":  groovyShell,
 		// azStep pairs the template root with a stage and a step, for the
 		// Azure step partial.
 		"azStep":     func(root *tmplContext, st azStage, s azStep) azStepCtx { return azStepCtx{root, st, s} },

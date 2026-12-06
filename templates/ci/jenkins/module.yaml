@@ -1,0 +1,49 @@
+id: jenkins
+kind: ci
+version: 0.1.0
+title: Jenkins
+files:
+  # The whole pipeline, CI and CD: a declarative Pipeline for a multibranch
+  # job whose Script Path names this file.
+  - path: ".jenkins/{{command}}.Jenkinsfile"
+    template: Jenkinsfile.tmpl
+    comment: "//"
+# Checkov has no Jenkins rules; it checks the Dockerfile and any IaC only.
+checkov_framework: none
+# Agents need Docker and bash: every tool runs as a pinned container, the
+# AWS CLI too. The build stage runs in the language's build image (Docker
+# Pipeline plugin).
+runner_images:
+  aws: awscli
+build_image: true
+# Kubernetes (GitOps) deploys push deploy branches and wait for commit
+# statuses through GitHub; their Jenkins version is still to come.
+deploy_targets: [none, ecs]
+# OpenID Connect Provider plugin: Jenkins issues the id tokens. The subject
+# is the URL of the multibranch job's default-branch job; it cannot name the
+# deploy environment, so deploy roles trust the default branch too.
+oidc:
+  issuer: "{{ci.jenkins_url}}/oidc"
+  subject: "{{ci.jenkins_url}}/job/{{ci.repository|jobpath}}/job/{{ci.default_branch}}/"
+  environment_subject: "{{ci.jenkins_url}}/job/{{ci.repository|jobpath}}/job/{{ci.default_branch}}/"
+  environment_trust: "the {{ci.default_branch}} branch job only (Jenkins id tokens cannot name the environment)"
+  repository_key: repository
+  repository_hint: "Jenkins multibranch job (folder/name)"
+  repository_placeholder: "<folder>/<job>"
+terms:
+  platform: Jenkins
+  environment: Jenkins deploy stage
+  approval: "input step, submitter group"
+  change: pull request
+  job_token: no repository token
+  cd_run: "the later stages of the same build: after promote on a build of {{branch}}, or in a build of {{branch}} started by hand with RELEASE_IMAGE"
+  cd_warning: >-
+    Jenkins id tokens name the job, not the deploy environment, so every deploy
+    role trusts any build of {{branch}}: the separation between environments
+    rests on who can change the Jenkinsfile on {{branch}}, the credentials
+    scoped to this job's folder and the input steps' submitter groups. Protect
+    {{branch}} and require review for .jenkins/.
+
+# Start-page feature card items (see catalog.yaml features).
+features:
+  - {card: Least privilege, text: "Jenkins: OIDC id tokens (OpenID Connect Provider plugin), only in the stages that use the cloud, on the default branch only"}

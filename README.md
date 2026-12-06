@@ -10,8 +10,8 @@ leaves your machine.
 > tool lists the old files to move or delete. Name and checks: `SPEC.md`
 > (section 1). Status: milestones A and B (GitHub Actions CI for Java/Maven
 > and Node.js on AWS; CD to Amazon ECS and to EKS with Argo CD or Flux) and
-> the first parts of C: GitLab CI and Azure DevOps Pipelines, each with CD to
-> Amazon ECS.
+> C: GitLab CI, Azure DevOps Pipelines and Jenkins, each with CD to Amazon
+> ECS.
 
 ## Get the code
 
@@ -210,6 +210,21 @@ stages that deploy to Azure DevOps environments behind approval checks, and a
 run started by hand with the `releaseImage` parameter rolls back. Set
 `ci.organization_id` (the organization's GUID) to fill in the OIDC issuer.
 Kubernetes (GitOps) deploys are GitHub-only for now.
+
+### Jenkins
+
+With `ci.system: jenkins` the same stages are generated into
+`.jenkins/gpstudio.Jenkinsfile`, a declarative Pipeline for a multibranch job
+(set it as the job's Script Path). CI runs as one stage on an agent labelled
+`ci.agent_label` (Docker and bash) whose nested stages share a workspace; the
+build runs in the language's pinned build image (Docker Pipeline plugin). AWS
+access comes from OpenID Connect id tokens that Jenkins issues (OpenID Connect
+Provider plugin; set `ci.jenkins_url` and `ci.repository`, the job path). With
+a deploy target, INT and PROD are later stages that wait for an input step
+only their approvers may confirm, and a build of the default branch with the
+`RELEASE_IMAGE` parameter rolls back. Jenkins id tokens name the job, not the
+stage, so the deploy roles trust the default branch; NEXT_STEPS says how to
+protect it. Kubernetes (GitOps) deploys are GitHub-only for now.
 
 ## Your own registry and image mirror
 

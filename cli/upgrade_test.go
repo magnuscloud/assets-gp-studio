@@ -203,3 +203,31 @@ func TestValidateAzurePipeline(t *testing.T) {
 		t.Fatalf("want a continueOnError error, got %v\n%s", err, out)
 	}
 }
+
+// validate checks a Jenkinsfile the same way: a hand-edited step whose
+// failure is caught is an error.
+func TestValidateJenkinsfile(t *testing.T) {
+	dir := t.TempDir()
+	jk := strings.Replace(cfg, "system: github-actions", "system: jenkins", 1)
+	os.WriteFile(filepath.Join(dir, "gpstudio.yaml"), []byte(jk), 0o644)
+	if out, err := run(t, "", "init", "-d", dir, "--yes"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := run(t, "", "validate", "-d", dir, "--strict"); err != nil {
+		t.Fatalf("fresh Jenkins project: %v\n%s", err, out)
+	}
+	p := filepath.Join(dir, ".jenkins", "gpstudio.Jenkinsfile")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Replace(string(b), "sh(label: 'SAST (Semgrep)'", "catchError(buildResult: 'SUCCESS') { sh(label: 'SAST (Semgrep)'", 1)
+	if s == string(b) {
+		t.Fatal("no Semgrep step to edit")
+	}
+	os.WriteFile(p, []byte(s), 0o644)
+	out, err := run(t, "", "validate", "-d", dir)
+	if err != errValidation || !strings.Contains(out, "catchError (Jenkins)") {
+		t.Fatalf("want a catchError error, got %v\n%s", err, out)
+	}
+}

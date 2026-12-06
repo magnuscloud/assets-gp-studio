@@ -1,6 +1,7 @@
 [[- $ecr := eq .P.RegistryLogin "ecr" -]]
 [[- $gl := eq .P.CI.ID "gitlab-ci" -]]
 [[- $az := eq .P.CI.ID "azure-devops" -]]
+[[- $jk := eq .P.CI.ID "jenkins" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $runner := "task execution role" ]][[ if $gitops ]][[ $runner = "cluster node role" ]][[ end -]]
 # AWS access needed by the [[ .P.Project ]] pipeline
@@ -18,7 +19,7 @@ environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]
 | Resource | Needed for | Value the pipeline uses |
 |---|---|---|
 | [[ .P.Terms.Platform ]] OIDC identity provider (`[[ trimScheme .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`) | keyless sign-in from [[ .P.CI.Title ]] | - |
-| IAM role for CI | [[ if $ecr ]]push to ECR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with KMS[[ end ]] | [[ if $az ]]AWS service connection `[[ cloudConnection "" ]]` (role ARN)[[ else ]][[ if $gl ]]CI/CD variable[[ else ]]repository variable[[ end ]] `[[ index .P.Variables 0 | varName ]]` (role ARN)[[ end ]] |
+| IAM role for CI | [[ if $ecr ]]push to ECR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with KMS[[ end ]] | [[ if $az ]]AWS service connection `[[ cloudConnection "" ]]` (role ARN)[[ else ]][[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else ]]repository variable[[ end ]] `[[ index .P.Variables 0 | varName ]]` (role ARN)[[ if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]][[ end ]] |
 [[- if .P.CD ]]
 | ECR repository `[[ .Repository ]]-candidate` in [[ .Cloud.region ]] | candidates, deployed to [[ .P.CD.First.Title ]] | found from the role's account at run time |
 | ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | released images, deployed to [[ .P.CD.LaterTitles "and" ]] | idem |
@@ -26,14 +27,14 @@ environment's [[ if $gitops ]]EKS cluster (and, for [[ .P.CD.LaterTitles "and" ]
 | ECR repository `[[ .Repository ]]` in [[ .Cloud.region ]] | image storage | found from the role's account at run time |
 [[- end ]]
 [[- if .Security.sign ]]
-| KMS key, alias `[[ .Cloud.kms_key_alias ]]` in [[ .Cloud.region ]] | Cosign signatures | the alias, written into the [[ if or $gl $az ]]pipeline[[ else ]]workflow[[ end ]] |
+| KMS key, alias `[[ .Cloud.kms_key_alias ]]` in [[ .Cloud.region ]] | Cosign signatures | the alias, written into the [[ if or $gl $az $jk ]]pipeline[[ else ]]workflow[[ end ]] |
 [[- end ]]
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
 [[- if $gitops ]]
 | [[ .Title ]]: existing EKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; [[ $.P.Terms.Platform ]] OIDC provider and deploy role (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else ]]
-| [[ .Title ]]: [[ $.P.Terms.Platform ]] OIDC provider and deploy role, existing ECS service | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]]AWS service connection `[[ cloudConnection .Name ]]` (role ARN), variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ end ]] |
+| [[ .Title ]]: [[ $.P.Terms.Platform ]] OIDC provider and deploy role, existing ECS service | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]]AWS service connection `[[ cloudConnection .Name ]]` (role ARN), variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`, id token credential `[[ cloudConnection .Name ]]`[[ else ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ end ]] |
 [[- end ]]
 [[- end ]]
 [[- end ]]
@@ -45,7 +46,11 @@ Trust policy. Only the service connection `[[ cloudConnection "" ]]` of [[ if .R
 Its *Branch control* check (Project settings → Service connections → `[[ cloudConnection "" ]]` → Approvals and checks) must allow `refs/heads/[[ .P.DefaultBranch ]]` only, so pull requests and other branches cannot use it.
 [[- if not (index .CI "organization_id") ]] Fill in `<ORGANIZATION_ID>`, the organization's GUID: the service connection shows its issuer.[[ end ]]
 [[- else -]]
+[[- if $jk -]]
+Trust policy. Only builds of the [[ .P.DefaultBranch ]] branch of the multibranch job [[ if .RepoBlank ]](fill in `[[ .RepoPlaceholder ]]`)[[ else ]]`[[ .CI.repository ]]`[[ end ]] can use the role; pull requests and other branches cannot. Jenkins issues the token (OpenID Connect Provider plugin) and AWS must reach `[[ .OIDC.Issuer ]]` to read its keys[[ if not (index .CI "jenkins_url") ]]; fill in `<JENKINS_URL>`[[ end ]].
+[[- else -]]
 Trust policy. Only the [[ .P.DefaultBranch ]] branch of [[ if .RepoBlank ]]the [[ if $gl ]]project[[ else ]]repository[[ end ]] (fill in `[[ .RepoPlaceholder ]]`)[[ else ]]`[[ .CI.repository ]]`[[ end ]] can use the role; [[ if $gl ]]merge requests[[ else ]]pull requests[[ end ]] and other branches cannot.
+[[- end ]]
 [[- end ]]
 
 ```json
@@ -206,6 +211,16 @@ for [[ .P.CD.LaterTitles "and" ]], the same approvals as the environment, so the
 usable only after release managers approve. Do not grant the connections
 access to all pipelines: allow this pipeline only. CI's role has no ECS
 access at all.
+[[- else if $jk ]]
+One role per environment, in that environment's account. CI's role has no ECS
+access at all. Jenkins id tokens name the job, not the stage, so each role
+trusts builds of `[[ .P.DefaultBranch ]]` of this job, like CI's role (the subject below is
+the same for every role). What keeps a [[ .P.CD.First.Title ]] stage away from another
+environment's role is Jenkins itself: each role has its own id token
+credential and role ARN variable, only that environment's stage names them,
+and the [[ .P.CD.LaterTitles "and" ]] stages wait for an input step only their approvers may
+confirm. Anyone who can change the Jenkinsfile on `[[ .P.DefaultBranch ]]` could still name a
+role directly, so protect the branch and require review for `.jenkins/`.
 [[- else if not .P.EnvOIDC ]]
 One role per environment, in that environment's account. CI's role has no ECS
 access at all. GitLab ID tokens cannot name the environment, so each role

@@ -229,7 +229,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			Gate: gate("IaC", "checkov", "any failed check", iacEnforce),
 			Run: "# --skip-download: use bundled checks only, nothing is sent to a vendor platform.\n" +
 				dockerRun("checkov", "/work") +
-				" \\\n  -d /work --framework terraform,kubernetes,dockerfile," + checkovFramework(sel.CI) +
+				" \\\n  -d /work --framework terraform,kubernetes,dockerfile" + checkovFramework(sel.CI) +
 				" --skip-download --compact --quiet" + soft,
 		})
 	}
@@ -623,12 +623,16 @@ func (o *OIDCSpec) placeholder() string {
 	return o.RepositoryPlaceholder
 }
 
-// checkovFramework is the Checkov framework for the CI system's own files.
+// checkovFramework is ",<framework>" for the CI system's own files, or ""
+// when Checkov has no rules for them (checkov_framework: none).
 func checkovFramework(m *Module) string {
-	if m.CheckovFramework == "" {
-		return "github_actions"
+	switch m.CheckovFramework {
+	case "":
+		return ",github_actions"
+	case "none":
+		return ""
 	}
-	return m.CheckovFramework
+	return "," + m.CheckovFramework
 }
 
 // termsOf fills a CI module's terms, defaulting to the GitHub Actions words.

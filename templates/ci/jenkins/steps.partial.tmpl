@@ -1,0 +1,90 @@
+[[- /* One step of a Jenkins stage, at indent 0; Jenkinsfile.tmpl indents it.
+     Called with (jkStep $root $stage $step). */ -]]
+[[- define "jkSh" -]]
+[[- /* sh step: label and script; .Body is the shell text. */ -]]
+sh(label: [[ groovy .Label ]], script: '''#!/bin/bash
+[[ groovyShell .Body ]]
+''')
+[[- end -]]
+
+[[- define "jkRunBody" -]]
+set -eo pipefail
+[[- if .Step.WithRole ]]
+. "$[[ .Root.Brand.VarPrefix ]]_AWS_ENV" # this stage's AWS session
+[[- end ]]
+[[- if .Step.Gate ]]
+# Gate: [[ .Step.Gate.Rule ]] -> [[ if .Step.Gate.Enforce ]]fail the [[ if .Stage.Environment ]]deploy[[ else ]]build[[ end ]][[ else ]]warn only[[ end ]]
+[[- end ]]
+[[ .Step.Run ]]
+[[- end -]]
+
+[[- define "jkStep" -]]
+[[- $root := .Root ]][[ $st := .Stage ]][[ $s := .Step ]][[ $vp := $root.Brand.VarPrefix ]]
+[[- $aws := runnerImage "aws" ]]
+[[- $awsEnv := "-e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN" ]]
+[[- if and (eq $s.Kind "checkout") $s.Skip ]]
+// [[ $s.Name ]]: checked out once when the CI stage starts.
+[[- else if eq $s.Kind "checkout" ]]
+// [[ $s.Name ]]: the revision this build is for.
+script { env.GIT_COMMIT = checkout(scm).GIT_COMMIT; env.[[ $vp ]]_COMMIT = env.GIT_COMMIT }
+[[- else if eq $s.Kind "setup-runtime" ]]
+[[- if eq $root.P.Runtime.Name "java" ]]
+[[ include "jkSh" (dict "Label" (printf "%s: the stage container (%s build image, pinned by digest)" $s.Name $root.P.Language.Title) "Body" "java -version\nmvn -v") ]]
+[[- else ]]
+[[ include "jkSh" (dict "Label" (printf "%s: the stage container (%s build image, pinned by digest)" $s.Name $root.P.Language.Title) "Body" "node --version\nnpm --version") ]]
+[[- end ]]
+[[- else if eq $s.Kind "cloud-login" ]]
+[[- $roleVar := index $s.With "role_var" ]][[ if $st.Environment ]][[ $roleVar = jkEnvVar $st.Environment $roleVar ]][[ end ]]
+// [[ $s.Name ]]: short-lived credentials from this build's id token (credential
+// [[ $st.Credential ]], OpenID Connect Provider plugin). The role only trusts
+// builds of [[ $root.P.DefaultBranch ]] of this job (see [[ $root.Brand.Dir ]]/aws-permissions.md). Later steps
+// of this stage read the session from a file only this stage keeps.
+withCredentials([string(credentialsId: [[ groovy $st.Credential ]], variable: '[[ $vp ]]_ID_TOKEN')]) {
+[[ indent 4 (include "jkSh" (dict "Label" $s.Name "Body" (printf "set -eo pipefail\ncreds=$(docker run --rm -e AWS_REGION -e %s_ID_TOKEN -e ROLE_ARN=\"$%s\" \\\n  -e SESSION=\"%s-$BUILD_NUMBER\" --entrypoint sh %s \\\n  -c 'aws sts assume-role-with-web-identity --role-arn \"$ROLE_ARN\" --role-session-name \"$SESSION\" --web-identity-token \"$%s_ID_TOKEN\" --duration-seconds 3600 --query \"Credentials.[AccessKeyId,SecretAccessKey,SessionToken]\" --output text')\nset -- $creds\nif [ \"$#\" -ne 3 ]; then echo \"AWS sign-in failed: check %s and the role's trust policy.\" >&2; exit 1; fi\numask 077\nprintf 'export AWS_ACCESS_KEY_ID=%%s AWS_SECRET_ACCESS_KEY=%%s AWS_SESSION_TOKEN=%%s\\n' \"$1\" \"$2\" \"$3\" > \"$%s_AWS_ENV\"" $vp $roleVar $root.Brand.Command $aws $vp $roleVar $vp))) ]]
+}
+[[- else if eq $s.Kind "registry-login" ]]
+[[- if eq (index $s.With "login") "ecr" ]]
+[[ include "jkSh" (dict "Label" $s.Name "Body" (printf "set -eo pipefail\n. \"$%s_AWS_ENV\"\n# The registry of the role's account.\naccount=$(docker run --rm %s \\\n  %s sts get-caller-identity --query Account --output text)\nregistry=\"$account.dkr.ecr.$AWS_REGION.amazonaws.com\"\ndocker run --rm %s \\\n  %s ecr get-login-password \\\n  | docker login --username AWS --password-stdin \"$registry\"\nprintf '%%s' \"$registry\" > \"$WORKSPACE_TMP/%s-registry\"" $vp $awsEnv $aws $awsEnv $aws $root.Brand.Command)) ]]
+script { env.[[ $vp ]]_REGISTRY = readFile("${env.WORKSPACE_TMP}/[[ $root.Brand.Command ]]-registry").trim() }
+[[- else ]]
+// Robot account: name in a global variable, token in the secret text
+// credential [[ jkCredential (index $s.With "password_secret") ]], bound to this step only.
+withCredentials([string(credentialsId: [[ groovy (jkCredential (index $s.With "password_secret")) ]], variable: 'REGISTRY_PASSWORD')]) {
+[[ indent 4 (include "jkSh" (dict "Label" $s.Name "Body" (printf "set -eo pipefail\nprintf '%%s' \"$REGISTRY_PASSWORD\" \\\n  | docker login --username \"$%s\" --password-stdin %s" (index $s.With "username_var") (or (and (index $s.With "host_var") (printf "\"$%s\"" (index $s.With "host_var"))) (shq (index $s.With "host")))))) ]]
+}
+[[- end ]]
+[[- else if eq $s.Kind "upload" ]]
+[[- if $s.Stash ]]
+stash name: [[ groovy $s.Artifact ]], includes: [[ groovy (join $s.Paths ",") ]] // [[ $s.Name ]]
+[[- end ]]
+[[- if $s.Archive ]]
+archiveArtifacts artifacts: [[ groovy (join $s.Paths ",") ]], fingerprint: true // [[ $s.Name ]]
+[[- end ]]
+[[- if not (or $s.Stash $s.Archive) ]]
+// [[ $s.Name ]]: the next stages share this workspace.
+[[- end ]]
+[[- else if eq $s.Kind "download" ]]
+[[- if $s.Trigger ]]
+// [[ $s.Name ]] (not in a build started by hand with a release image).
+script { if (!params.[[ jkInput "image" ]]?.trim()) { unstash [[ groovy $s.Artifact ]] } }
+[[- else if $s.Unstash ]]
+unstash [[ groovy $s.Artifact ]] // [[ $s.Name ]]
+[[- else ]]
+// [[ $s.Name ]]: already in this workspace.
+[[- end ]]
+[[- else if eq $s.Kind "run" ]]
+[[- if $s.Env ]]
+withEnv([
+[[- range $i, $e := $s.Env ]][[ if $i ]], [[ end ]][[ if $e.Var ]]"[[ $e.Name ]]=${env.[[ $e.Var ]] ?: ''}"[[ else ]][[ groovy (printf "%s=%s" $e.Name $e.Value) ]][[ end ]][[ end ]]]) {
+[[ indent 4 (include "jkSh" (dict "Label" $s.Name "Body" (include "jkRunBody" .))) ]]
+}
+[[- else ]]
+[[ include "jkSh" (dict "Label" $s.Name "Body" (include "jkRunBody" .)) ]]
+[[- end ]]
+[[- if $s.OutVar ]]
+script { env.[[ $s.OutVar ]] = readFile([[ groovy $s.Output ]]).trim() }
+[[- end ]]
+[[- else ]]
+[[- fail (printf "Jenkins: step kind %q" $s.Kind) ]]
+[[- end ]]
+[[- end -]]

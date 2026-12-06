@@ -2,15 +2,16 @@
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $gl := eq .P.CI.ID "gitlab-ci" -]]
 [[- $az := eq .P.CI.ID "azure-devops" -]]
+[[- $jk := eq .P.CI.ID "jenkins" -]]
 # Next steps for [[ .P.Project ]]
 
 [[ .Brand.Name ]] generated a [[ if .P.CD ]]CI pipeline that deploys to [[ .P.CD.First.Title ]] and a CD pipeline for [[ .P.CD.LaterTitles "and" ]][[ else ]]CI pipeline[[ end ]]. Nothing has been created in your cloud account yet.
 
-1. **Review the generated files**, especially [[ if $az ]]the pipeline (`.azure-pipelines/[[ .Brand.Command ]]-ci.yml`; create a pipeline from it under Pipelines → New pipeline → Existing Azure Pipelines YAML file)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else if $gl ]]the pipeline (`.gitlab/[[ .Brand.Command ]]-ci.yml`, included from `.gitlab-ci.yml`)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else ]]the workflow[[ if .P.CD ]]s, the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ if $gitops ]], the starter manifests in `[[ .P.CD.ManifestsDir ]]/` (yours from now on: [[ .Brand.Command ]] never overwrites them)[[ end ]][[ end ]][[ if .P.Identities ]] and `[[ .Brand.Dir ]]/aws-permissions.md`[[ end ]].
+1. **Review the generated files**, especially [[ if $jk ]]the pipeline (`.jenkins/[[ .Brand.Command ]].Jenkinsfile`)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else if $az ]]the pipeline (`.azure-pipelines/[[ .Brand.Command ]]-ci.yml`; create a pipeline from it under Pipelines → New pipeline → Existing Azure Pipelines YAML file)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else if $gl ]]the pipeline (`.gitlab/[[ .Brand.Command ]]-ci.yml`, included from `.gitlab-ci.yml`)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else ]]the workflow[[ if .P.CD ]]s, the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ if $gitops ]], the starter manifests in `[[ .P.CD.ManifestsDir ]]/` (yours from now on: [[ .Brand.Command ]] never overwrites them)[[ end ]][[ end ]][[ if .P.Identities ]] and `[[ .Brand.Dir ]]/aws-permissions.md`[[ end ]].
 [[- if .P.Identities ]]
 2. **Make sure the AWS resources exist.** [[ .Brand.Name ]] creates nothing in AWS: the IaC that owns your accounts provides [[ if .P.CD ]]the ECR repositories `[[ .P.Repository ]]-candidate` and `[[ .P.Repository ]]`, [[ if $gitops ]]the EKS clusters, a signature-verifying role for [[ .P.CD.LaterTitles "and" ]], [[ else ]]the ECS services and a deploy role per environment, [[ end ]][[ else if $ecr ]]the ECR repository `[[ .P.Repository ]]`, [[ end ]][[ if .Security.sign ]]the KMS signing key `[[ .Cloud.kms_key_alias ]]`, [[ end ]]and an IAM role that [[ .P.CI.Title ]] can assume with OIDC. `[[ .Brand.Dir ]]/aws-permissions.md` lists the exact trust and permission policies to give it.
 [[- if .RepoBlank ]]
-   The [[ .P.Terms.Platform ]] [[ if or $gl $az ]]project[[ else ]]repository[[ end ]] was left blank: fill in `[[ .RepoPlaceholder ]]` in the trust polic[[ if .P.CD ]]ies[[ else ]]y[[ end ]]. The role[[ if .P.CD ]]s[[ end ]] must trust only that [[ if or $gl $az ]]project[[ else ]]repository[[ end ]].
+   The [[ .P.Terms.Platform ]] [[ if $jk ]]job[[ else if or $gl $az ]]project[[ else ]]repository[[ end ]] was left blank: fill in `[[ .RepoPlaceholder ]]` in the trust polic[[ if .P.CD ]]ies[[ else ]]y[[ end ]]. The role[[ if .P.CD ]]s[[ end ]] must trust only that [[ if $jk ]]job[[ else if or $gl $az ]]project[[ else ]]repository[[ end ]].
 [[- end ]]
 [[- else ]]
 2. **No AWS access is needed** for this pipeline: it neither pushes to ECR nor signs with a KMS key.
@@ -78,6 +79,55 @@
 4. **Protect `[[ .P.DefaultBranch ]]`** (Repos → Branches → `[[ .P.DefaultBranch ]]` → Branch policies): require a minimum number of reviewers, a *Build validation* policy that runs this pipeline (this is how Azure Repos pull requests run it), and automatically included reviewers for `/.azure-pipelines/*` and `/[[ .Brand.Dir ]]/*`. For a GitHub repository, require the pipeline's check in a ruleset instead.
    **Pipeline settings** (Project settings → Pipelines → Settings): turn on *Limit job authorization scope to current project*, *Protect access to repositories in YAML pipelines* and *Disable creation of classic build and release pipelines*. Jobs run on [[ if .CI.pool ]]the `[[ .CI.pool ]]` agent pool, whose Linux agents need Docker[[ else ]]Microsoft-hosted `[[ .CI.vm_image ]]` agents (Docker preinstalled)[[ end ]]; tasks are pinned to a major version only (`AWSShellScript@1`), Azure DevOps cannot pin them further.
 5. **Keep pins current**: enable Renovate (Azure DevOps has no Dependabot) for Docker images, Azure Pipelines tasks and dependencies, so pinned versions and base-image digests get update pull requests; `[[ .Brand.Command ]] upgrade` brings new scanner pins.
+[[- else if $jk ]]
+3. **Set up Jenkins**:
+   **Plugins**: Pipeline, Pipeline: Multibranch with your Git host's branch source, Git, Credentials Binding, Docker Pipeline[[ if .P.Identities ]] and OpenID Connect Provider[[ end ]].
+   **Job**: a multibranch Pipeline job[[ if index .CI "repository" ]] `[[ index .CI "repository" ]]`[[ end ]] with *Script Path* `.jenkins/[[ .Brand.Command ]].Jenkinsfile`, discovering branches and pull requests. Leave shallow clone off: secret scanning reads the history. Agents labelled `[[ .CI.agent_label ]]` need Docker and bash.
+[[- if .P.Mirrors ]]
+   The build stage's image comes through the mirror too[[ if eq (index .Config "mirror" "login") "basic" ]], with the *Username with password* credential `[[ .Brand.Command ]]-mirror` (the mirror's robot account, pull only)[[ end ]].
+[[- end ]]
+[[- if .P.Identities ]]
+   **OpenID Connect**: AWS must reach the issuer `[[ .OIDC.Issuer ]]` over HTTPS (Manage Jenkins → Security → OpenID Connect shows it; use the external issuer option if Jenkins is not reachable from the internet). In this job's folder, so no other job can use them, create credentials of kind *OpenID Connect id token* with audience `[[ .OIDC.Audience ]]`:
+[[- if or .Security.sign (eq .P.RegistryLogin "ecr") ]]
+   - `[[ cloudConnection "" ]]`: for the CI role.
+[[- end ]]
+[[- if .P.CD ]]
+[[- range .P.CD.Environments ]]
+[[- if .Identity ]]
+   - `[[ cloudConnection .Name ]]`: for the [[ .Title ]] deploy role.
+[[- end ]]
+[[- end ]]
+[[- end ]]
+[[- end ]]
+[[- if .P.Variables ]]
+   **Variables** (Manage Jenkins → System → Global properties → Environment variables, or the folder's properties):
+[[- range .P.Variables ]]
+   - `[[ .Name ]]`: [[ .Description ]]
+[[- end ]]
+[[- end ]]
+[[- if .P.Secrets ]]
+   **Secret text credentials** in the job's folder. [[ .Brand.Name ]] never asks for or stores their values:
+[[- range .P.Secrets ]]
+   - `[[ jkCredential .Name ]]`: [[ .Description ]]
+[[- end ]]
+[[- else ]]
+   No secrets or access keys are needed.
+[[- end ]]
+[[- if .P.CD ]]
+   **Environments**: Jenkins has none, so each environment's settings are variables with its name in them, set like the ones above[[ if .P.CD.Environments ]], and an environment with approval waits for an input step that only its approvers may confirm: a group or comma-separated users named `[[ .Brand.Command ]]-<env>-approvers` (with Matrix or Role-based authorization)[[ end ]]:
+[[- range $e := .P.CD.Environments ]]
+   - `[[ .Name ]]` ([[ .Title ]], deployed by [[ .Pipeline ]])[[ if .Approval ]]: approvers `[[ $.Brand.Command ]]-[[ .Name ]]-approvers`[[ end ]].[[ if .Variables ]] Variables:[[ else ]] No variables.[[ end ]]
+[[- range .Variables ]]
+     - `[[ jkEnvVar $e.Name .Name ]]`: [[ .Description ]]
+[[- end ]]
+[[- end ]]
+   Builds of `[[ .P.DefaultBranch ]]` run one at a time, so a build waiting for an approval holds back the next one; approve or abort it.
+   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):
+   `docker run --rm -e AWS_REGION=[[ .Cloud.region ]] -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN [[ toolRef "cosign" ]] public-key --key awskms:///[[ .Cloud.kms_key_alias ]] > [[ .Brand.Dir ]]/cosign.pub`
+   Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
+[[- end ]]
+4. **Protect `[[ .P.DefaultBranch ]]`** in your Git host: require pull requests, the Jenkins build's status check, and review for `.jenkins/` and `[[ .Brand.Dir ]]/`. The cloud roles trust every build of `[[ .P.DefaultBranch ]]` of this job, so whoever can change the Jenkinsfile there can use them. In Jenkins, give *Run/Replay* to nobody (a replay runs a changed Jenkinsfile with the job's credentials) and *Build* on this job only to the people who may deploy or roll back.
+5. **Keep pins current**: enable Renovate (Jenkins has no Dependabot) for Docker images and dependencies, so pinned versions and base-image digests get update pull requests; `[[ .Brand.Command ]] upgrade` brings new scanner pins.
 [[- else if $gl ]]
 3. **Set [[ if eq (len .P.Variables) 1 ]]one CI/CD variable[[ else ]]these CI/CD variables[[ end ]]** (Settings → CI/CD → Variables; mark them *Protected*, so only protected branches get them[[ if eq (index .Config "mirror" "login") "basic" ]], except the mirror login `[[ .Brand.VarPrefix ]]_MIRROR_*`, which merge request pipelines need too[[ end ]]):
 [[- range .P.Variables ]]
@@ -155,7 +205,7 @@
    `--insecure-ignore-tlog` is expected: images are signed without a public transparency log so names stay private.
 [[- end ]]
 [[- if .P.CD ]]
-8. **Rolling back**: [[ if $az ]]run the pipeline on `[[ .P.DefaultBranch ]]` by hand (Pipelines → the pipeline → Run pipeline) with `releaseImage` set to[[ else if $gl ]]run a pipeline on `[[ .P.DefaultBranch ]]` by hand (Build → Pipelines → Run pipeline) with `[[ glInputVar "image" ]]` set to[[ else ]]run [[ .Brand.Name ]] CD by hand (Actions → [[ .Brand.Name ]] CD → Run workflow) with[[ end ]] an earlier release image `<registry>/[[ .P.Repository ]]@sha256:<digest>`. It goes through the same checks and approvals[[ if $gitops ]], with the manifests of `[[ .P.DefaultBranch ]]` as they are now[[ end ]].
+8. **Rolling back**: [[ if $jk ]]build `[[ .P.DefaultBranch ]]` with parameters (the job's `[[ .P.DefaultBranch ]]` branch → Build with Parameters) and set `[[ jkInput "image" ]]` to[[ else if $az ]]run the pipeline on `[[ .P.DefaultBranch ]]` by hand (Pipelines → the pipeline → Run pipeline) with `releaseImage` set to[[ else if $gl ]]run a pipeline on `[[ .P.DefaultBranch ]]` by hand (Build → Pipelines → Run pipeline) with `[[ glInputVar "image" ]]` set to[[ else ]]run [[ .Brand.Name ]] CD by hand (Actions → [[ .Brand.Name ]] CD → Run workflow) with[[ end ]] an earlier release image `<registry>/[[ .P.Repository ]]@sha256:<digest>`. It goes through the same checks and approvals[[ if $gitops ]], with the manifests of `[[ .P.DefaultBranch ]]` as they are now[[ end ]].
 [[- if $gitops ]]
 9. **Set up the clusters** as `[[ .Brand.Dir ]]/kubernetes-setup.md` describes: [[ .P.CD.GitOpsTitle ]] watching `[[ .P.CD.BranchPrefix ]]<env>`[[ if .P.CD.SyncStatus ]], commit status reporting (the deploy jobs wait for it)[[ end ]][[ if .P.CD.Locked ]], the deploy GitHub App and the ruleset that locks [[ .P.CD.LockedList "`%b`" "and" ]] to it (until both exist, those deploys fail)[[ else ]], a ruleset protecting the deploy branches[[ end ]], and signature enforcement in [[ .P.CD.LaterTitles "and" ]].
 [[- else ]]
