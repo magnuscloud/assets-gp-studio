@@ -1,17 +1,10 @@
-import { useState } from "react";
-import type { AvailableSection, Config, FeatureCard, Sample, SavedProject, Tip } from "./api";
-import About from "./About";
+import type { Config, Sample, SavedProject } from "./api";
+import { SecondaryCards } from "./Modules";
 
 interface Props {
   name: string; // product name, from the server (kept in one place)
-  available: AvailableSection[]; // modules in the template catalog
-  features: FeatureCard[]; // what pipelines get, from the template catalog
-  tips: Tip[]; // usage tips, from the template catalog
-  steps: Tip[]; // "How it works", from the template catalog
-  comingNext: string[]; // roadmap still to come, from the template catalog
   samples: Sample[]; // starter samples, from the template catalog
   onSample: (s: Sample) => void;
-  fill: Record<string, string>; // values for {placeholders} in steps
   projects: SavedProject[];
   defaults: Config | null;
   defaultsSummary: string;
@@ -26,6 +19,7 @@ interface Props {
   deleted?: { name: string; movedTo: string };
   onUndo: () => void;
   onClearDefaults: () => void;
+  onGuide: () => void;
 }
 
 const when = (iso?: string) => {
@@ -34,29 +28,30 @@ const when = (iso?: string) => {
   return isNaN(d.getTime()) || d.getFullYear() < 2000 ? "" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 };
 
-/** Start page: new project, saved projects, starting settings. */
-export default function Home({ name, available, features, tips, steps, fill, comingNext, samples, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults }: Props) {
-  // The guide starts folded; the user opens it when they want it.
-  const [aboutOpen, setAboutOpen] = useState(false);
+/**
+ * Start page. Generate is the primary module, so it leads: new pipeline,
+ * saved pipelines and starter samples. The secondary modules (Assess,
+ * Modernize, Migrate) follow in a smaller area. The guide is its own page.
+ */
+export default function Home({ name, samples, onSample, projects, defaults, defaultsSummary, canUseDefaults, where, folder, busy, onNew, onOpen, onCopy, onDelete, deleted, onUndo, onClearDefaults, onGuide }: Props) {
 
   return (
     <section className="home" aria-label="Start">
       <div className="home-hero">
         <div>
-          <p className="eyebrow">DevSecOps golden-path templates</p>
+          <p className="eyebrow">Generate · DevSecOps golden-path templates</p>
           <h2>Secure CI/CD pipelines, the same way for every team</h2>
           <p className="muted">
             {name} generates ready-to-review pipeline files with security built in: secret, code, dependency and image scans, quality
             gates, SBOM, image signing and least-privilege cloud access. Answer a few questions, one section at a time; every answer has a
-            secure default. Settings are saved in {where}.
+            secure default. Settings are saved in {where}.{" "}
+            <button className="link" onClick={onGuide}>How it works</button>
           </p>
         </div>
-        <button className="primary big" onClick={onNew} disabled={busy}>+ New project</button>
+        <button className="primary big" onClick={onNew} disabled={busy}>+ New pipeline</button>
       </div>
 
-      <About name={name} available={available} features={features} tips={tips} steps={steps} fill={fill} comingNext={comingNext} open={aboutOpen} onToggle={setAboutOpen} />
-
-      {canUseDefaults && (defaults || !aboutOpen) && (
+      {canUseDefaults && (
         <div className="defaults-note">
           {defaults ? (
             <>
@@ -74,7 +69,7 @@ export default function Home({ name, available, features, tips, steps, fill, com
       )}
 
       <div className="projects-head">
-        <h3>My projects{projects.length > 0 && <span className="muted"> ({projects.length})</span>}</h3>
+        <h3>My pipelines{projects.length > 0 && <span className="muted"> ({projects.length})</span>}</h3>
         <span className="muted small">Click a project to view and edit its settings. Changes are saved as you make them.</span>
       </div>
       {deleted && (
@@ -134,6 +129,8 @@ export default function Home({ name, available, features, tips, steps, fill, com
           </div>
         </div>
       )}
+
+      <SecondaryCards />
     </section>
   );
 }

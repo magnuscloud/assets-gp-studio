@@ -281,3 +281,24 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .sample p { margin: 0; line-height: 1.4; }
 .sample .sample-setup { font-size: 12px; color: var(--muted); }
 .sample button { align-self: flex-start; margin-top: auto; }
+
+/* Main navigation and modules (docs/design/ui-redesign.md). Generate is the
+   primary module: first tab, default, and set apart from the secondary ones. */
+.gnav { display: flex; gap: 4px; flex: none; }
+.gnav button { background: none; border: 0; color: #fff; opacity: .8; padding: 6px 12px; border-radius: 6px; }
+.gnav button.cur { background: rgba(255,255,255,.16); opacity: 1; font-weight: 600; }
+.modules { display: flex; align-items: flex-end; gap: 8px; padding: 10px 20px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.modules .home-link { align-self: center; margin-bottom: 6px; }
+.mtabs { display: flex; align-items: stretch; gap: 2px; }
+.mtab { border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: none; color: var(--muted); padding: 8px 16px; }
+.mtab.primary-mod { font-weight: 600; }
+.mtab.cur { background: var(--panel); border-color: var(--line); color: var(--ink); margin-bottom: -1px; }
+.mtab-sep { width: 1px; background: var(--line); margin: 8px 8px 10px; }
+.module-placeholder { max-width: 760px; }
+.module-placeholder p { line-height: 1.5; }
+.secondary { margin-top: 26px; }
+.secondary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
+.secondary-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fafbfc; }
+.secondary-card h4 { margin: 0 0 6px; }
+.secondary-card p { margin: 0 0 6px; line-height: 1.45; }
+@media (max-width: 960px) { .secondary-grid { grid-template-columns: 1fr; } }

@@ -100,7 +100,14 @@ link, and can write only inside the output folder. It uses port **8000**
 one (press Enter) or lets you type another; `--port 8080` picks one up front,
 `--port 0` any free port.
 
-- **Start page (My projects):** every project in the output folder, newest
+- **Layout:** Generate is the primary module. The top bar has **Pipelines**
+  (the start page) and **Guide** (what a golden path is, what you get, tips).
+  An open project has the tabs **Generate** (the wizard, first and default),
+  then **Assess**, **Modernize** and **Migrate**, which are secondary and not
+  built in the UI yet (Assess runs from the command line). Back, Forward and
+  reload work; the address names the open project. See
+  `docs/design/ui-redesign.md`.
+- **Start page (My pipelines):** every project in the output folder, newest
   first. Click one to open its overview and edit any section; changes are
   saved as you make them. **Copy to new** starts a project with the same
   settings, without the project name, repository and image name. **Delete**

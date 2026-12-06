@@ -1,6 +1,6 @@
 # Design: UI redesign for four modules
 
-Status: **proposal, 2026-12-06, revised the same day: the owner made Generate the primary module** (section 12). UI-0 (section 9) is being built; the rest is not. Wireframes are static HTML in [`ui-redesign/wireframes.html`](ui-redesign/wireframes.html) (open it in a browser; no scripts, no network, fake names only) with screenshots beside it. Section 10 lists the questions for the owner.
+Status: **proposal, 2026-12-06, revised the same day: the owner made Generate the primary module** (section 12). UI-0 (section 9) is built; the rest is not. Wireframes are static HTML in [`ui-redesign/wireframes.html`](ui-redesign/wireframes.html) (open it in a browser; no scripts, no network, fake names only) with screenshots beside it. Section 10 lists the questions for the owner.
 
 Related: SPEC.md section 6 (local UI and its security rules), [`assess.md`](assess.md) (Assess design; section 7 "UI" and section 8 "How findings feed Modernize").
 
@@ -174,3 +174,4 @@ Question 4 was answered by the owner (section 12). For the others the recommenda
 ## 12. Decisions
 
 - **2026-12-06 (owner): Generate is the primary module; Assess, Modernize and Migrate are secondary.** The first draft of this document made Assess the front door for repositories with a pipeline. Revised: Home leads with "+ New pipeline", samples and My pipelines; Generate is the first and default tab; the secondary modules sit in an *Already have a pipeline?* area on Home and in tabs after Generate. Wireframes updated.
+- **2026-12-06: UI-0 built.** Top bar with Pipelines and Guide; Home leads with + New pipeline, My pipelines and starter samples, then *Already have a pipeline?* (Assess, Modernize, Migrate cards); the guide moved from a fold on Home to its own page; an open project has module tabs Generate | Assess, Modernize, Migrate, where the secondary tabs describe the module (Assess gives its CLI command). Hash routes `#/`, `#/guide`, `#/p/<name>`, `#/new`: Back and Forward move between them (leaving a project saves, as the start-page link always did), and reload reopens a saved project. The wizard, its steps, autosave and apply are unchanged. Differences from section 9's plan: `ReviewApply` extraction waits for UI-4, when it gets a second user; wizard steps are not in the address yet; the top-level label is Pipelines (open question 7's recommendation); Settings appears with UI-3.
