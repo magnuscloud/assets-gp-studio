@@ -98,6 +98,9 @@ func TestTokenRequired(t *testing.T) {
 	if len(info.Features) == 0 || len(info.Tips) == 0 || len(info.Steps) == 0 || len(info.ComingNext) == 0 {
 		t.Fatal("info should list the catalog's feature cards, tips, steps and roadmap")
 	}
+	if info.Controls == nil || len(info.Controls.Controls) < 30 || len(info.Controls.Categories) == 0 || info.Controls.Levels[3] == "" {
+		t.Fatalf("info should carry the assess control catalogue for Settings, got %+v", info.Controls)
+	}
 	if len(s.Token()) != 64 {
 		t.Fatalf("token should be 32 random bytes, got %d hex chars", len(s.Token()))
 	}

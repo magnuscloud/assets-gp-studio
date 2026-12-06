@@ -105,7 +105,9 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
 - **Layout:** Generate is the primary module. The top bar has **Pipelines**
   (the start page), **Supported** (what this version supports and what comes
   next, by CI system, language, cloud, registry and deploy target, read from
-  the template catalog) and **Guide** (what a golden path is, what you get, tips).
+  the template catalog), **Settings** (starting settings, the Assess control
+  catalogue with filters, how client profiles and accepted risks work, privacy)
+  and **Guide** (what a golden path is, what you get, tips).
   An open project has the tabs **Generate** (the wizard, first and default),
   then **Assess**, **Modernize** and **Migrate**, which are secondary and not
   built in the UI yet (Assess runs from the command line). Back, Forward and

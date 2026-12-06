@@ -9,6 +9,7 @@ import CodeView from "./CodeView";
 import Home from "./Home";
 import About from "./About";
 import Supported from "./Supported";
+import Settings, { type SettingsSection } from "./Settings";
 import { ModulePlaceholder, ModuleTabs, type Module } from "./Modules";
 import Wordmark from "./Wordmark";
 import Review from "./Review";
@@ -17,8 +18,8 @@ import {
   fingerprint, pageSchema, pageUiSchema, problemsIn, prune, sectionsFor, selectionKey, SELECTORS, toErrorSchema, withDefaults, withoutProjectValues,
 } from "./settings";
 
-/** "home", "supported" and "guide" are top-level pages; the rest are the Generate steps of an open project. */
-type Page = "home" | "supported" | "guide";
+/** "home", "supported", "settings" and "guide" are top-level pages; the rest are the Generate steps of an open project. */
+type Page = "home" | "supported" | "settings" | "guide";
 type View = Page | "settings" | "architecture" | "files" | "apply";
 const STEPS: { view: View; label: string }[] = [
   { view: "settings", label: "Settings" },
@@ -30,15 +31,15 @@ const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 /**
  * Hash routes for the top-level pages, so Back, Forward and reload work:
- * #/ start page, #/supported, #/guide, #/p/<name> a saved project (opens on Generate),
+ * #/ start page, #/supported, #/settings, #/guide, #/p/<name> a saved project (opens on Generate),
  * #/new an unsaved one (reload goes to the start page).
  */
 const routeFor = (view: View, current: string) =>
-  view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
+  view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "settings" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
 const parseRoute = (hash: string): { to: Page } | { to: "project"; name: string } => {
   const m = hash.match(/^#\/p\/([^/]+)$/);
   if (m) return { to: "project", name: decodeURIComponent(m[1]) };
-  return { to: hash === "#/guide" ? "guide" : hash === "#/supported" ? "supported" : "home" };
+  return { to: hash === "#/guide" ? "guide" : hash === "#/supported" ? "supported" : hash === "#/settings" ? "settings" : "home" };
 };
 
 /** rjsf's default add/remove buttons use an icon font this page does not load; use text. */
@@ -58,6 +59,7 @@ export default function App() {
   const [token] = useState(() => initToken());
   const [view, setView] = useState<View>("home");
   const [module, setModule] = useState<Module>("generate");
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("starting");
   const [routeTick, setRouteTick] = useState(0); // re-syncs the address after a refused navigation
   const [routed, setRouted] = useState(false); // the address is read once at start, then kept in step
   const [page, setPage] = useState(0); // wizard page; pages.length is the Review page
@@ -116,15 +118,15 @@ export default function App() {
       await loadSchema(i.detection.suggested, true);
       await refreshHome();
       const r = parseRoute(window.location.hash);
-      if (r.to === "guide" || r.to === "supported") setView(r.to);
-      else if (r.to === "project") await openRoute.current(r.name);
+      if (r.to === "project") await openRoute.current(r.name);
+      else setView(r.to);
       setRouted(true);
     }).catch((e) => setError(errText(e)));
   }, [token, loadSchema, refreshHome]);
 
   const pages = useMemo(() => (schema ? sectionsFor(schema) : []), [schema]);
   const reviewPage = pages.length;
-  const inProject = view !== "home" && view !== "guide" && view !== "supported";
+  const inProject = view !== "home" && view !== "guide" && view !== "supported" && view !== "settings";
   const dirty = inProject && !!schema && baseline !== "" && fingerprint(schema, config) !== baseline;
 
   // Warn before closing the tab with unsaved settings.
@@ -497,8 +499,9 @@ export default function App() {
         {info?.tagline && <span className="tagline">{info.tagline}</span>}
         <span className="ver">v{info?.version} · templates {info?.template_set}</span>
         <nav className="gnav" aria-label="Main">
-          <button className={view !== "guide" && view !== "supported" ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view !== "guide" && view !== "supported" ? "page" : undefined}>Pipelines</button>
+          <button className={view === "home" || inProject ? "cur" : ""} onClick={() => (inProject ? goHome() : setView("home"))} aria-current={view === "home" || inProject ? "page" : undefined}>Pipelines</button>
           <button className={view === "supported" ? "cur" : ""} onClick={() => (inProject ? leaveTo("supported") : setView("supported"))} aria-current={view === "supported" ? "page" : undefined}>Supported</button>
+          <button className={view === "settings" ? "cur" : ""} onClick={() => (inProject ? leaveTo("settings") : setView("settings"))} aria-current={view === "settings" ? "page" : undefined}>Settings</button>
           <button className={view === "guide" ? "cur" : ""} onClick={() => (inProject ? goGuide() : setView("guide"))} aria-current={view === "guide" ? "page" : undefined}>Guide</button>
         </nav>
         {inProject && <span className="crumb">› {title}</span>}
@@ -525,6 +528,21 @@ export default function App() {
 
         {view === "supported" && (
           <Supported name={info?.name ?? "GP Studio"} templateSet={info?.template_set ?? ""} available={info?.available ?? []} comingNext={info?.coming_next ?? []} />
+        )}
+
+        {view === "settings" && (
+          <Settings
+            info={info}
+            section={settingsSection}
+            onSection={setSettingsSection}
+            canUseDefaults={canUseDefaults}
+            hasDefaults={!!defaults}
+            defaultsSummary={defaultsSummary}
+            defaultsWhere={BROWSER_EDITION ? "this browser" : `${d?.dir ?? ""}/gpstudio-defaults.yaml`}
+            busy={busy}
+            onClearDefaults={clearDefaults}
+            folder={BROWSER_EDITION ? "a ZIP download" : `${d?.dir ?? ""}${info?.per_project ? "/<project>" : ""}`}
+          />
         )}
 
         {view === "guide" && (

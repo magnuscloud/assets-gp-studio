@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/magnuscloud/assets-gp-studio/engine"
+	"github.com/magnuscloud/assets-gp-studio/engine/assess"
 	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 	"github.com/magnuscloud/assets-gp-studio/templates"
 )
@@ -80,8 +81,12 @@ func info(map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	controls, err := assess.LoadControlsInfo(cat.FS())
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
-		"name": brand.Name, "tagline": brand.Tagline, "version": brand.Version + " (browser)", "template_set": cat.TemplateSet, "available": available, "features": features, "tips": tips, "steps": steps, "coming_next": next, "samples": samples,
+		"name": brand.Name, "tagline": brand.Tagline, "version": brand.Version + " (browser)", "template_set": cat.TemplateSet, "available": available, "features": features, "tips": tips, "steps": steps, "coming_next": next, "samples": samples, "controls": controls,
 		"privacy": "Runs entirely in this browser tab. Nothing you type is sent anywhere. Use fake or approved data only.",
 		"detection": map[string]any{
 			"dir": "(browser: no repository folder)", "has_dockerfile": false, "existing_pipelines": []string{},

@@ -264,6 +264,10 @@ func (c *Catalog) Module(section, id string) (*Module, error) {
 	return m, nil
 }
 
+// FS returns the template files the catalog was loaded from, for readers of
+// other catalogue files kept beside it (such as assess/controls.yaml).
+func (c *Catalog) FS() fs.FS { return c.fsys }
+
 func (c *Catalog) readFile(name string) ([]byte, error) {
 	return fs.ReadFile(c.fsys, name)
 }

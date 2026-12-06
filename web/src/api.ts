@@ -45,9 +45,12 @@ export interface Detection {
 export interface AvailableSection { section: string; title: string; modules: { id: string; title: string }[] }
 export interface FeatureCard { title: string; items: { text: string; tool?: string; version?: string }[] }
 export interface Tip { title: string; text: string }
+/** The Assess control catalogue, for Settings > Control catalogue. */
+export interface Control { id: string; title: string; category: string; severity: string; level: number; evidence?: string; why: string; golden: string; fix: { kind: string; text: string }; refs?: string[] }
+export interface ControlsInfo { categories: { id: string; title: string }[]; controls: Control[]; weights: Record<string, number>; levels: Record<number, string> }
 /** A "Coming next" item; section is one of the Available sections (ci, language, cloud, registry, deploy). */
 export interface RoadmapItem { text: string; section: string }
-export interface Info { name: string; tagline?: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string; available?: AvailableSection[]; features?: FeatureCard[]; tips?: Tip[]; steps?: Tip[]; coming_next?: RoadmapItem[]; samples?: Sample[] }
+export interface Info { name: string; tagline?: string; version: string; template_set: string; detection: Detection; per_project?: boolean; privacy: string; available?: AvailableSection[]; features?: FeatureCard[]; tips?: Tip[]; steps?: Tip[]; coming_next?: RoadmapItem[]; samples?: Sample[]; controls?: ControlsInfo }
 
 /** A starter sample from the template catalog (fake data). */
 export interface Sample { id: string; title: string; text: string; summary: string; config: Config }

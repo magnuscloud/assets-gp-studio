@@ -324,3 +324,24 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .chip { display: inline-block; margin: 2px 6px 2px 0; padding: 3px 10px; border-radius: 12px; font-size: 13px; border: 1px solid var(--line); background: #fafbfc; }
 .chip.ok { background: var(--add); border-color: #bfe3cc; color: #0a4f39; }
 .chip.next { background: var(--cloud); border-color: #c9d8f5; color: #1e3a8a; }
+
+/* Settings */
+.settings-page { display: flex; gap: 20px; align-items: flex-start; }
+.settings-nav { flex: none; width: 210px; display: flex; flex-direction: column; gap: 2px; }
+.settings-nav button { text-align: left; border: 1px solid transparent; background: none; color: var(--muted); }
+.settings-nav button.cur { background: var(--panel); border-color: var(--line); color: var(--ink); font-weight: 600; }
+.settings-body { flex: 1; min-width: 0; }
+.settings-body .intro { margin: 2px 0 12px; }
+.controls-table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+.controls-table th, .controls-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.controls-table thead th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.controls-table tr.clickable { cursor: pointer; }
+.controls-table tr.clickable:hover { background: #fafbfc; }
+.control-more td { background: #fafbfc; }
+.control-more p { margin: 2px 0 6px; line-height: 1.45; }
+.sev { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: #eef0f3; color: var(--muted); }
+.sev-crit { background: var(--fail); color: #fff; }
+.sev-high { background: var(--fail-bg); color: var(--fail); }
+.sev-med { background: var(--warn-bg); color: var(--warn); }
+.yaml-example { background: #f3f4f6; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 12.5px; overflow-x: auto; }
+@media (max-width: 900px) { .settings-page { flex-direction: column; } .settings-nav { width: auto; flex-direction: row; flex-wrap: wrap; } }
