@@ -530,3 +530,7 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 
 - New setting `ci.renovate` (default on) for the three CI systems without Dependabot: a seed file `renovate.json5` (created once, then the team's) with weekly updates, minor and patch dependency updates grouped, and container images kept pinned by digest in one group. Azure DevOps turns on Renovate's opt-in `azure-pipelines` manager. With a mirror, image lookups are off, with a comment on adding `hostRules`. The team runs Renovate (hosted app or self-hosted); GP Studio does not.
 - Assess GP-MT-01 passes for every generated pipeline on every CI system; the test's platform-gap allowance is gone.
+
+### 2026-12-06: `gpstudio report` (milestone F, build order step 6)
+
+- New command `gpstudio report [project] [-d dir] [-c settings] [-o file] [--no-assess]`: a self-contained HTML page (no scripts, nothing loaded from the network) built by the engine (`Result.ReportHTML`) for reviewers: summary tiles, warnings, the text architecture (Mermaid source folded), quality gates, cloud identities with trust and permissions, environments with their settings, pipeline variables and secrets, artifacts, pinned images and generated files. Unless `--no-assess`, the CLI assesses the project folder and the page shows its level, score, gaps and the settings to confirm in the CI system. Release packaging and the update check wait on open question 4 (asked 2026-12-06).

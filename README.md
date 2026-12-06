@@ -68,6 +68,12 @@ every workflow actions not pinned by commit SHA, missing `permissions:` and
 `pull_request_target`. It exits with status 1 on errors (`--strict`: on
 warnings too) and prints JSON with `--json`, so it can run in CI.
 
+`gpstudio report <project name> -o report.html` writes one self-contained HTML
+page for the people who review a pipeline: its jobs, quality gates, cloud
+identities and what each may do, environments, settings to create, pinned
+images and generated files, with an Assess summary of the project folder
+(`--no-assess` leaves it out). The page loads nothing from the network.
+
 ### Assess a pipeline GP Studio did not generate
 
 ```bash
