@@ -28,7 +28,11 @@ func TestSuggestedSettingsGenerate(t *testing.T) {
 		"weakened-gates":  "",
 		"opaque-reusable": "",
 		"k8s-kubeconfig":  "kubernetes",
+		"gitlab-team":     "ecs", // staging on Kubernetes, production on ECS: ECS is checked first
+		"azure-team":      "",
+		"jenkins-team":    "kubernetes",
 	}
+	wantCI := map[string]string{"gitlab-team": "gitlab-ci", "azure-team": "azure-devops", "jenkins-team": "jenkins"}
 	for name, target := range want {
 		t.Run(name, func(t *testing.T) {
 			dir := filepath.Join("..", "testdata", "assess", name, "repo")
@@ -46,6 +50,9 @@ func TestSuggestedSettingsGenerate(t *testing.T) {
 			}
 			if got != target {
 				t.Errorf("deploy target %q, want %q (%v)", got, target, cfg)
+			}
+			if ci, _ := cfg["ci"].(map[string]any); ci["system"] != wantCI[name] && wantCI[name] != "" {
+				t.Errorf("ci.system %v, want %s", ci["system"], wantCI[name])
 			}
 			if _, err := cat.Generate(cfg); err != nil {
 				t.Fatalf("suggested settings do not generate: %v\n%v", err, cfg)

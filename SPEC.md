@@ -503,3 +503,10 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - **Settings:** CI variables `GPSTUDIO_SITE_BUCKET` and `GPSTUDIO_CLOUDFRONT_DISTRIBUTION`, set per deploy environment (the client's IaC owns both; GP Studio creates neither). Deploy roles may list, write and delete in the site bucket, create and read invalidations of the distribution, and read packages.
 - **Assess:** the `zip-package` tool pattern now matches only zips opened for writing, so a deploy script that reads a zip does not count as a build step.
 - Golden cases `gha-node-static-site`, `gl-pnpm-static-site`. **To verify on real accounts:** a site bucket behind CloudFront with origin access control.
+
+### 2026-12-06: Assess, phase 3 (GitLab, Azure Pipelines, Jenkins readers)
+
+- Readers `engine/assess/gitlab`, `azure`, `jenkins`; the controls are unchanged and learn each platform's equivalents (design `docs/design/assess.md` section 4). Tool recognition adds GitLab security templates and components, Azure tasks and Jenkins plugin steps.
+- Settings, not files: the job token's access (GitLab, Azure), service-connection kinds and exclusive locks (Azure), protected-environment approvals (GitLab, Azure). Jenkins approvals are `input` steps with a `submitter`, checked in the file.
+- Every generated case on every CI system assesses clean except the gaps its settings create and GP-MT-01 outside GitHub: **Generate gap:** no Renovate configuration for GitLab, Azure DevOps or Jenkins projects.
+- Fixtures `gitlab-team`, `azure-team`, `jenkins-team`. Not yet verified against large real-world pipelines; the Jenkins reader reads Groovy without running it (declarative structure, scripted stages best effort).

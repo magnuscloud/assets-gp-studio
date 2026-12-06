@@ -109,6 +109,7 @@ var allowedGaps = map[string][]string{
 	"gl-node-ecs-custom":          {"GP-QG-01"},                                                 // mode warn
 	"az-node-ecs-custom":          {"GP-QG-01"},                                                 // mode warn
 	"jk-node-ecs-custom":          {"GP-QG-01"},                                                 // mode warn
+	"jk-go-ec2":                   {"GP-DP-02"},                                                 // qa deploys without approval (Jenkins approvals are in the file)
 }
 
 // platformGaps are gaps every generated case of a CI system has: GP Studio
@@ -130,11 +131,6 @@ func TestGeneratedPipelinesAssessClean(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			cat, ts := load(t)
 			r, err := assess.Assess(dir, cat, ts, assess.Options{})
-			if err != nil && strings.Contains(err.Error(), "no pipeline files") {
-				// Generated for a platform that has no Assess reader yet
-				// (GitLab CI and the rest of milestone C: phase 3).
-				t.Skipf("no Assess reader for this case's platform yet: %v", err)
-			}
 			if err != nil {
 				t.Fatal(err)
 			}

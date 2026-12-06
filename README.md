@@ -73,7 +73,8 @@ warnings too) and prints JSON with `--json`, so it can run in CI.
 gpstudio assess --dir ../orders-api
 ```
 
-`assess` reads an existing repository's pipelines (GitHub Actions today) and
+`assess` reads an existing repository's pipelines (GitHub Actions, GitLab CI,
+Azure Pipelines and Jenkinsfiles) and
 reports, control by control, how far they are from the golden path: 35
 controls in eight groups (pipeline integrity, credentials, code security,
 quality gates, container, supply chain, deploy, maintenance). Each control is

@@ -624,3 +624,22 @@ tools:
     match:
       - action: task:dependency-check-build-task
         roles: [sca]
+
+  # ---- Jenkins plugin steps ----
+  - id: dependency-check-jenkins
+    title: OWASP Dependency-Check
+    gate: { mode: flag, fail: ['--failOnCVSS'] }
+    match:
+      - action: jenkins:dependencyCheck
+        roles: [sca]
+  - id: snyk-jenkins
+    title: Snyk
+    gate: { mode: default, soft: ['failOnIssues\s*:\s*false'] }
+    match:
+      - action: jenkins:snykSecurity
+        roles: [sca]
+  - id: kubernetes-deploy-jenkins
+    title: Kubernetes deploy
+    match:
+      - action: jenkins:kubernetesDeploy
+        roles: [deploy]
