@@ -75,7 +75,17 @@ function Details({ pipeline: p, selected }: { pipeline: Pipeline; selected: stri
   </>);
 }
 
-export default function Architecture({ pipeline, text }: { pipeline: Pipeline; text: string }) {
+/** Saves the engine's draw.io file; the browser builds nothing itself. */
+function downloadDrawio(xml: string, project: string) {
+  const url = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${project.replace(/[^A-Za-z0-9._-]+/g, "-")}-architecture.drawio`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export default function Architecture({ pipeline, text, drawio }: { pipeline: Pipeline; text: string; drawio?: string }) {
   const [showText, setShowText] = useState(false);
   const p = useMemo(() => normalize(pipeline), [pipeline]);
   const [selected, setSelected] = useState<string | null>(p.Jobs.find((j) => j.Identity) ? "job:" + p.Jobs.find((j) => j.Identity)!.ID : p.Jobs[0] ? "job:" + p.Jobs[0].ID : null);
@@ -94,7 +104,10 @@ export default function Architecture({ pipeline, text }: { pipeline: Pipeline; t
               : <>The pipeline it generates does not use {cloudName(p)} either.</>}
           </p>
         </div>
-        <button className="link" onClick={() => setShowText(!showText)}>{showText ? "Show diagram" : "Show as text (same as CLI)"}</button>
+        <div className="arch-actions">
+          <button className="link" onClick={() => setShowText(!showText)}>{showText ? "Show diagram" : "Show as text (same as CLI)"}</button>
+          {drawio && <button className="link" onClick={() => downloadDrawio(drawio, p.Project)} title="For draw.io (diagrams.net) or Confluence; not written to your repository">Download .drawio</button>}
+        </div>
       </div>
 
       {showText ? (

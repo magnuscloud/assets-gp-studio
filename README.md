@@ -121,7 +121,8 @@ appear as `/C:/Users/...`; that is the same folder.
 `init` also saves `gpstudio.yaml` in the output folder, so the project
 appears in the UI. `init` shows the pipeline architecture first, then the file tree and a diff,
 and writes only after you confirm (or with `--yes`). `--arch-out arch.md`
-saves the architecture as a Mermaid diagram.
+saves the architecture as a Mermaid diagram, and `--arch-out arch.drawio` as a draw.io
+file (also a download button on the UI's Architecture step).
 
 ## What a generated pipeline does
 

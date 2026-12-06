@@ -61,7 +61,7 @@ func TestGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			r := generate(t, string(cfg))
-			want := map[string][]byte{"architecture.txt": []byte(r.ArchitectureText())}
+			want := map[string][]byte{"architecture.txt": []byte(r.ArchitectureText()), "architecture.drawio": []byte(r.Pipeline.ArchitectureDrawio())}
 			for _, f := range r.Files {
 				want[filepath.ToSlash(filepath.Join("files", f.Path))] = f.Content
 			}

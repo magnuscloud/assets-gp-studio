@@ -325,6 +325,7 @@ type previewResponse struct {
 	OK           bool             `json:"ok"`
 	Problems     []engine.Problem `json:"problems,omitempty"`
 	Architecture string           `json:"architecture,omitempty"`
+	Drawio       string           `json:"drawio,omitempty"` // the architecture as a draw.io file
 	Pipeline     *engine.Pipeline `json:"pipeline,omitempty"`
 	Dir          string           `json:"dir,omitempty"` // folder the files would be written to
 	Files        []fileView       `json:"files,omitempty"`
@@ -373,7 +374,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	out := previewResponse{OK: true, Architecture: res.ArchitectureText(), Pipeline: res.Pipeline, Dir: dir, Notes: engine.LegacyNotes(dir)}
+	out := previewResponse{OK: true, Architecture: res.ArchitectureText(), Drawio: res.Pipeline.ArchitectureDrawio(), Pipeline: res.Pipeline, Dir: dir, Notes: engine.LegacyNotes(dir)}
 	for i, c := range changes {
 		out.Files = append(out.Files, fileView{Path: c.Path, Status: c.Status, Seed: files[i].Seed, Content: string(files[i].Content), Diff: c.Diff})
 	}

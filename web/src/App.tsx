@@ -554,7 +554,7 @@ export default function App() {
 
         {view === "architecture" && preview?.pipeline && (
           <>
-            <Architecture pipeline={preview.pipeline} text={preview.architecture ?? ""} />
+            <Architecture pipeline={preview.pipeline} text={preview.architecture ?? ""} drawio={preview.drawio} />
             <div className="actions">
               <button onClick={() => setView("settings")}>Back to settings</button>
               <button className="primary" onClick={() => { setApproved(true); setView("files"); }}>Confirm architecture</button>

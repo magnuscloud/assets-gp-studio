@@ -142,7 +142,7 @@ func preview(req map[string]any) (any, error) {
 	for _, f := range files {
 		views = append(views, fileView{Path: f.Path, Status: engine.Create, Seed: f.Seed, Content: string(f.Content)})
 	}
-	return map[string]any{"ok": true, "architecture": res.ArchitectureText(), "pipeline": res.Pipeline, "files": views}, nil
+	return map[string]any{"ok": true, "architecture": res.ArchitectureText(), "drawio": res.Pipeline.ArchitectureDrawio(), "pipeline": res.Pipeline, "files": views}, nil
 }
 
 // zipFiles returns the generated files as a base64 ZIP, laid out as they

@@ -69,7 +69,7 @@ func newInit() *cobra.Command {
 	f.StringVarP(&o.dir, "dir", "d", "", "output directory to write into, created if missing (default "+brand.OutputDir+"/<project name>)")
 	f.BoolVar(&o.dryRun, "dry-run", false, "show architecture, file tree and diff; write nothing")
 	f.BoolVarP(&o.yes, "yes", "y", false, "do not ask for confirmation (non-interactive)")
-	f.StringVar(&o.archOut, "arch-out", "", "also write the architecture view to this file (.md = Mermaid, otherwise text)")
+	f.StringVar(&o.archOut, "arch-out", "", "also write the architecture view to this file (.md = Mermaid, .drawio = draw.io, otherwise text)")
 	return cmd
 }
 
@@ -155,6 +155,9 @@ func runInit(cmd *cobra.Command, o *initOpts) error {
 
 func writeArch(res *engine.Result, path string) error {
 	content := []byte(res.ArchitectureText())
+	if strings.EqualFold(filepath.Ext(path), ".drawio") {
+		content = []byte(res.Pipeline.ArchitectureDrawio())
+	}
 	if strings.EqualFold(filepath.Ext(path), ".md") {
 		for _, f := range res.Files {
 			if f.Path == brand.Dir+"/architecture.md" {

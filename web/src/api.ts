@@ -77,7 +77,7 @@ export interface Pipeline {
 }
 
 export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep"; seed: boolean; content: string; diff?: string }
-export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; pipeline?: Pipeline; dir?: string; files?: FileView[]; notes?: string[] }
+export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; drawio?: string; pipeline?: Pipeline; dir?: string; files?: FileView[]; notes?: string[] }
 export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; dir: string }
 export interface SavedProject { name: string; dir: string; summary?: string; updated?: string; no_settings?: boolean }
 /** ok=false: nothing saved, problems say why. ok=true: saved; problems must still be fixed before generating. */
