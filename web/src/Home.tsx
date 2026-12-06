@@ -76,6 +76,14 @@ function Start({ name, repos, projects, samples, onPage, onGuide, where }: Props
     modernize: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"} · ${projects.length} pipeline${projects.length === 1 ? "" : "s"}`,
     migrate: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"} · ${projects.length} pipeline${projects.length === 1 ? "" : "s"}`,
   };
+  const card = (m: (typeof MODULES)[number]) => (
+    <button key={m.id} className={`module-card mc-${m.id}`} role="listitem" onClick={() => onPage(m.id)} aria-label={`Open ${m.title}`}>
+      <span className="mc-title">{m.title}</span>
+      <span className="mc-purpose">{m.purpose}</span>
+      <span className="mc-count muted small">{count[m.id]}</span>
+      <span className="mc-open">Open {m.title} →</span>
+    </button>
+  );
   return (
     <section className="home" aria-label="Start">
       <div className="home-intro">
@@ -86,16 +94,13 @@ function Start({ name, repos, projects, samples, onPage, onGuide, where }: Props
           <button className="link" onClick={onGuide}>How it works</button>
         </p>
       </div>
-      <div className="module-cards" role="list">
-        {MODULES.map((m, i) => (
-          <button key={m.id} className={`module-card mc-${m.id}`} role="listitem" onClick={() => onPage(m.id)} aria-label={`Open ${m.title}`}>
-            <span className="mc-step">{i + 1}</span>
-            <span className="mc-title">{m.title}</span>
-            <span className="mc-purpose">{m.purpose}</span>
-            <span className="mc-count muted small">{count[m.id]}</span>
-            <span className="mc-open">Open {m.title} →</span>
-          </button>
-        ))}
+      {/* Two groups: a new pipeline (Generate) and existing pipelines (Assess,
+          Modernize, Migrate). One four-column grid, so every card is the same size. */}
+      <div className="module-cards grouped">
+        <div className="mg-head mg-new"><h3>New pipeline</h3><span className="muted small">Start from the golden path</span></div>
+        <div className="mg-head mg-existing"><h3>Existing pipelines</h3><span className="muted small">Check, fix or move a pipeline you already have</span></div>
+        <div className="mg-cards mg-new" role="list" aria-label="New pipeline">{MODULES.filter((m) => m.id === "generate").map(card)}</div>
+        <div className="mg-cards mg-existing" role="list" aria-label="Existing pipelines">{MODULES.filter((m) => m.id !== "generate").map(card)}</div>
       </div>
       <p className="muted small mc-flow">Assess finds the gaps · Modernize fixes them in place · Migrate moves to another CI system · Generate starts new pipelines on the golden path. Settings are saved in {where}.</p>
     </section>

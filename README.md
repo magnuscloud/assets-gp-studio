@@ -149,7 +149,8 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
 `--port 0` any free port.
 
 - **Layout:** four equally important modules. The start page shows a card
-  for each (Generate, Assess, Modernize, Migrate); each opens the module's own
+  for each, grouped as **New pipeline** (Generate) and **Existing pipelines**
+  (Assess, Modernize, Migrate); each opens the module's own
   page (`#/generate`, `#/assess`, `#/modernize`, `#/migrate`). **Generate**
   lists your pipelines with CI system, language, cloud, deploy target,
   template set (and whether an update is available) and files edited by hand,

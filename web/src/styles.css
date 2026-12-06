@@ -420,3 +420,19 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .mp-table td { vertical-align: middle; }
 .mp-table .res + .res { margin-left: 4px; }
 .chip { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin: 1px 4px 1px 0; background: #fafbfc; }
+
+/* Home: "New pipeline" (Generate) and "Existing pipelines" (Assess, Modernize,
+   Migrate). The cards sit directly in the four-column grid, so all are one size. */
+.module-cards.grouped { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 10px; margin-top: 18px; }
+.mg-cards { display: contents; }
+.mg-head { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; padding-bottom: 6px; border-bottom: 3px solid var(--line); }
+.mg-head h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--navy); }
+.mg-head.mg-new { grid-column: 1; border-bottom-color: #0b6e4f; }
+.mg-head.mg-existing { grid-column: 2 / span 3; border-bottom-color: var(--navy); }
+@media (max-width: 1100px) {
+  .module-cards.grouped { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mg-head.mg-new, .mg-head.mg-existing { grid-column: 1 / -1; }
+  .mg-head.mg-existing { order: 2; } .mg-cards.mg-existing > * { order: 3; }
+  .mg-cards.mg-new > * { grid-column: 1; }
+}
+@media (max-width: 760px) { .module-cards.grouped { grid-template-columns: minmax(0, 1fr); } }
