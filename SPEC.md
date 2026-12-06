@@ -563,6 +563,12 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Assess learns Azure federated logins (the token request, `--username "$AZURE_CLIENT_ID"`, identities exported to later steps).
 - Azure is refused with GitLab CI, Azure DevOps and Jenkins, and for other deploy targets, until they are built. Golden cases `gha-go-aks-argocd`, `gha-java-azure-acr`. **To verify on a real tenant:** Cosign reading the federated token for Key Vault, and ACR ABAC conditions.
 
+### 2026-12-06: Azure on Azure DevOps (template set 0.28.0); Azure on every CI system
+
+- Azure (ACR, Key Vault signing, AKS GitOps, Container Apps) now works with Azure Pipelines, so on all four CI systems. Each identity is an *Azure Resource Manager* service connection with workload identity federation (`gpstudio-azure-ci`, `gpstudio-azure-deploy-<env>`), with branch control and, for approved environments, approvals, as for AWS. Every step that needs Azure is an `AzureCLI@2` task naming the connection with `addSpnToEnvironment: true`; it writes the task's `idToken` to a file under the agent's temp folder and exports `AZURE_CLIENT_ID`/`AZURE_TENANT_ID`/`AZURE_FEDERATED_TOKEN_FILE` for the pinned tool containers. Each task gets a fresh token, so no renewal step. No client ID or tenant variables.
+- Subjects are `sc://<organization>/<project>/<connection>` (the Azure DevOps module's subjects now use `{{cloud.provider}}`). `AzureCLI@2` needs the Azure CLI on the agent (Microsoft-hosted agents have it).
+- `azure-permissions.md` names the right place for each value on every CI system (service connection, CI/CD variable, global variable, environment). Golden cases `az-java-container-apps`, `az-go-aks-flux`. **To verify on a real organization:** `idToken` from `addSpnToEnvironment` on a workload identity federation connection.
+
 ### 2026-12-06: Azure on Jenkins (template set 0.27.0)
 
 - Azure (ACR, Key Vault signing, AKS GitOps, Container Apps) now works with Jenkins. Each identity has an *OpenID Connect id token* credential (`gpstudio-azure-ci`, `gpstudio-azure-deploy-<env>`, audience `api://AzureADTokenExchange`); the login step writes the token to a file under the stage's `$HOME` and the identity to `$GPSTUDIO_AZURE_ENV`, which later steps of the stage source (like `$GPSTUDIO_AWS_ENV` for AWS). The token is re-bound before signing. Client IDs are global variables (`GPSTUDIO_AZURE_CI_CLIENT_ID`, `GPSTUDIO_<ENV>_AZURE_CLIENT_ID`).

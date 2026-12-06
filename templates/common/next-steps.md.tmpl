@@ -41,16 +41,18 @@
 [[- if $az ]]
 3. **Set up Azure DevOps** (the settings below are per project; *Project settings* unless named otherwise):
 [[- if .P.Identities ]]
+[[- if .P.Azure ]]
+   **Azure Resource Manager service connections**: create one per managed identity, type *Azure Resource Manager* with *Workload identity federation* (manual), the identity's client ID, the tenant and the subscription that holds its resources; no secret. Under each connection's *Security*, allow this pipeline only, not all pipelines, and under *Approvals and checks* add *Branch control* allowing `refs/heads/[[ .P.DefaultBranch ]]` only, with *Verify branch protection* on. Azure DevOps shows each connection's issuer and subject; they must match `[[ .Brand.Dir ]]/azure-permissions.md`:
+[[- else ]]
    **AWS service connections**: install the *AWS Toolkit for Azure DevOps* extension (1.15 or later), then create one *AWS* service connection per role with *Use OIDC* and the role ARN, no access keys. Under each connection's *Security*, allow this pipeline only, not all pipelines, and under *Approvals and checks* add *Branch control* allowing `refs/heads/[[ .P.DefaultBranch ]]` only, with *Verify branch protection* on:
-[[- if .Security.sign ]]
-   - `[[ cloudConnection "" ]]`: the CI role.
-[[- else if eq .P.RegistryLogin "ecr" ]]
-   - `[[ cloudConnection "" ]]`: the CI role.
+[[- end ]]
+[[- if or .Security.sign (eq .P.RegistryLogin "ecr") (eq .P.RegistryLogin "acr") ]]
+   - `[[ cloudConnection "" ]]`: the CI [[ if .P.Azure ]]managed identity[[ else ]]role[[ end ]].
 [[- end ]]
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
 [[- if .Identity ]]
-   - `[[ cloudConnection .Name ]]`: the [[ .Title ]] deploy role[[ if .Approval ]]. Also add an *Approvals* check with the same approvers as the `[[ .Name ]]` environment, so the role is usable only after they approve[[ end ]].
+   - `[[ cloudConnection .Name ]]`: the [[ .Title ]] deploy [[ if $.P.Azure ]]managed identity[[ else ]]role[[ end ]][[ if .Approval ]]. Also add an *Approvals* check with the same approvers as the `[[ .Name ]]` environment, so the [[ if $.P.Azure ]]identity[[ else ]]role[[ end ]] is usable only after they approve[[ end ]].
 [[- end ]]
 [[- end ]]
 [[- end ]]
@@ -82,7 +84,7 @@
    Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
 [[- end ]]
 4. **Protect `[[ .P.DefaultBranch ]]`** (Repos → Branches → `[[ .P.DefaultBranch ]]` → Branch policies): require a minimum number of reviewers, a *Build validation* policy that runs this pipeline (this is how Azure Repos pull requests run it), and automatically included reviewers for `/.azure-pipelines/*` and `/[[ .Brand.Dir ]]/*`. For a GitHub repository, require the pipeline's check in a ruleset instead.
-   **Pipeline settings** (Project settings → Pipelines → Settings): turn on *Limit job authorization scope to current project*, *Protect access to repositories in YAML pipelines* and *Disable creation of classic build and release pipelines*. Jobs run on [[ if .CI.pool ]]the `[[ .CI.pool ]]` agent pool, whose Linux agents need Docker[[ else ]]Microsoft-hosted `[[ .CI.vm_image ]]` agents (Docker preinstalled)[[ end ]]; tasks are pinned to a major version only (`AWSShellScript@1`), Azure DevOps cannot pin them further.
+   **Pipeline settings** (Project settings → Pipelines → Settings): turn on *Limit job authorization scope to current project*, *Protect access to repositories in YAML pipelines* and *Disable creation of classic build and release pipelines*. Jobs run on [[ if .CI.pool ]]the `[[ .CI.pool ]]` agent pool, whose Linux agents need Docker[[ else ]]Microsoft-hosted `[[ .CI.vm_image ]]` agents (Docker preinstalled)[[ end ]]; tasks are pinned to a major version only (`[[ if .P.Azure ]]AzureCLI@2[[ else ]]AWSShellScript@1[[ end ]]`), Azure DevOps cannot pin them further.
 5. **Keep pins current**: enable Renovate (Azure DevOps has no Dependabot) for Docker images, Azure Pipelines tasks and dependencies, so pinned versions and base-image digests get update pull requests; `[[ .Brand.Command ]] upgrade` brings new scanner pins.
 [[- else if $jk ]]
 3. **Set up Jenkins**:

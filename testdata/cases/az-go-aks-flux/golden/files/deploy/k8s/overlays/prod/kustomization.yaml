@@ -1,0 +1,11 @@
+# PROD overlay, created once by GP Studio; yours to change.
+# The deploy job pins the image here by digest in its own checkout, renders
+# this overlay and commits the result to gpstudio-deploy/prod. Nothing is committed
+# back to this folder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+replicas:
+  - name: routing-service
+    count: 2

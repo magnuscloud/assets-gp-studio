@@ -15,7 +15,10 @@ leaves your machine.
 > Node.js with npm, pnpm or Yarn, Java with Gradle and .NET builds on all four CI systems, and AWS Lambda and Amazon
 > EC2 deploys (signed zip packages in S3; EC2 in place through SSM Run Command;
 > Lambda also from container images; EC2 Auto Scaling from AMIs baked in CI),
-> plus static sites on S3 and CloudFront.
+> plus static sites on S3 and CloudFront. Milestone E (in progress): Microsoft
+> Azure on all four CI systems (Azure Container Registry, Key Vault signing,
+> managed identities with federated credentials; CD to AKS with GitOps and to
+> Azure Container Apps).
 
 ## Download a release
 

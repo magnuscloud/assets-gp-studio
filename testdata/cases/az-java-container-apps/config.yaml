@@ -1,0 +1,20 @@
+# Java service on Azure DevOps, published to Azure Container Registry, signed
+# with a Key Vault key, deployed to Azure Container Apps.
+# Fake example data only: no real organisation, tenant or project.
+project:
+  name: invoices-api
+ci:
+  system: azure-devops
+  repository: example-org/invoices
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000aa
+language:
+  id: java-maven
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+registry:
+  type: acr
+  name: exampleapps
+deploy:
+  target: container-apps

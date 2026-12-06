@@ -5,9 +5,12 @@
 [[- end -]]
 
 [[- define "azShell" -]]
-[[- /* A shell step: in an AWSShellScript task after the job's cloud login, else bash. */ -]]
+[[- /* A shell step: in an AWSShellScript (AWS) or AzureCLI (Azure) task after the job's cloud login, else bash. */ -]]
 [[- $root := .Root ]][[ $st := .Stage ]][[ $s := .Step ]]
-[[- if $s.WithRole ]]
+[[- if and $s.WithRole $root.P.Azure ]]
+- task: AzureCLI@2
+  displayName: [[ quote $s.Step.Name ]]
+[[- else if $s.WithRole ]]
 - task: AWSShellScript@1
   displayName: [[ quote $s.Step.Name ]]
 [[- else ]]
@@ -27,7 +30,15 @@
     [[ .Name ]]: [[ template "azEnv" . ]]
 [[- end ]]
 [[- end ]]
-[[- if $s.WithRole ]]
+[[- if and $s.WithRole $root.P.Azure ]]
+  inputs:
+    azureSubscription: [[ $st.Connection ]]
+    addSpnToEnvironment: true # the connection's federated token, for this task only
+    scriptType: bash
+    scriptLocation: inlineScript
+    inlineScript: |
+[[ indent 6 (include "azBody" .) ]]
+[[- else if $s.WithRole ]]
   inputs:
     awsCredentials: [[ $st.Connection ]]
     regionName: [[ $st.Region ]]
@@ -37,9 +48,21 @@
 [[- end ]]
 [[- end -]]
 
+[[- define "azAzureToken" -]]
+[[- /* AzureCLI task: hand the connection's identity and federated token to the tool containers. */ -]]
+# The service connection's identity and federated token (workload identity
+# federation, audience api://AzureADTokenExchange), for the tool containers.
+mkdir -p "$AGENT_TEMPDIRECTORY/azure"
+( umask 077; printf '%s' "$idToken" > "$AGENT_TEMPDIRECTORY/azure/token" )
+export AZURE_CLIENT_ID="$servicePrincipalId" AZURE_TENANT_ID="$tenantId" AZURE_FEDERATED_TOKEN_FILE="$AGENT_TEMPDIRECTORY/azure/token"
+[[- end -]]
+
 [[- define "azBody" -]]
 [[- /* The body of a shell step: strict mode, the step, its output. */ -]]
 set -eo pipefail
+[[- if and .Step.WithRole .Root.P.Azure ]]
+[[ include "azAzureToken" . ]]
+[[- end ]]
 [[- if .Step.Gate ]]
 # Gate: [[ .Step.Gate.Rule ]] -> [[ if .Step.Gate.Enforce ]]fail the [[ if .Stage.Environment ]]deploy[[ else ]]build[[ end ]][[ else ]]warn only[[ end ]]
 [[- end ]]
@@ -71,6 +94,22 @@ echo "##vso[task.setvariable variable=[[ .Step.OutputName ]];isOutput=true]$(cat
     [[ . ]]
 [[- end ]]
   displayName: [[ quote (printf "%s: the job container (%s build image, pinned by digest)" $s.Step.Name $root.P.Language.Title) ]]
+[[- else if and (eq $s.Kind "cloud-login") (eq (index $s.Step.With "cloud") "azure") (index $s.Step.With "refresh") ]]
+[[- /* Each AzureCLI task gets a fresh token from its connection: nothing to renew. */ -]]
+[[- else if and (eq $s.Kind "cloud-login") (eq (index $s.Step.With "cloud") "azure") ]]
+- task: AzureCLI@2
+  displayName: [[ quote $s.Step.Name ]]
+  # The Azure Resource Manager service connection [[ $st.Connection ]] (workload
+  # identity federation with the managed identity, no secret). Its checks (branch
+  # control: [[ $root.P.DefaultBranch ]] only[[ if $st.Environment ]], plus the environment's approvals if it has any[[ end ]]) decide which
+  # runs may use it. Every task after this one that needs Azure names it too.
+  inputs:
+    azureSubscription: [[ $st.Connection ]]
+    scriptType: bash
+    scriptLocation: inlineScript
+    inlineScript: |
+      set -eo pipefail
+      az account show --query user.name --output tsv
 [[- else if eq $s.Kind "cloud-login" ]]
 - task: AWSShellScript@1
   displayName: [[ quote $s.Step.Name ]]
@@ -86,6 +125,8 @@ echo "##vso[task.setvariable variable=[[ .Step.OutputName ]];isOutput=true]$(cat
       set -eo pipefail
       docker run --rm [[ $awsEnv ]] \
         [[ $aws ]] sts get-caller-identity --query Arn --output text
+[[- else if and (eq $s.Kind "registry-login") (eq (index $s.With "login") "acr") ]]
+[[ include "azShell" . ]]
 [[- else if eq $s.Kind "registry-login" ]]
 [[- if eq (index $s.With "login") "ecr" ]]
 - task: AWSShellScript@1

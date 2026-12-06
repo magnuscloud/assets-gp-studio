@@ -1,15 +1,15 @@
 {
   "config_sha256": "3902ee112583dc52b4bc41ccbd182b36bffb281e03b379076e80494b5dd7c2f3",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "2c56fab69367f51bb7096839764c11ca63ee7ff7d823404b30d2e830f49fc9d4",
-    ".gpstudio/NEXT_STEPS.md": "56775a57f2c68c05667631307e6e67dc2f0bb3b723cdb314cfee93355bc7584c",
-    ".gpstudio/architecture.md": "c78213bc50e6667b752176cda1f6d318413dff748458a040974212c05fccd5c5",
-    ".gpstudio/azure-permissions.md": "83998c1526a006a3b8a94ad60829fe055d8fd0f7eef33ae977f911c949b9d654",
+    ".gitlab/gpstudio-ci.yml": "6a01b839de7d912b9965bfb59e9b568dad642c856178d95ee10c082173373565",
+    ".gpstudio/NEXT_STEPS.md": "b37bc38df07237f86174cba99664fd9ea48009b1c18e88df3b8526cae1cb1628",
+    ".gpstudio/architecture.md": "2d78250ee5619901c089769c0b32484fa9dd546e59a14ad0d8bae1099f12909d",
+    ".gpstudio/azure-permissions.md": "fe78f6dc238e9ad6cb516c105ea206d9d2715e2269916fb08bdbabdb7652fef7",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/containerapp-deploy.sh": "2c3bcb649e66026d37902a1d2b51b1ca0496c7a1dda8ef0fbcb82014371bebf1",
-    ".gpstudio/deploy/smoke-test.sh": "45fbfc628a1ab05e88b7471c609698d545e894e36284a29654aa0c7dde3ce5f4",
-    ".gpstudio/policy.yaml": "f3e8ddce809f3c361092ee328e91b41f17ed9567edc14832875f82457ad595b3",
-    "Dockerfile": "c09b00406f138498e5d82fceeb21ac8a79f7ed2f1825164fcb0a08ee4509c4b2"
+    ".gpstudio/deploy/containerapp-deploy.sh": "28f578a9add43b64df7bc4b57edcc1ac3591175afb7f857fd552cf0579bf370f",
+    ".gpstudio/deploy/smoke-test.sh": "aa1453a11b30512b73d1faa79483ea610ff394bb1f26ba30e781a3d3a393f5e0",
+    ".gpstudio/policy.yaml": "969969d25a0ac9e4c5e3bec6c9afc0358697293ed3c27b5aca7caa1109de6e15",
+    "Dockerfile": "6e944e633e43fbf87b8f2a0a2c0d4e11ee0ceb67a17d4d31b5116fae9a040349"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "python-uv@0.3.0",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.27.0"
+  "template_set": "0.28.0"
 }

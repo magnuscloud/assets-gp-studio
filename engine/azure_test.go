@@ -121,12 +121,18 @@ func azStages(t *testing.T, doc map[string]any) []azStage {
 var awsShellInputs = []string{"awsCredentials", "regionName", "arguments", "scriptType", "filePath", "inlineScript",
 	"disableAutoCwd", "workingDirectory", "failOnStandardError"}
 
-// stepScript is the shell script of a bash or AWSShellScript step.
+// azureCLIInputs are the inputs of AzureCLI@2 (Microsoft's schema; its
+// boolean inputs fail there once every scalar is a string, so the task is
+// checked here like AWSShellScript).
+var azureCLIInputs = []string{"azureSubscription", "scriptType", "scriptLocation", "scriptPath", "inlineScript", "arguments",
+	"addSpnToEnvironment", "useGlobalConfig", "workingDirectory", "failOnStandardError", "visibleAzLogin", "keepAzSessionActive"}
+
+// stepScript is the shell script of a bash, AWSShellScript or AzureCLI step.
 func stepScript(s map[string]any) (string, bool) {
 	if b, ok := s["bash"].(string); ok {
 		return b, true
 	}
-	if s["task"] == "AWSShellScript@1" {
+	if s["task"] == "AWSShellScript@1" || s["task"] == "AzureCLI@2" {
 		in := s["inputs"].(map[string]any)
 		return in["inlineScript"].(string), true
 	}
@@ -166,6 +172,24 @@ func TestAzureSchema(t *testing.T) {
 		doc, _ := azDoc(t, r)
 		for _, st := range azStages(t, doc) {
 			for _, s := range st.Steps {
+				if s["task"] == "AzureCLI@2" {
+					in := s["inputs"].(map[string]any)
+					for k := range in {
+						if !slices.Contains(azureCLIInputs, k) {
+							t.Errorf("%s: %s: AzureCLI input %q does not exist", name, st.Name, k)
+						}
+					}
+					if in["azureSubscription"] == nil || in["scriptType"] != "bash" || in["scriptLocation"] != "inlineScript" || in["inlineScript"] == nil {
+						t.Errorf("%s: %s: AzureCLI needs azureSubscription and an inline bash script", name, st.Name)
+					}
+					if v, ok := in["addSpnToEnvironment"]; ok && v != true {
+						t.Errorf("%s: %s: addSpnToEnvironment must be true or absent", name, st.Name)
+					}
+					s["bash"] = in["inlineScript"]
+					delete(s, "task")
+					delete(s, "inputs")
+					continue
+				}
 				if s["task"] != "AWSShellScript@1" {
 					continue
 				}

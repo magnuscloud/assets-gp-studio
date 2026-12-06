@@ -1,6 +1,9 @@
 [[- $acr := eq .P.RegistryLogin "acr" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $root := . -]]
+[[- $gl := eq .P.CI.ID "gitlab-ci" -]]
+[[- $az := eq .P.CI.ID "azure-devops" -]]
+[[- $jk := eq .P.CI.ID "jenkins" -]]
 # Azure access needed by the [[ .P.Project ]] pipeline
 
 [[ .Brand.Name ]] creates nothing in Azure. The pipeline expects these resources
@@ -15,7 +18,7 @@ secret or certificate exists anywhere.
 
 | Resource | Needed for | Value the pipeline uses |
 |---|---|---|
-| Managed identity for CI (`ci-push`) | [[ if $acr ]]push to ACR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Key Vault[[ end ]] | repository variable `[[ .Brand.VarPrefix ]]_AZURE_CI_CLIENT_ID` (client ID) |
+| Managed identity for CI (`ci-push`) | [[ if $acr ]]push to ACR[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Key Vault[[ end ]] | [[ if $az ]]service connection `[[ cloudConnection "" ]]` (client ID)[[ else ]][[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else ]]repository variable[[ end ]] `[[ .Brand.VarPrefix ]]_AZURE_CI_CLIENT_ID` (client ID)[[ if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]][[ end ]] |
 [[- if $acr ]]
 [[- if .P.CD ]]
 | Azure Container Registry `[[ .P.RegistryHost ]]`, repositories `[[ .Repository ]]-candidate` and `[[ .Repository ]]` | candidates, deployed to [[ .P.CD.First.Title ]]; released images, deployed to [[ .P.CD.LaterTitles "and" ]] | the name, written into the workflow |
@@ -29,13 +32,13 @@ secret or certificate exists anywhere.
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
 [[- if $gitops ]]
-| [[ .Title ]]: existing AKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; managed identity `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the GitHub environment `[[ .Name ]]`[[ else ]]-[[ end ]] |
+| [[ .Title ]]: existing AKS cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; managed identity `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else ]]
-| [[ .Title ]]: existing Container App (single revision mode) with a managed identity that pulls from the registry; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if .Variables ]]variables of the GitHub environment `[[ .Name ]]`[[ else ]]-[[ end ]] |
+| [[ .Title ]]: existing Container App (single revision mode) with a managed identity that pulls from the registry; managed identity `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- end ]]
 [[- end ]]
 [[- end ]]
-[[- if not .Cloud.tenant_id ]]
+[[- if and (not .Cloud.tenant_id) (not $az) ]]
 
 The tenant is left blank in the settings: set the repository variable
 `[[ .Brand.VarPrefix ]]_AZURE_TENANT_ID` to the Directory (tenant) ID.
@@ -56,7 +59,7 @@ For example, with the Azure CLI:
 
 ```sh
 az identity federated-credential create --resource-group <RESOURCE_GROUP> \
-  --identity-name <IDENTITY> --name github-[[ .P.Project ]] \
+  --identity-name <IDENTITY> --name [[ .P.CI.ID ]]-[[ .P.Project ]] \
   --issuer [[ .OIDC.Issuer ]] --audiences [[ .OIDC.Audience ]] \
   --subject '<SUBJECT FROM THE TABLE>'
 ```
