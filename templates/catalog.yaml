@@ -74,3 +74,34 @@ features:
       - {text: "Every file shown with a diff before it is written"}
       - {text: "Every tool and action pinned to a version"}
       - {text: "Template version recorded in `.secureflow/lock`"}
+
+# "Using it well" tips on the UI start page, in order; modules add their own
+# with `tips:` in module.yaml (shown after these). `code` in backticks is
+# shown as code, *text* in asterisks as emphasis (UI labels).
+tips:
+  - title: Set the standard once.
+    text: >-
+      Configure one project with the client's CI, cloud, registry, mirror and
+      security choices, then choose *Use as starting settings* on its Review
+      page. Every new project starts from there.
+  - title: Keep the defaults unless you have a reason.
+    text: >-
+      They are the secure choice, and every change shows on the Review page and
+      in the architecture.
+  - title: Fix findings; don't lower the gate.
+    text: >-
+      If a finding cannot be fixed yet, add a time-boxed exception with a reason
+      in `trivyignore.yaml` rather than switching the gate to warn.
+  - title: Use the architecture as the design record.
+    text: >-
+      Walk through it with your security or platform lead before applying.
+      `.secureflow/architecture.md` renders on GitHub, GitLab and Azure DevOps
+      for reviewers and auditors.
+  - title: "Commit the whole `.secureflow/` folder"
+    text: >-
+      with the pipeline. Policy, exceptions and the lock file belong with the
+      code.
+  - title: On restricted networks,
+    text: >-
+      set an image mirror so every scanner and base image is pulled through
+      your registry proxy, with digests still pinned.

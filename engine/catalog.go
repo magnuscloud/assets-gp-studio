@@ -23,6 +23,7 @@ type Catalog struct {
 	Modules     map[string]map[string]string `yaml:"modules"` // section -> id -> dir
 	Files       []FileSpec                   `yaml:"files"`
 	Features    []FeatureCard                `yaml:"features"`
+	Tips        []Tip                        `yaml:"tips"`
 	Tools       Tools                        `yaml:"-"`
 }
 
@@ -30,6 +31,12 @@ type Catalog struct {
 type FeatureCard struct {
 	Title string        `yaml:"title" json:"title"`
 	Items []FeatureItem `yaml:"items" json:"items"`
+}
+
+// Tip is one "Using it well" tip on the start page: a bold lead and the rest.
+type Tip struct {
+	Title string `yaml:"title" json:"title"`
+	Text  string `yaml:"text" json:"text"`
 }
 
 // FeatureItem is one line of a card. Tool names an image in tools.yaml;
@@ -67,6 +74,7 @@ type Module struct {
 	OIDC          *OIDCSpec         `yaml:"oidc"`
 	OIDCAudience  string            `yaml:"oidc_audience"`
 	Features      []FeatureItem     `yaml:"features"` // start-page card items (Card names the card)
+	Tips          []Tip             `yaml:"tips"`     // start-page usage tips
 	Files         []FileSpec        `yaml:"files"`
 	Schema        map[string]any
 }
@@ -302,4 +310,25 @@ func readYAMLStrict(fsys fs.FS, name string, v any) error {
 		return fmt.Errorf("%s: %w", name, err)
 	}
 	return nil
+}
+
+// UsageTips lists the start-page usage tips: the catalog's, then each module's in
+// section order.
+func (c *Catalog) UsageTips() ([]Tip, error) {
+	tips := append([]Tip(nil), c.Tips...)
+	for _, s := range c.sectionsOrdered() {
+		for _, id := range c.ModuleIDs(s) {
+			m, err := c.Module(s, id)
+			if err != nil {
+				return nil, err
+			}
+			tips = append(tips, m.Tips...)
+		}
+	}
+	for _, t := range tips {
+		if t.Title == "" || t.Text == "" {
+			return nil, fmt.Errorf("tip %q needs a title and text", t.Title)
+		}
+	}
+	return tips, nil
 }

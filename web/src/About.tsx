@@ -1,20 +1,25 @@
-import { BROWSER_EDITION, type AvailableSection, type FeatureCard } from "./api";
+import { BROWSER_EDITION, type AvailableSection, type FeatureCard, type Tip } from "./api";
 
 interface Props {
   name: string;
   available: AvailableSection[]; // from the template catalog, so it never goes stale
   features: FeatureCard[]; // from the template catalog (catalog.yaml features)
+  tips: Tip[]; // from the template catalog (catalog.yaml tips)
   open: boolean;
   onToggle: (open: boolean) => void;
 }
 
-/** Shows `backticked` parts of catalog text as code. */
-function withCode(text: string) {
-  return text.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
+/** Renders catalog text: `backticks` as code, *asterisks* as emphasis. */
+function rich(text: string) {
+  return text.split(/(`[^`]+`|\*[^*]+\*)/).map((part, i) => {
+    if (part.length > 1 && part.startsWith("`") && part.endsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
+    if (part.length > 1 && part.startsWith("*") && part.endsWith("*")) return <i key={i}>{part.slice(1, -1)}</i>;
+    return part;
+  });
 }
 
 /** Start-page guide: what the tool is, what it generates, and how to use it well. */
-export default function About({ name, available, features, open, onToggle }: Props) {
+export default function About({ name, available, features, tips, open, onToggle }: Props) {
   return (
     <details className="about" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
       <summary>
@@ -46,7 +51,7 @@ export default function About({ name, available, features, open, onToggle }: Pro
                   <ul>
                     {f.items.map((it, i) => (
                       <li key={i}>
-                        {withCode(it.text)}
+                        {rich(it.text)}
                         {it.version && <span className="ver-chip" title={`Pinned version of ${it.tool}`}>{it.version}</span>}
                       </li>
                     ))}
@@ -73,16 +78,16 @@ export default function About({ name, available, features, open, onToggle }: Pro
             </ol>
           </div>
           <div>
-            <h3>Using it well</h3>
-            <ul className="tips">
-              <li><b>Set the standard once.</b> Configure one project with the client's CI, cloud, registry, mirror and security choices, then choose <i>Use as starting settings</i> on its Review page. Every new project starts from there.</li>
-              <li><b>Keep the defaults unless you have a reason.</b> They are the secure choice, and every change shows on the Review page and in the architecture.</li>
-              <li><b>Fix findings; don't lower the gate.</b> If a finding cannot be fixed yet, add a time-boxed exception with a reason in <code>trivyignore.yaml</code> rather than switching the gate to warn.</li>
-              <li><b>Use the architecture as the design record.</b> Walk through it with your security or platform lead before applying. <code>.secureflow/architecture.md</code> renders on GitHub for reviewers and auditors.</li>
-              <li><b>Commit the whole <code>.secureflow/</code> folder</b> with the pipeline. Policy, exceptions and the lock file belong with the code.</li>
-              <li><b>Hand the permissions list to the infrastructure owners.</b> {name} creates no infrastructure. <code>aws-permissions.md</code> tells them exactly which role, trust policy and key to provide.</li>
-              <li><b>On restricted networks</b>, set an image mirror so every scanner and base image is pulled through your registry proxy, with digests still pinned.</li>
-            </ul>
+            {tips.length > 0 && (
+              <>
+                <h3>Using it well</h3>
+                <ul className="tips">
+                  {tips.map((t, i) => (
+                    <li key={i}><b>{rich(t.title)}</b> {rich(t.text)}</li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
         </div>
 

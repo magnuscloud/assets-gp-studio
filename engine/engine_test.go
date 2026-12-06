@@ -472,3 +472,22 @@ func TestCatalogYAMLHasNoUnknownFields(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Start-page usage tips come from the catalog and modules.
+func TestUsageTips(t *testing.T) {
+	c := catalog(t)
+	tips, err := c.UsageTips()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tips) <= len(c.Tips) {
+		t.Fatalf("want the catalog's %d tips plus module tips, got %d", len(c.Tips), len(tips))
+	}
+	for _, tip := range tips {
+		for _, s := range []string{tip.Title, tip.Text} {
+			if strings.Count(s, "`")%2 != 0 || strings.Count(s, "*")%2 != 0 {
+				t.Errorf("unbalanced ` or * in %q", s)
+			}
+		}
+	}
+}

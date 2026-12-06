@@ -15,3 +15,10 @@ oidc_audience: sts.amazonaws.com
 # Start-page feature card items (see catalog.yaml features).
 features:
   - {card: Least privilege, text: "Exact AWS role, trust policy and key listed in `aws-permissions.md`"}
+
+# Start-page "Using it well" tips (see catalog.yaml tips).
+tips:
+  - title: Hand the permissions list to the infrastructure owners.
+    text: >-
+      No infrastructure code is generated. `aws-permissions.md` tells the team
+      that owns your AWS IaC exactly which role, trust policy and key to provide.
