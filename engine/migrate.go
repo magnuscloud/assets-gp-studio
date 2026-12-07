@@ -526,6 +526,11 @@ func (pl *MigratePlan) mapJobs(o, after *assess.Observed, res *Result) {
 				}
 			}
 			for id := range to {
+				// Azure DevOps job ids are stage.job; GP Studio gives each job
+				// its own stage of the same name, so show it once.
+				if st, jb, ok := strings.Cut(id, "."); ok && st == jb {
+					id = st
+				}
 				mj.To = append(mj.To, id)
 			}
 			sort.Strings(mj.To)
