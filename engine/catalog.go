@@ -108,6 +108,10 @@ type Module struct {
 	// connection (Azure DevOps service connections), so the pipeline names
 	// the connection instead of reading the role ARN from a variable.
 	CloudConnections bool              `yaml:"cloud_connections"`
+	// TempDir is the shell expression for a per-build temporary folder that
+	// the docker daemon can mount (tool caches such as Trivy's). Default
+	// "${RUNNER_TEMP:-/tmp}".
+	TempDir string `yaml:"temp_dir"`
 	RunnerImages     map[string]string `yaml:"runner_images"`
 	BuildImage       bool              `yaml:"build_image"`
 	DeployTargets    []string          `yaml:"deploy_targets"`

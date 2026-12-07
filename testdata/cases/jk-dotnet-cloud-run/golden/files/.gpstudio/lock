@@ -1,23 +1,23 @@
 {
   "config_sha256": "c7ca5f5698bf81ee9d2aecae52f968f4e009cde004c21efd43567a0d9e3e6c81",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "06591a561bfc8767a95620f18b987f3678a95b06ede87cdff063bdf65fdd9779",
-    ".gpstudio/architecture.md": "e446e29d7617be7df08a8c0f1cbb8b1f9e12c0f05a2f5c6a4f66d3feb225a9a6",
+    ".gpstudio/NEXT_STEPS.md": "6cde1230834a2785792cb20969bfe38efa38d8cd5c5a6b20d60713b5b973f5ff",
+    ".gpstudio/architecture.md": "81db35059266d39109f7bf25a3fe155e6e5ea42634e81e4849d57f5badb60c0a",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/cloudrun-deploy.sh": "14ef7962e609de1d2651fabf083e2de2bdd1083ae50915db68f64b3a36b4ae98",
-    ".gpstudio/deploy/smoke-test.sh": "6787828bc7a3dfd5ba5a33a3c8c9eb9da404048fecedb86724bd3efe1dba2eea",
-    ".gpstudio/gcp-permissions.md": "bf8c2b4ee713436f7a693278cff489398b0c5b8346071f3c228f9ee13e184dbd",
-    ".gpstudio/policy.yaml": "bc170b0d16fa2ad5d90d1012eee6330b340c1d5ef796a80f93e972621fd85ae9",
-    ".jenkins/gpstudio.Jenkinsfile": "b344bf13d990b8a11827d808976ba695940b455d6054a5d92a49061f2f98268c",
-    "Dockerfile": "13eb1dcb2f432cbec285d1ec16049215a89b6c69320bb613a5408bcefad67908"
+    ".gpstudio/deploy/cloudrun-deploy.sh": "992fb9704f0b3d35cc9cda528d3a1bfe8b0a4b1ed86e8cb3c7220c6451c8ed4c",
+    ".gpstudio/deploy/smoke-test.sh": "0feb963ee2daa279afa5d384e6772ed0d3445fe3dc2e965d11a5244c9b94d339",
+    ".gpstudio/gcp-permissions.md": "1f7327beb05b775eedd3565ccf56d6278ad0c715eb363ee5311f3b212b63df15",
+    ".gpstudio/policy.yaml": "e3655d7a100d606bc0f2c0adaee3786d42fd3df229fe9daf0eeb664f69e10984",
+    ".jenkins/gpstudio.Jenkinsfile": "fbc66388aa6db3f0ca9d663b2882a55707483c557d25abf3e3e6818783206eab",
+    "Dockerfile": "eca5fc7b5aca4a58cafa8dcf39b04d433a46ef5e2be1dcbf0e35487acf75a460"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "jenkins@0.9.0",
+    "ci": "jenkins@0.9.1",
     "cloud": "gcp@0.1.0",
     "deploy": "cloud-run@0.2.0",
     "language": "dotnet@0.3.0",
     "registry": "artifact-registry@0.1.0"
   },
-  "template_set": "0.40.0"
+  "template_set": "0.40.1"
 }

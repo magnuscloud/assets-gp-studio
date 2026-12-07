@@ -208,10 +208,14 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	// passes share one database cache outside the workspace, written as the
 	// runner user so no root-owned files are left behind.
 	twoPass := enforce && flag("security.ignore_unfixed")
+	tmp := "${RUNNER_TEMP:-/tmp}"
+	if sel.CI.TempDir != "" {
+		tmp = sel.CI.TempDir
+	}
 	trivyRun := dockerRun("trivy", "/work")
 	switch {
 	case twoPass:
-		extra := "\\\n  --user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"${RUNNER_TEMP:-/tmp}/trivy-cache:/cache\""
+		extra := "\\\n  --user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"" + tmp + "/trivy-cache:/cache\""
 		if mirrorLogin {
 			extra += " \\\n  -v \"$HOME/.docker:/dockercfg:ro\" -e DOCKER_CONFIG=/dockercfg"
 		}
@@ -229,7 +233,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		if !twoPass {
 			return trivyRun + " \\\n  " + scan + " --severity " + sev + " --exit-code " + exit + trivyTail(target)
 		}
-		return `mkdir -p "${RUNNER_TEMP:-/tmp}/trivy-cache"` + "\n" +
+		return `mkdir -p "` + tmp + `/trivy-cache"` + "\n" +
 			"# 1. List every finding at or above the threshold, including those with no fix yet. Never fails.\n" +
 			trivyRun + " \\\n  " + scan + " --cache-dir /cache --severity " + sev + " --exit-code 0" + trivyTail(target) + "\n" +
 			"# 2. Gate: fail only on findings that have a fix (--ignore-unfixed), reusing the databases from step 1.\n" +
