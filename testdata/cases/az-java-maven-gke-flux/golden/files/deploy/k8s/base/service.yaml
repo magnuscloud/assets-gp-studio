@@ -1,0 +1,16 @@
+# Starter Service, created once by GP Studio; yours to change.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger-svc
+  namespace: ledger-svc
+  labels:
+    app.kubernetes.io/name: ledger-svc
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ledger-svc
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -42,6 +42,9 @@ type Pipeline struct {
 	// GCP: the cloud is Google Cloud (Workload Identity Federation with a
 	// service account per role, Artifact Registry, Cloud KMS).
 	GCP bool
+	// GCPProvider is the workload identity provider's resource path, with
+	// $PROJECT_NUMBER when the number is a CI variable (gcpProviderPath).
+	GCPProvider string
 	// CloudID is the cloud module's id: aws, azure or gcp.
 	CloudID string
 	// CandidateRepository is the repository candidates are pushed to: the

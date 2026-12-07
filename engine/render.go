@@ -484,6 +484,7 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 			return out
 		},
 		"cloudFlags":   func() string { return cloudEnvFlags(p.CloudID) },
+		"gcpProvider":  func() string { return p.GCPProvider },
 		"splitRepo":    func(r string) []string { return strings.SplitN(r, "/", 2) },
 		"gcpTokenPath": func() string { return gcpDir + "/token" },
 		// GitLab CI: jobs laid out for the pipeline file (see gitlab.go).

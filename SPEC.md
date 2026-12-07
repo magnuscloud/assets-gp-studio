@@ -563,6 +563,11 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Assess learns Azure federated logins (the token request, `--username "$AZURE_CLIENT_ID"`, identities exported to later steps).
 - Azure is refused with GitLab CI, Azure DevOps and Jenkins, and for other deploy targets, until they are built. Golden cases `gha-go-aks-argocd`, `gha-java-azure-acr`. **To verify on a real tenant:** Cosign reading the federated token for Key Vault, and ACR ABAC conditions.
 
+### 2026-12-07: Google Cloud on Azure DevOps (template set 0.37.0); Google Cloud on every CI system
+
+- Azure DevOps has no Google Cloud connection type. As Google documents, each service account gets an **Azure Resource Manager service connection** with workload identity federation (`gpstudio-gcp-ci`, `gpstudio-gcp-deploy-<env>`, backed by a managed identity with no role assignments) only to issue the federated token: every task that needs Google Cloud is an `AzureCLI@2` task with `addSpnToEnvironment`, which writes `$idToken` and the `external_account` configuration to `$AGENT_TEMPDIRECTORY/gcp`. The provider allows the audience `api://AzureADTokenExchange` and its condition is `assertion.sub.startsWith('sc://<organization>/<project>/')`; each service account trusts one connection's subject. Service account emails are pipeline variables (variable groups per environment), since the connection does not hold them.
+- Golden cases `az-java-maven-gke-flux`, `az-python-uv-cloud-run`. **To verify on a real organization:** the ARM connection's `idToken` accepted by Google STS, and branch control on those connections.
+
 ### 2026-12-07: Google Cloud on Jenkins (template set 0.36.0)
 
 - Jenkins stages that use Google Cloud bind an *OpenID Connect id token* credential (`gpstudio-gcp-ci`, `gpstudio-gcp-deploy-<env>`, audience the provider's URL) and write it with the `external_account` configuration to `$GPSTUDIO_GCP_DIR` (inside the stage's temporary `HOME`, umask 077, removed when the stage ends). The refresh before signing rebinds the credential. Service account emails are global variables (`GPSTUDIO_GCP_CI_SERVICE_ACCOUNT`, `GPSTUDIO_<ENV>_GCP_SERVICE_ACCOUNT`).

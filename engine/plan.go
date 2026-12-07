@@ -295,6 +295,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		loginName, keyName = "Log in to Azure (OIDC federated credential, no stored keys)", "Azure Key Vault key"
 	}
 	if gcp {
+		p.GCPProvider = gcpProviderPath(cfg)
 		roleVar = ev("GCP_CI_SERVICE_ACCOUNT")
 		roleHelp = "Email of the CI service account (see " + brand.Dir + "/gcp-permissions.md). Not a secret."
 		loginName, keyName = "Log in to Google Cloud (OIDC, Workload Identity Federation, no stored keys)", "Cloud KMS key"
@@ -317,7 +318,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			return nil, err
 		}
 		publish := Job{ID: "publish", Identity: "ci-push", PublishOnly: true, Permissions: []string{"id-token:write"}}
-		if !sel.CI.CloudConnections {
+		if !sel.CI.CloudConnections || gcp {
 			p.Variables = append(p.Variables, Variable{roleVar, roleHelp})
 		}
 		publish.Steps = []Step{cloudLogin(cfg, cloud, loginName, roleVar, "", cloudConnectionFor(cloud, ""))}
@@ -398,7 +399,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			Steps: []Step{{ID: "download", Name: "Get scanned image", Kind: StepDownload, Artifact: "scanned-image"}},
 		}
 		if cloudAccess {
-			if !sel.CI.CloudConnections {
+			if !sel.CI.CloudConnections || gcp {
 				p.Variables = append(p.Variables, Variable{roleVar, roleHelp})
 			}
 			publish.Permissions = []string{"id-token:write"}

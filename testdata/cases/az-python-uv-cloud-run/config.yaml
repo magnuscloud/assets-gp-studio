@@ -1,0 +1,21 @@
+# Python (uv) service on azure-devops to Google Cloud Run; project number from
+# a pipeline variable.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: quotes-api
+ci:
+  system: azure-devops
+  repository: example-org/quotes-api
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000aa
+language:
+  id: python-uv
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  workload_provider: azure-devops
+  kms_key: projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+registry:
+  type: artifact-registry
+  location: us-central1
+deploy:
+  target: cloud-run

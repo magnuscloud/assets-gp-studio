@@ -43,18 +43,20 @@
 [[- if $az ]]
 3. **Set up Azure DevOps** (the settings below are per project; *Project settings* unless named otherwise):
 [[- if .P.Identities ]]
-[[- if .P.Azure ]]
+[[- if .P.GCP ]]
+   **Azure Resource Manager service connections** (here they only issue the federated token Google Cloud trusts): create one per service account, type *Azure Resource Manager* with *Workload identity federation* (manual), backed by a user-assigned managed identity that has no role assignments; no secret. Under each connection's *Security*, allow this pipeline only, not all pipelines, and under *Approvals and checks* add *Branch control* allowing `refs/heads/[[ .P.DefaultBranch ]]` only, with *Verify branch protection* on. Each connection's subject must match `[[ .Brand.Dir ]]/gcp-permissions.md`:
+[[- else if .P.Azure ]]
    **Azure Resource Manager service connections**: create one per managed identity, type *Azure Resource Manager* with *Workload identity federation* (manual), the identity's client ID, the tenant and the subscription that holds its resources; no secret. Under each connection's *Security*, allow this pipeline only, not all pipelines, and under *Approvals and checks* add *Branch control* allowing `refs/heads/[[ .P.DefaultBranch ]]` only, with *Verify branch protection* on. Azure DevOps shows each connection's issuer and subject; they must match `[[ .Brand.Dir ]]/azure-permissions.md`:
 [[- else ]]
    **AWS service connections**: install the *AWS Toolkit for Azure DevOps* extension (1.15 or later), then create one *AWS* service connection per role with *Use OIDC* and the role ARN, no access keys. Under each connection's *Security*, allow this pipeline only, not all pipelines, and under *Approvals and checks* add *Branch control* allowing `refs/heads/[[ .P.DefaultBranch ]]` only, with *Verify branch protection* on:
 [[- end ]]
-[[- if or .Security.sign (eq .P.RegistryLogin "ecr") (eq .P.RegistryLogin "acr") ]]
-   - `[[ cloudConnection "" ]]`: the CI [[ if .P.Azure ]]managed identity[[ else ]]role[[ end ]].
+[[- if eq (index .P.Identities 0).Name "ci-push" ]]
+   - `[[ cloudConnection "" ]]`: the CI [[ if .P.GCP ]]service account[[ else if .P.Azure ]]managed identity[[ else ]]role[[ end ]].
 [[- end ]]
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
 [[- if .Identity ]]
-   - `[[ cloudConnection .Name ]]`: the [[ .Title ]] deploy [[ if $.P.Azure ]]managed identity[[ else ]]role[[ end ]][[ if .Approval ]]. Also add an *Approvals* check with the same approvers as the `[[ .Name ]]` environment, so the [[ if $.P.Azure ]]identity[[ else ]]role[[ end ]] is usable only after they approve[[ end ]].
+   - `[[ cloudConnection .Name ]]`: the [[ .Title ]] deploy [[ if $.P.GCP ]]service account[[ else if $.P.Azure ]]managed identity[[ else ]]role[[ end ]][[ if .Approval ]]. Also add an *Approvals* check with the same approvers as the `[[ .Name ]]` environment, so the [[ if $.P.GCP ]]service account[[ else if $.P.Azure ]]identity[[ else ]]role[[ end ]] is usable only after they approve[[ end ]].
 [[- end ]]
 [[- end ]]
 [[- end ]]

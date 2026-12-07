@@ -1,0 +1,104 @@
+GP Studio architecture: quotes-api                                         template set 0.37.0
+────────────────────────────────────────────────────────────────────────────
+CI   Azure DevOps Pipelines · Python (uv) · python 3.13
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Set up Python 3.13
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 4 Push candidate  (after image)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to Google Cloud (OIDC, Worklo…
+   • Log in to Artifact Registry (token f… gcloud 594.0.1-slim
+   • Push candidate image
+   │
+ 5 Deploy to DEV  (after push-candidate)  [main only]  [environment dev]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-dev
+   • Log in to Google Cloud as the DEV de…
+   • Deploy to Google Cloud Run (new revi… gcloud 594.0.1-slim
+   • Smoke test DEV                                          gate: GET /health not 200 = FAIL
+   │
+ 6 Promote, sign and release  (after push-candidate, deploy-dev)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to Google Cloud (OIDC, Worklo…
+   • Log in to Artifact Registry (token f… gcloud 594.0.1-slim
+   • Copy candidate to release (same dige… crane v0.22.1
+   • Renew the Google Cloud token (OIDC)
+   • Sign image (Cosign, Cloud KMS key)    cosign v3.1.1
+   • Attest SBOM (Cosign)                  cosign v3.1.1
+
+CD   GP Studio CD, the later stages of the same pipeline: after promote on a push to main, or in a run started by hand with an earlier release
+     deploys the released digest to INT, then PROD; never builds
+
+ 1 Release to deploy
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Release reference
+   │
+ 2 Deploy to INT  (after release)  [environment int, approval]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-int
+   • Log in to Google Cloud as the INT de…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… gcloud 594.0.1-slim
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Deploy to Google Cloud Run (new revi… gcloud 594.0.1-slim
+   • Smoke test INT                                          gate: GET /health not 200 = FAIL
+   │
+ 3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-prod
+   • Log in to Google Cloud as the PROD d…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… gcloud 594.0.1-slim
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Deploy to Google Cloud Run (new revi… gcloud 594.0.1-slim
+   • Smoke test PROD                                         gate: GET /health not 200 = FAIL
+
+Output
+   Candidate image  quotes-api-candidate/quotes-api in Google Artifact Registry (us-central1-docker.pkg.dev/example-delivery), deployed to DEV by digest; not signed
+   Release image    quotes-api/quotes-api in Google Artifact Registry (us-central1-docker.pkg.dev/example-delivery): the same digest, copied after DEV passed; deployed to INT and PROD by CD
+   SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
+   Signature        Cosign, key in Cloud KMS key projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1, no public transparency log
+
+Identities
+   ci-push (Google Cloud service account), used by: push-candidate, promote
+     trust: OIDC: example-org/quotes-api, service connection gpstudio-gcp-ci only (branch control: main)
+     can:   Artifact Registry Writer (roles/artifactregistry.writer) on the registry repositories quotes-api-candidate and quotes-api only, in us-central1-docker.pkg.dev/example-delivery; Cloud KMS CryptoKey Signer and Public Key Viewer (roles/cloudkms.signer, roles/cloudkms.publicKeyViewer) on the key projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign only
+   deploy-dev (Google Cloud service account (DEV)), used by: deploy-dev
+     trust: OIDC: example-org/quotes-api, service connection gpstudio-gcp-deploy-dev only
+     can:   Cloud Run Developer (roles/run.developer) on the DEV service only, to deploy revisions and move traffic; Service Account User (roles/iam.serviceAccountUser) on that service's runtime service account only, which new revisions run as; no role on the registry for deploying: the Cloud Run service agent pulls from quotes-api-candidate (see below)
+   deploy-int (Google Cloud service account (INT)), used by: deploy-int
+     trust: OIDC: example-org/quotes-api, service connection gpstudio-gcp-deploy-int only
+     can:   Cloud Run Developer (roles/run.developer) on the INT service only, to deploy revisions and move traffic; Service Account User (roles/iam.serviceAccountUser) on that service's runtime service account only, which new revisions run as; no role on the registry for deploying: the Cloud Run service agent pulls from quotes-api (see below); Artifact Registry Reader (roles/artifactregistry.reader) on the registry repository quotes-api only, to verify the signature
+   deploy-prod (Google Cloud service account (PROD)), used by: deploy-prod
+     trust: OIDC: example-org/quotes-api, service connection gpstudio-gcp-deploy-prod only
+     can:   Cloud Run Developer (roles/run.developer) on the PROD service only, to deploy revisions and move traffic; Service Account User (roles/iam.serviceAccountUser) on that service's runtime service account only, which new revisions run as; no role on the registry for deploying: the Cloud Run service agent pulls from quotes-api (see below); Artifact Registry Reader (roles/artifactregistry.reader) on the registry repository quotes-api only, to verify the signature
+
+CI variables to set (not secrets)
+   GPSTUDIO_GCP_PROJECT_NUMBER
+   GPSTUDIO_GCP_CI_SERVICE_ACCOUNT
+
+Deploy environments (variables are set on each, not in the repository)
+   dev   CI, no approval, role deploy-dev
+         GPSTUDIO_GCP_SERVICE_ACCOUNT, GPSTUDIO_CLOUD_RUN_SERVICE, GPSTUDIO_BASE_URL
+   int   CD, approval check on the environment, role deploy-int
+         GPSTUDIO_GCP_SERVICE_ACCOUNT, GPSTUDIO_CLOUD_RUN_SERVICE, GPSTUDIO_BASE_URL
+   prod  CD, approval check on the environment, role deploy-prod
+         GPSTUDIO_GCP_SERVICE_ACCOUNT, GPSTUDIO_CLOUD_RUN_SERVICE, GPSTUDIO_BASE_URL
+────────────────────────────────────────────────────────────────────────────
+Files: 10 generated, 2 user-owned (created once, never overwritten)

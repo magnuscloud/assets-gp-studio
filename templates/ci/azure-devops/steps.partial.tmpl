@@ -7,7 +7,7 @@
 [[- define "azShell" -]]
 [[- /* A shell step: in an AWSShellScript (AWS) or AzureCLI (Azure) task after the job's cloud login, else bash. */ -]]
 [[- $root := .Root ]][[ $st := .Stage ]][[ $s := .Step ]]
-[[- if and $s.WithRole $root.P.Azure ]]
+[[- if and $s.WithRole (or $root.P.Azure $root.P.GCP) ]]
 - task: AzureCLI@2
   displayName: [[ quote $s.Step.Name ]]
 [[- else if $s.WithRole ]]
@@ -30,7 +30,7 @@
     [[ .Name ]]: [[ template "azEnv" . ]]
 [[- end ]]
 [[- end ]]
-[[- if and $s.WithRole $root.P.Azure ]]
+[[- if and $s.WithRole (or $root.P.Azure $root.P.GCP) ]]
   inputs:
     azureSubscription: [[ $st.Connection ]]
     addSpnToEnvironment: true # the connection's federated token, for this task only
@@ -57,10 +57,35 @@ mkdir -p "$AGENT_TEMPDIRECTORY/azure"
 export AZURE_CLIENT_ID="$servicePrincipalId" AZURE_TENANT_ID="$tenantId" AZURE_FEDERATED_TOKEN_FILE="$AGENT_TEMPDIRECTORY/azure/token"
 [[- end -]]
 
+[[- define "azGcpToken" -]]
+[[- /* AzureCLI task: the connection's federated token and a credential configuration for Google Cloud. */ -]]
+[[- $vp := .Root.Brand.VarPrefix ]][[ $acct := printf "%s_GCP_CI_SERVICE_ACCOUNT" $vp ]][[ if .Stage.Environment ]][[ $acct = printf "%s_GCP_SERVICE_ACCOUNT" $vp ]][[ end -]]
+# The service connection's federated token (audience api://AzureADTokenExchange),
+# exchanged by Google's STS for the service account's short-lived token; the
+# service account trusts this connection only (see [[ .Root.Brand.Dir ]]/gcp-permissions.md).
+printf '%s\n' "$[[ $acct ]]" | grep -Eqx '[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com' \
+  || { echo "Set the variable [[ $acct ]] to a service account email (see [[ .Root.Brand.Dir ]]/gcp-permissions.md)." >&2; exit 1; }
+[[- if not (index .Root.Cloud "project_number") ]]
+PROJECT_NUMBER="$[[ $vp ]]_GCP_PROJECT_NUMBER"
+printf '%s\n' "$PROJECT_NUMBER" | grep -Eqx '[0-9]{6,20}' \
+  || { echo "Set the variable [[ $vp ]]_GCP_PROJECT_NUMBER to the project number (see [[ .Root.Brand.Dir ]]/gcp-permissions.md)." >&2; exit 1; }
+[[- end ]]
+mkdir -p "$AGENT_TEMPDIRECTORY/gcp"
+(
+  umask 077
+  printf '{"type":"external_account","audience":"//iam.googleapis.com/%s","subject_token_type":"urn:ietf:params:oauth:token-type:jwt","token_url":"https://sts.googleapis.com/v1/token","service_account_impersonation_url":"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/%s:generateAccessToken","credential_source":{"file":"[[ gcpTokenPath ]]"}}\n' \
+    "[[ gcpProvider ]]" "$[[ $acct ]]" > "$AGENT_TEMPDIRECTORY/gcp/credentials.json"
+  printf '%s' "$idToken" > "$AGENT_TEMPDIRECTORY/gcp/token"
+)
+export [[ $vp ]]_GCP_DIR="$AGENT_TEMPDIRECTORY/gcp"
+[[- end -]]
+
 [[- define "azBody" -]]
 [[- /* The body of a shell step: strict mode, the step, its output. */ -]]
 set -eo pipefail
-[[- if and .Step.WithRole .Root.P.Azure ]]
+[[- if and .Step.WithRole .Root.P.GCP ]]
+[[ include "azGcpToken" . ]]
+[[- else if and .Step.WithRole .Root.P.Azure ]]
 [[ include "azAzureToken" . ]]
 [[- end ]]
 [[- if .Step.Gate ]]
@@ -94,8 +119,27 @@ echo "##vso[task.setvariable variable=[[ .Step.OutputName ]];isOutput=true]$(cat
     [[ . ]]
 [[- end ]]
   displayName: [[ quote (printf "%s: the job container (%s build image, pinned by digest)" $s.Step.Name $root.P.Language.Title) ]]
-[[- else if and (eq $s.Kind "cloud-login") (eq (index $s.Step.With "cloud") "azure") (index $s.Step.With "refresh") ]]
+[[- else if and (eq $s.Kind "cloud-login") (or (eq (index $s.Step.With "cloud") "azure") (eq (index $s.Step.With "cloud") "gcp")) (index $s.Step.With "refresh") ]]
 [[- /* Each AzureCLI task gets a fresh token from its connection: nothing to renew. */ -]]
+[[- else if and (eq $s.Kind "cloud-login") (eq (index $s.Step.With "cloud") "gcp") ]]
+- task: AzureCLI@2
+  displayName: [[ quote $s.Step.Name ]]
+  # The Azure Resource Manager service connection [[ $st.Connection ]] (workload
+  # identity federation) gives each task a federated token for Google Cloud; no
+  # secret is stored. Its checks (branch control: [[ $root.P.DefaultBranch ]] only[[ if $st.Environment ]], plus the
+  # environment's approvals if it has any[[ end ]]) decide which runs may use it.
+  # Every task after this one that needs Google Cloud names it too.
+  inputs:
+    azureSubscription: [[ $st.Connection ]]
+    addSpnToEnvironment: true # the connection's federated token, for this task only
+    scriptType: bash
+    scriptLocation: inlineScript
+    inlineScript: |
+      set -eo pipefail
+[[ indent 6 (include "azGcpToken" .) ]]
+      docker run --rm [[ cloudFlags ]] \
+        [[ toolRef "gcloud" ]] gcloud auth print-access-token > /dev/null
+      echo "Signed in to Google Cloud as $[[ if $st.Environment ]][[ $root.Brand.VarPrefix ]]_GCP_SERVICE_ACCOUNT[[ else ]][[ $root.Brand.VarPrefix ]]_GCP_CI_SERVICE_ACCOUNT[[ end ]]."
 [[- else if and (eq $s.Kind "cloud-login") (eq (index $s.Step.With "cloud") "azure") ]]
 - task: AzureCLI@2
   displayName: [[ quote $s.Step.Name ]]
@@ -125,7 +169,7 @@ echo "##vso[task.setvariable variable=[[ .Step.OutputName ]];isOutput=true]$(cat
       set -eo pipefail
       docker run --rm [[ $awsEnv ]] \
         [[ $aws ]] sts get-caller-identity --query Arn --output text
-[[- else if and (eq $s.Kind "registry-login") (eq (index $s.With "login") "acr") ]]
+[[- else if and (eq $s.Kind "registry-login") (or (eq (index $s.With "login") "acr") (eq (index $s.With "login") "gar")) ]]
 [[ include "azShell" . ]]
 [[- else if eq $s.Kind "registry-login" ]]
 [[- if eq (index $s.With "login") "ecr" ]]

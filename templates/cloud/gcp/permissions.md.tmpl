@@ -1,4 +1,7 @@
 [[- $gar := eq .P.RegistryLogin "gar" -]]
+[[- $gl := eq .P.CI.ID "gitlab-ci" -]]
+[[- $az := eq .P.CI.ID "azure-devops" -]]
+[[- $jk := eq .P.CI.ID "jenkins" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $run := and .P.CD (eq .P.CD.Target.ID "cloud-run") -]]
 [[- $claim := "repository" -]]
@@ -11,6 +14,11 @@
 [[- $mapping = "google.subject=assertion.sub" ]]
 [[- $cond = printf "assertion.sub.startsWith('%s')" (trimSuffix (printf "job/%s/" .P.DefaultBranch) (index .P.Identities 0).Subject) ]]
 [[- $what = "Jenkins job" ]]
+[[- end -]]
+[[- if eq .P.CI.ID "azure-devops" ]]
+[[- $mapping = "google.subject=assertion.sub" ]]
+[[- $cond = printf "assertion.sub.startsWith('sc://%s/')" (or .CI.repository .RepoPlaceholder) ]]
+[[- $what = "Azure DevOps project" ]]
 [[- end -]]
 [[- $num := or (index .Cloud "project_number") "<PROJECT_NUMBER>" -]]
 [[- $pool := index .Cloud "workload_pool" -]]
@@ -32,7 +40,7 @@ service account key exists anywhere.
 | Resource | Needed for | Value the pipeline uses |
 |---|---|---|
 | Workload identity pool `[[ $pool ]]`[[ if not (index .Cloud "project_number") ]] (project number in `[[ .Brand.VarPrefix ]]_GCP_PROJECT_NUMBER`)[[ end ]], provider `[[ $prov ]]` | trusting tokens from [[ .P.CI.Title ]] | the IDs, written into the workflow |
-| Service account for CI (`ci-push`) | [[ if $gar ]]push to Artifact Registry[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Cloud KMS[[ end ]] | repository variable `[[ .Brand.VarPrefix ]]_GCP_CI_SERVICE_ACCOUNT` (email) |
+| Service account for CI (`ci-push`) | [[ if $gar ]]push to Artifact Registry[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Cloud KMS[[ end ]] | [[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else if $az ]]pipeline variable[[ else ]]repository variable[[ end ]] `[[ .Brand.VarPrefix ]]_GCP_CI_SERVICE_ACCOUNT` (email)[[ if $az ]]; service connection `[[ cloudConnection "" ]]`[[ else if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]] |
 [[- if $gar ]]
 [[- if .P.CD ]]
 | Artifact Registry repositories `[[ index (splitRepo .P.CandidateRepository) 0 ]]` and `[[ index (splitRepo .P.Repository) 0 ]]` (Docker, in `[[ .P.RegistryHost ]]`) | candidates, deployed to [[ .P.CD.First.Title ]]; released images, deployed to [[ .P.CD.LaterTitles "and" ]] | the names, written into the workflow |
@@ -46,9 +54,9 @@ service account key exists anywhere.
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
 [[- if $run ]]
-| [[ .Title ]]: existing Cloud Run service; service account `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
+| [[ .Title ]]: existing Cloud Run service; service account `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else ]]
-| [[ .Title ]]: existing GKE cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; service account `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
+| [[ .Title ]]: existing GKE cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; service account `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- end ]]
 [[- end ]]
 [[- end ]]
@@ -57,8 +65,13 @@ service account key exists anywhere.
 
 One pool for the pipelines, with an OIDC provider for [[ .P.CI.Title ]]:
 
+[[- if eq .P.CI.ID "azure-devops" ]]
+- Issuer `[[ .OIDC.Issuer ]]`; allowed audience `api://AzureADTokenExchange`
+  (Azure DevOps tokens always carry it).
+[[- else ]]
 - Issuer `[[ .OIDC.Issuer ]]`; allowed audience: the default (the provider's
   own URL, `https://iam.googleapis.com/[[ $poolPath ]]/providers/[[ $prov ]]`).
+[[- end ]]
 - Attribute mapping `[[ $mapping ]]`.
 - **Attribute condition** `[[ $cond ]]`, so tokens
   from any other [[ $what ]] are refused before any binding is read.
@@ -66,7 +79,8 @@ One pool for the pipelines, with an OIDC provider for [[ .P.CI.Title ]]:
 ```sh
 gcloud iam workload-identity-pools providers create-oidc [[ $prov ]] \
   --location=global --workload-identity-pool=[[ $pool ]] \
-  --issuer-uri=[[ .OIDC.Issuer ]] \
+  --issuer-uri=[[ .OIDC.Issuer ]] \[[ if eq .P.CI.ID "azure-devops" ]]
+  --allowed-audiences=api://AzureADTokenExchange \[[ end ]]
   --attribute-mapping='[[ $mapping ]]' \
   --attribute-condition="[[ $cond ]]"
 ```

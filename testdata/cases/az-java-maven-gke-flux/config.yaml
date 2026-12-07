@@ -1,0 +1,23 @@
+# Java (Maven) service on azure-devops, published to Google Artifact Registry,
+# signed with a Cloud KMS key, deployed to GKE with Flux.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: ledger-svc
+ci:
+  system: azure-devops
+  repository: example-org/ledger-svc
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000aa
+language:
+  id: java-maven
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  project_number: "100000001"
+  workload_provider: azure-devops
+  kms_key: projects/example-delivery/locations/europe-west1/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+registry:
+  type: artifact-registry
+  location: europe-west1
+deploy:
+  target: kubernetes
+  gitops: flux

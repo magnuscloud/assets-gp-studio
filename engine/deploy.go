@@ -668,7 +668,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	for i, e := range envs {
 		verify := e.pipeline == "CD"
 		var vars []Variable
-		if needsRole(verify) && !sel.CI.CloudConnections {
+		if needsRole(verify) && (!sel.CI.CloudConnections || gcp) {
 			if gcp {
 				vars = append(vars, Variable{roleVar, "Email of the " + e.title + " deploy service account (see " + brand.Dir + "/gcp-permissions.md)."})
 			} else if azure {
