@@ -55,7 +55,9 @@ pipeline {
         // Docker logins and the AWS session stay in this build's temporary
         // folder, removed when the stage ends.
         HOME = "${env.WORKSPACE_TMP}/[[ .Brand.Command ]]-home"
-[[- if .P.Azure ]]
+[[- if .P.GCP ]]
+        [[ $vp ]]_GCP_DIR = "${env.WORKSPACE_TMP}/[[ .Brand.Command ]]-home/gcp"
+[[- else if .P.Azure ]]
         [[ $vp ]]_AZURE_ENV = "${env.WORKSPACE_TMP}/[[ .Brand.Command ]]-azure.env"
 [[- else ]]
         [[ $vp ]]_AWS_ENV = "${env.WORKSPACE_TMP}/[[ .Brand.Command ]]-aws.env"
@@ -79,7 +81,7 @@ pipeline {
       }
       post {
         always {
-          sh 'rm -rf "$HOME" "$[[ $vp ]]_[[ if $root.P.Azure ]]AZURE[[ else ]]AWS[[ end ]]_ENV"'
+          sh 'rm -rf "$HOME"[[ if not $root.P.GCP ]] "$[[ $vp ]]_[[ if $root.P.Azure ]]AZURE[[ else ]]AWS[[ end ]]_ENV"[[ end ]]'
         }
       }
     }
@@ -131,7 +133,9 @@ stage([[ groovy $st.Job.Name ]]) {
   environment {
 [[- if index . "Own" ]]
     HOME = "${env.WORKSPACE_TMP}/[[ $root.Brand.Command ]]-home"
-[[- if $root.P.Azure ]]
+[[- if $root.P.GCP ]]
+    [[ $vp ]]_GCP_DIR = "${env.WORKSPACE_TMP}/[[ $root.Brand.Command ]]-home/gcp"
+[[- else if $root.P.Azure ]]
     [[ $vp ]]_AZURE_ENV = "${env.WORKSPACE_TMP}/[[ $root.Brand.Command ]]-azure.env"
 [[- else ]]
     [[ $vp ]]_AWS_ENV = "${env.WORKSPACE_TMP}/[[ $root.Brand.Command ]]-aws.env"
@@ -161,7 +165,7 @@ stage([[ groovy $st.Job.Name ]]) {
 [[- if index . "Own" ]]
   post {
     always {
-      sh 'rm -rf "$HOME" "$[[ $vp ]]_[[ if $root.P.Azure ]]AZURE[[ else ]]AWS[[ end ]]_ENV"'
+      sh 'rm -rf "$HOME"[[ if not $root.P.GCP ]] "$[[ $vp ]]_[[ if $root.P.Azure ]]AZURE[[ else ]]AWS[[ end ]]_ENV"[[ end ]]'
     }
   }
 [[- end ]]

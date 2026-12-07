@@ -1,0 +1,23 @@
+# Go service on jenkins, published to Google Artifact Registry, signed with a
+# Cloud KMS key, deployed to GKE with Argo CD.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: ledger-svc
+ci:
+  system: jenkins
+  repository: example-org/ledger-svc
+  jenkins_url: https://jenkins.example.com
+language:
+  id: go
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  project_number: "100000001"
+  workload_provider: jenkins
+  kms_key: projects/example-delivery/locations/europe-west1/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+registry:
+  type: artifact-registry
+  location: europe-west1
+deploy:
+  target: kubernetes
+  gitops: argocd

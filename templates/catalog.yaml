@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.35.0
+template_set: 0.36.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -206,7 +206,7 @@ roadmap:
   - text: "Google Cloud (Artifact Registry, Cloud KMS signing, GKE with GitOps)"
     section: cloud
     id: gcp
-  - text: "Google Cloud on Jenkins and Azure DevOps"
+  - text: "Google Cloud on Azure DevOps"
     section: ci
   - text: "Google Cloud Run"
     section: deploy

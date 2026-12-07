@@ -24,7 +24,7 @@ runner_images:
 build_image: true
 # Kubernetes (GitOps) deploys push deploy branches with the CI system's own
 # credential; locking and the sync wait stay GitHub-only.
-deploy_targets: [none, ecs, kubernetes, lambda, lambda-image, ec2, ec2-asg, static-site, container-apps, functions, app-service, app-service-zip, vmss]
+deploy_targets: [none, ecs, kubernetes, lambda, lambda-image, ec2, ec2-asg, static-site, container-apps, functions, app-service, app-service-zip, vmss, cloud-run]
 # OpenID Connect Provider plugin: Jenkins issues the id tokens. The subject
 # is the URL of the multibranch job's default-branch job; it cannot name the
 # deploy environment, so deploy roles trust the default branch too.

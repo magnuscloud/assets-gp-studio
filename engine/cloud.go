@@ -175,8 +175,8 @@ var gcpTargets = map[string]bool{NoModule: true, "kubernetes": true, "cloud-run"
 // gcpOnly reports settings Google Cloud does not support yet.
 func gcpOnly(sel Selection) error {
 	var probs []Problem
-	if sel.CI.ID != "github-actions" && sel.CI.ID != "gitlab-ci" {
-		probs = append(probs, Problem{"ci.system", "Google Cloud works with GitHub Actions and GitLab CI so far; " + sel.CI.Title + " comes next"})
+	if sel.CI.ID == "azure-devops" {
+		probs = append(probs, Problem{"ci.system", "Google Cloud works with GitHub Actions, GitLab CI and Jenkins so far; " + sel.CI.Title + " comes next"})
 	}
 	if sel.Deploy != nil && !gcpTargets[sel.Deploy.ID] {
 		probs = append(probs, Problem{"deploy.target", "on Google Cloud, deploy to GKE with GitOps (kubernetes) or Cloud Run so far; " + sel.Deploy.Title + " is not built for Google Cloud yet"})

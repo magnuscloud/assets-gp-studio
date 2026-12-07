@@ -563,6 +563,11 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Assess learns Azure federated logins (the token request, `--username "$AZURE_CLIENT_ID"`, identities exported to later steps).
 - Azure is refused with GitLab CI, Azure DevOps and Jenkins, and for other deploy targets, until they are built. Golden cases `gha-go-aks-argocd`, `gha-java-azure-acr`. **To verify on a real tenant:** Cosign reading the federated token for Key Vault, and ACR ABAC conditions.
 
+### 2026-12-07: Google Cloud on Jenkins (template set 0.36.0)
+
+- Jenkins stages that use Google Cloud bind an *OpenID Connect id token* credential (`gpstudio-gcp-ci`, `gpstudio-gcp-deploy-<env>`, audience the provider's URL) and write it with the `external_account` configuration to `$GPSTUDIO_GCP_DIR` (inside the stage's temporary `HOME`, umask 077, removed when the stage ends). The refresh before signing rebinds the credential. Service account emails are global variables (`GPSTUDIO_GCP_CI_SERVICE_ACCOUNT`, `GPSTUDIO_<ENV>_GCP_SERVICE_ACCOUNT`).
+- Jenkins tokens carry no repository claim, so the provider's attribute condition is `assertion.sub.startsWith('<jenkins>/job/<folder>/job/<name>/')`; each service account still trusts one exact subject. Golden cases `jk-go-gke-argocd`, `jk-dotnet-cloud-run`. **To verify on a real Jenkins:** the token exchange with Google STS, and the issuer reachable from Google.
+
 ### 2026-12-07: Google Cloud on GitLab CI (template set 0.35.0)
 
 - GitLab jobs that use Google Cloud get an `id_tokens` token whose audience is the provider's URL (with `${GPSTUDIO_GCP_PROJECT_NUMBER}` when the number is a CI/CD variable). The job writes it and the `external_account` configuration to `$HOME/gcp` (umask 077), as on GitHub Actions; no refresh step (the token lives as long as the job). Artifact Registry login, GKE GitOps and Cloud Run work as on GitHub Actions.

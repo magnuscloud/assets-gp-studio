@@ -297,7 +297,7 @@ func TestAllCombinationsGenerate(t *testing.T) {
 						if m, _ := c.Module("registry", reg); m != nil && m.RequiresCloud != "" && m.RequiresCloud != cl {
 							continue // refused by design (registry.type needs its cloud)
 						}
-						if cl == "gcp" && ci != "github-actions" && ci != "gitlab-ci" {
+						if cl == "gcp" && ci == "azure-devops" {
 							continue // Google Cloud is built on GitHub Actions first (docs/design/gcp.md)
 						}
 						cloud := "cloud: {provider: aws, region: eu-west-1}"

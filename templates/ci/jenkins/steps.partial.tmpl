@@ -9,7 +9,9 @@ sh(label: [[ groovy .Label ]], script: '''#!/bin/bash
 
 [[- define "jkRunBody" -]]
 set -eo pipefail
-[[- if and .Step.WithRole .Root.P.Azure ]]
+[[- if and .Step.WithRole .Root.P.GCP ]]
+# Google Cloud: tools read the credential configuration in $[[ .Root.Brand.VarPrefix ]]_GCP_DIR.
+[[- else if and .Step.WithRole .Root.P.Azure ]]
 . "$[[ .Root.Brand.VarPrefix ]]_AZURE_ENV" # this stage's Azure sign-in
 [[- else if .Step.WithRole ]]
 . "$[[ .Root.Brand.VarPrefix ]]_AWS_ENV" # this stage's AWS session
@@ -37,6 +39,28 @@ printf 'export %q\n' "AZURE_CLIENT_ID=$[[ .IDVar ]]" \
 [[- end ]]
 [[- end -]]
 
+[[- define "jkGcpLogin" -]]
+[[- /* Body of the Google Cloud sign-in: the id token and the credential configuration to the stage's folder. */ -]]
+[[- $vp := .Root.Brand.VarPrefix ]][[ $s := .Step -]]
+set -eo pipefail
+[[- if not (index $s.With "refresh") ]]
+printf '%s\n' "$[[ .IDVar ]]" | grep -Eqx '[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com' \
+  || { echo "Set the variable [[ .IDVar ]] to a service account email (see [[ .Root.Brand.Dir ]]/gcp-permissions.md)." >&2; exit 1; }
+[[- if index $s.With "project_number_var" ]]
+PROJECT_NUMBER="$[[ index $s.With "project_number_var" ]]"
+printf '%s\n' "$PROJECT_NUMBER" | grep -Eqx '[0-9]{6,20}' \
+  || { echo "Set the variable [[ index $s.With "project_number_var" ]] to the project number (see [[ .Root.Brand.Dir ]]/gcp-permissions.md)." >&2; exit 1; }
+[[- end ]]
+[[- end ]]
+umask 077
+mkdir -p "$[[ $vp ]]_GCP_DIR"
+[[- if not (index $s.With "refresh") ]]
+printf '{"type":"external_account","audience":"//iam.googleapis.com/%s","subject_token_type":"urn:ietf:params:oauth:token-type:jwt","token_url":"https://sts.googleapis.com/v1/token","service_account_impersonation_url":"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/%s:generateAccessToken","credential_source":{"file":"[[ gcpTokenPath ]]"}}\n' \
+  "[[ index $s.With "provider" ]]" "$[[ .IDVar ]]" > "$[[ $vp ]]_GCP_DIR/credentials.json"
+[[- end ]]
+printf '%s' "$[[ $vp ]]_ID_TOKEN" > "$[[ $vp ]]_GCP_DIR/token"
+[[- end -]]
+
 [[- define "jkStep" -]]
 [[- $root := .Root ]][[ $st := .Stage ]][[ $s := .Step ]][[ $vp := $root.Brand.VarPrefix ]]
 [[- $aws := runnerImage "aws" ]]
@@ -48,6 +72,20 @@ printf 'export %q\n' "AZURE_CLIENT_ID=$[[ .IDVar ]]" \
 script { env.GIT_COMMIT = checkout(scm).GIT_COMMIT; env.[[ $vp ]]_COMMIT = env.GIT_COMMIT }
 [[- else if eq $s.Kind "setup-runtime" ]]
 [[ include "jkSh" (dict "Label" (printf "%s: the stage container (%s build image, pinned by digest)" $s.Name $root.P.Language.Title) "Body" (join $root.P.Runtime.Check "\n")) ]]
+[[- else if and (eq $s.Kind "cloud-login") (eq (index $s.With "cloud") "gcp") ]]
+[[- $idVar := index $s.With "account_var" ]][[ if $st.Environment ]][[ $idVar = jkEnvVar $st.Environment $idVar ]][[ end ]]
+[[- if index $s.With "refresh" ]]
+// [[ $s.Name ]]: a fresh id token (credential [[ $st.Credential ]]) for the steps below.
+[[- else ]]
+// [[ $s.Name ]]: this build's id token (credential [[ $st.Credential ]], OpenID
+// Connect Provider plugin, audience: the workload identity provider's URL) and a
+// credential configuration that exchanges it for the service account's short-lived
+// token, in a folder only this stage keeps. The service account trusts builds of
+// [[ $root.P.DefaultBranch ]] of this job only (see [[ $root.Brand.Dir ]]/gcp-permissions.md). No key is stored.
+[[- end ]]
+withCredentials([string(credentialsId: [[ groovy $st.Credential ]], variable: '[[ $vp ]]_ID_TOKEN')]) {
+[[ indent 4 (include "jkSh" (dict "Label" $s.Name "Body" (include "jkGcpLogin" (dict "Root" $root "Step" $s "IDVar" $idVar)))) ]]
+}
 [[- else if and (eq $s.Kind "cloud-login") (eq (index $s.With "cloud") "azure") ]]
 [[- $idVar := index $s.With "client_id_var" ]][[ if $st.Environment ]][[ $idVar = jkEnvVar $st.Environment $idVar ]][[ end ]]
 [[- if index $s.With "refresh" ]]
@@ -70,6 +108,8 @@ withCredentials([string(credentialsId: [[ groovy $st.Credential ]], variable: '[
 withCredentials([string(credentialsId: [[ groovy $st.Credential ]], variable: '[[ $vp ]]_ID_TOKEN')]) {
 [[ indent 4 (include "jkSh" (dict "Label" $s.Name "Body" (printf "set -eo pipefail\ncreds=$(docker run --rm -e AWS_REGION -e %s_ID_TOKEN -e ROLE_ARN=\"$%s\" \\\n  -e SESSION=\"%s-$BUILD_NUMBER\" --entrypoint sh %s \\\n  -c 'aws sts assume-role-with-web-identity --role-arn \"$ROLE_ARN\" --role-session-name \"$SESSION\" --web-identity-token \"$%s_ID_TOKEN\" --duration-seconds 3600 --query \"Credentials.[AccessKeyId,SecretAccessKey,SessionToken]\" --output text')\nset -- $creds\nif [ \"$#\" -ne 3 ]; then echo \"AWS sign-in failed: check %s and the role's trust policy.\" >&2; exit 1; fi\numask 077\nprintf 'export AWS_ACCESS_KEY_ID=%%s AWS_SECRET_ACCESS_KEY=%%s AWS_SESSION_TOKEN=%%s\\n' \"$1\" \"$2\" \"$3\" > \"$%s_AWS_ENV\"" $vp $roleVar $root.Brand.Command $aws $vp $roleVar $vp))) ]]
 }
+[[- else if and (eq $s.Kind "registry-login") (eq (index $s.With "login") "gar") ]]
+[[ include "jkSh" (dict "Label" $s.Name "Body" (printf "set -eo pipefail\n%s" $s.Run)) ]]
 [[- else if and (eq $s.Kind "registry-login") (eq (index $s.With "login") "acr") ]]
 [[ include "jkSh" (dict "Label" $s.Name "Body" (printf "set -eo pipefail\n. \"$%s_AZURE_ENV\" # this stage's Azure sign-in\n%s" $vp $s.Run)) ]]
 [[- else if eq $s.Kind "registry-login" ]]

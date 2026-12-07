@@ -1,16 +1,16 @@
 {
   "config_sha256": "af21f599c234575c1aa7b72a83d66c0b0b28fe642aeadbb3d16dc188c029d3b7",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "72e099dd9b3acd0e8db63eaeefaa96e899916083308ea4b8a7e142560a576367",
-    ".gpstudio/NEXT_STEPS.md": "ffeec07cff355279c68b2151880df67d2a628d11fceafac6b6c4063f70e613fe",
-    ".gpstudio/architecture.md": "9c72bb50efcdd768a4fef822b699987e9751a3b3312bfdc3be5f684ba37f55b4",
-    ".gpstudio/azure-permissions.md": "109df77011b1be17f76f8c9b0810eaf51d4ea81f6488c6862df8a3f44cb962a2",
+    ".azure-pipelines/gpstudio-ci.yml": "bdd797d7f0a7a20e9773d7d4852d6a3b9a415ef473d2885e4338e91ce4bfa9d7",
+    ".gpstudio/NEXT_STEPS.md": "85b261c0111fd55122278d29fc21066c9ab9572b2e017ee85d08710b2ec1061c",
+    ".gpstudio/architecture.md": "6070df3188e2d42048a700110bd3f5eeca066a639a08c4aacb93a31111ce6ca4",
+    ".gpstudio/azure-permissions.md": "05ddc07945d196f42452e0e71a1f4e3efde3fbc93759c9c1582b772a442502de",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/image-bake.sh": "a56f87eb76f307cc5979d3f3a14af8e247f48bcb6b07ab91de8207e3fac7c8eb",
-    ".gpstudio/deploy/smoke-test.sh": "60066db9cc7fe820428a6ef0c94e2ef0528c681546eaf43f5d078becd2ae89fd",
-    ".gpstudio/deploy/vm-install.sh": "6a30288927607a71be8d44c9b6687c9f27374ab403451db8ca511edf3e781a72",
-    ".gpstudio/deploy/vmss-deploy.sh": "4b4d07c67a7f13a2514f9bc4911fecb10ccce8bc551908b1c1b4dc139e4b58b2",
-    ".gpstudio/policy.yaml": "979cb9a820622e3dd7377948a2847f7f0be6ad30c3061bf6db58aebc127cd7be"
+    ".gpstudio/deploy/image-bake.sh": "1c58e473e7af96f29d9853e031c6e423f42b77b45a1c43fc1b660292c59f34a8",
+    ".gpstudio/deploy/smoke-test.sh": "85e13f63c1158bcf4d539d1604e09cb78ef3430a474e8761fd97695d8e753832",
+    ".gpstudio/deploy/vm-install.sh": "b24faffa4ad992352612eb5a587f8d76f7bcc1b23b84a9d94bfd7a99acc99f1a",
+    ".gpstudio/deploy/vmss-deploy.sh": "65abf1e0cd3ed024f5df76ef0307cccfe8979d9cb02cbb658be1565b01063138",
+    ".gpstudio/policy.yaml": "e62038948ea2037fc91530b680fe4411e69c7903706369d7f8d1bb82f2cea17f"
   },
   "generator": "GP Studio",
   "modules": {
@@ -20,5 +20,5 @@
     "language": "dotnet@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.35.0"
+  "template_set": "0.36.0"
 }

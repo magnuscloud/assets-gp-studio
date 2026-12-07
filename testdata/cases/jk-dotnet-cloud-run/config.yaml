@@ -1,0 +1,21 @@
+# .NET service on jenkins to Google Cloud Run; project number from a global
+# variable.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: portal-api
+ci:
+  system: jenkins
+  repository: example-org/portal-api
+  jenkins_url: https://jenkins.example.com
+language:
+  id: dotnet
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  workload_provider: jenkins
+  kms_key: projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+registry:
+  type: artifact-registry
+  location: us-central1
+deploy:
+  target: cloud-run

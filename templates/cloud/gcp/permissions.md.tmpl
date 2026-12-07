@@ -3,6 +3,15 @@
 [[- $run := and .P.CD (eq .P.CD.Target.ID "cloud-run") -]]
 [[- $claim := "repository" -]]
 [[- if eq .P.CI.ID "gitlab-ci" ]][[ $claim = "project_path" ]][[ end -]]
+[[- $mapping := printf "google.subject=assertion.sub,attribute.%s=assertion.%s" $claim $claim -]]
+[[- $cond := printf "assertion.%s == '%s'" $claim (or .CI.repository .RepoPlaceholder) -]]
+[[- $what := printf "%s repository" .P.Terms.Platform -]]
+[[- if eq .P.CI.ID "gitlab-ci" ]][[ $what = printf "%s project" .P.Terms.Platform ]][[ end -]]
+[[- if eq .P.CI.ID "jenkins" ]]
+[[- $mapping = "google.subject=assertion.sub" ]]
+[[- $cond = printf "assertion.sub.startsWith('%s')" (trimSuffix (printf "job/%s/" .P.DefaultBranch) (index .P.Identities 0).Subject) ]]
+[[- $what = "Jenkins job" ]]
+[[- end -]]
 [[- $num := or (index .Cloud "project_number") "<PROJECT_NUMBER>" -]]
 [[- $pool := index .Cloud "workload_pool" -]]
 [[- $prov := index .Cloud "workload_provider" -]]
@@ -50,17 +59,16 @@ One pool for the pipelines, with an OIDC provider for [[ .P.CI.Title ]]:
 
 - Issuer `[[ .OIDC.Issuer ]]`; allowed audience: the default (the provider's
   own URL, `https://iam.googleapis.com/[[ $poolPath ]]/providers/[[ $prov ]]`).
-- Attribute mapping `google.subject=assertion.sub`, plus
-  `attribute.[[ $claim ]]=assertion.[[ $claim ]]`.
-- **Attribute condition** `assertion.[[ $claim ]] == '[[ or .CI.repository .RepoPlaceholder ]]'`, so tokens
-  from any other [[ .P.Terms.Platform ]] [[ if eq .P.CI.ID "gitlab-ci" ]]project[[ else ]]repository[[ end ]] are refused before any binding is read.
+- Attribute mapping `[[ $mapping ]]`.
+- **Attribute condition** `[[ $cond ]]`, so tokens
+  from any other [[ $what ]] are refused before any binding is read.
 
 ```sh
 gcloud iam workload-identity-pools providers create-oidc [[ $prov ]] \
   --location=global --workload-identity-pool=[[ $pool ]] \
   --issuer-uri=[[ .OIDC.Issuer ]] \
-  --attribute-mapping='google.subject=assertion.sub,attribute.[[ $claim ]]=assertion.[[ $claim ]]' \
-  --attribute-condition="assertion.[[ $claim ]] == '[[ or .CI.repository .RepoPlaceholder ]]'"
+  --attribute-mapping='[[ $mapping ]]' \
+  --attribute-condition="[[ $cond ]]"
 ```
 
 ## Service accounts and who may use them

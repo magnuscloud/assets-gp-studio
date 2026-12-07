@@ -272,7 +272,11 @@ func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplC
 	ctx.OIDC.Audience = sel.Cloud.OIDCAudience
 	if sel.Cloud.ID == "gcp" {
 		// The provider's own URL; a blank project number is a CI variable.
-		ctx.OIDC.Audience = "https://iam.googleapis.com/" + strings.ReplaceAll(gcpProviderPath(cfg), "$PROJECT_NUMBER", "${"+ev("GCP_PROJECT_NUMBER")+"}")
+		num := "<PROJECT_NUMBER>"
+		if sel.CI.ID == "gitlab-ci" {
+			num = "${" + ev("GCP_PROJECT_NUMBER") + "}" // GitLab expands it in id_tokens
+		}
+		ctx.OIDC.Audience = "https://iam.googleapis.com/" + strings.ReplaceAll(gcpProviderPath(cfg), "$PROJECT_NUMBER", num)
 	}
 	if sel.CI.OIDC != nil && sel.CI.OIDC.Audience != "" {
 		ctx.OIDC.Audience = sel.CI.OIDC.Audience
