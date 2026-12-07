@@ -224,7 +224,16 @@ require(EXEC_JS);
 
 globalThis.gpstudioReady = serveUI;
 const go = new Go();
-go.argv = ["gpstudio", ...args];
+// Windows absolute paths in arguments (C:\x or C:/x, alone or after --flag=)
+// in Go's form, /C:/x, as Go under js/wasm sees only paths that start with /.
+const winAbs = /^([A-Za-z]:[\\/].*)$/;
+const goArg = (a) => {
+  if (process.platform !== "win32") return a;
+  const eq = a.startsWith("--") ? a.indexOf("=") : -1;
+  const [head, val] = eq > 0 ? [a.slice(0, eq + 1), a.slice(eq + 1)] : ["", a];
+  return winAbs.test(val) ? head + "/" + val.replace(/\\/g, "/") : a;
+};
+go.argv = ["gpstudio", ...args.map(goArg)];
 const tmp = os.tmpdir();
 // Go's js/wasm runtime caps argv plus environment at a few KB, so pass only
 // what GP Studio reads.
