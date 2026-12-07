@@ -31,6 +31,12 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	}
 	p.Zip = sel.Deploy != nil && sel.Deploy.Package == "zip"
 	p.LambdaImage = sel.Deploy != nil && sel.Deploy.ID == "lambda-image"
+	if sel.Deploy != nil && sel.Deploy.ID == "cloud-run" {
+		p.FunctionTarget = str("deploy.function_target")
+		if p.FunctionTarget != "" {
+			p.FunctionSignature = orDefault(str("deploy.function_signature"), "http")
+		}
+	}
 	if p.Zip {
 		// The registry settings do not apply: packages go to S3.
 		p.Registry, p.RegistryLogin, p.RegistryHost, p.Repository = "Amazon S3", "", "", ""
@@ -129,6 +135,12 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	}
 	p.Terms = termsOf(sel.CI)
 	p.EnvOIDC = sel.CI.OIDC != nil && sel.CI.OIDC.EnvironmentSubject != sel.CI.OIDC.Subject
+	if p.FunctionTarget != "" && !flag("container.generate_dockerfile") {
+		p.Warnings = append(p.Warnings, "deploy.function_target: your own Dockerfile must start the Functions Framework; the setting only shapes the generated Dockerfile.")
+	}
+	if p.FunctionSignature == "cloudevent" && str("deploy.smoke_path") != "" {
+		p.Warnings = append(p.Warnings, "deploy.smoke_path: a CloudEvent function does not answer a plain GET with 200; leave the path blank and use deploy.smoke_command to send it a test event.")
+	}
 	if flag("container.generate_dockerfile") && !p.Zip {
 		p.baseImages = map[string]string{}
 		stages := make([]string, 0, len(sel.Language.BaseImages))

@@ -49,6 +49,23 @@
       "default": "",
       "pattern": "^([a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?)?$"
     },
+    "function_target": {
+      "title": "Function name",
+      "description": "Set it to deploy a Cloud Run function, built as an image like any service: the generated Dockerfile starts the Functions Framework, which serves this function (FUNCTION_TARGET). Node.js and Python start the framework themselves; with Go, Java and .NET your program must start it. Leave blank for an ordinary service.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([A-Za-z_][A-Za-z0-9_.$]{0,127})?$"
+    },
+    "function_signature": {
+      "title": "Function type",
+      "description": "http: the function answers HTTP requests. cloudevent: an Eventarc trigger delivers events to it (the smoke test's HTTP check then usually needs to be blank). Only used with a function name.",
+      "type": "string",
+      "enum": [
+        "http",
+        "cloudevent"
+      ],
+      "default": "http"
+    },
     "smoke_path": {
       "title": "Smoke test path",
       "description": "Checked after each deploy at the environment's base URL (CI variable GPSTUDIO_BASE_URL); must return HTTP 200. Leave blank to skip the HTTP check (not recommended).",

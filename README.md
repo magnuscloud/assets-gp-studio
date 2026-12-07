@@ -42,7 +42,7 @@ shows the same list, read from the catalog.
 | Registries | Amazon ECR, Azure Container Registry, Google Artifact Registry, Harbor, any OCI registry (Artifactory, Nexus) |
 | AWS deploy targets | Amazon ECS; Amazon EKS with GitOps (Argo CD or Flux); AWS Lambda (signed zip in S3, or container image); Amazon EC2 in place through SSM Run Command; EC2 Auto Scaling from AMIs baked in CI; static sites on S3 and CloudFront |
 | Azure deploy targets | AKS with GitOps; Azure Container Apps; Azure Functions (signed zip in Blob Storage, slot swap); App Service from containers or zip packages (slot swap); VM Scale Sets from Compute Gallery images baked in CI |
-| Google Cloud deploy targets | GKE with GitOps; Cloud Run (new revision without traffic, then all traffic). All four CI systems. Next: Cloud Run functions as images, managed instance groups |
+| Google Cloud deploy targets | GKE with GitOps; Cloud Run (new revision without traffic, then all traffic), including Cloud Run functions built as images (`deploy.function_target`). All four CI systems. Next: managed instance groups |
 | Cloud identity | OIDC only: AWS IAM roles, Azure managed identities with federated credentials, Google Cloud service accounts through Workload Identity Federation. No stored cloud keys |
 | Signing | Cosign with AWS KMS, Azure Key Vault or Cloud KMS; SBOM attestations |
 | Environments | An ordered list (`deploy.environments`, default DEV, INT, PROD): the first from CI, the rest from CD with approvals; rollback by re-deploying a release |

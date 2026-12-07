@@ -1,15 +1,15 @@
 {
   "config_sha256": "9cd229eaa33285fa84b5b9b868a75be5edd77a113bde1b12679de0e9d6d67d7a",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "77e3f48f52c6ef0e9471481f25f781ed9df656e3ee1a84a7e5909e84135219d5",
-    ".gpstudio/architecture.md": "ef5f73e1eca225aa800561187184d1dff0f3d9964877499047e36251429265ee",
-    ".gpstudio/azure-permissions.md": "a148fd65e6bcc58e2e43843fc6e8d7bb0dccbcf69107a52542b312cb861f8bae",
+    ".gpstudio/NEXT_STEPS.md": "d9bc8f9b7c387261446f6d08c3453baef456f64b37b526539969b0cfb679c57b",
+    ".gpstudio/architecture.md": "219cc971c49df8c167509445312dc3810e876f6065a6912a8bbf7bd7179c2e3c",
+    ".gpstudio/azure-permissions.md": "9f396c74527e091e61274cec6691c0a582a794e9e401d116d1e30afec13a687a",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/smoke-test.sh": "df0bd0b40b4bbe92d57563a8b4e9e40b3448e392f5509b152f0501a470db432a",
-    ".gpstudio/deploy/webapp-deploy.sh": "ae0e2487f0c5632696a1262dca37eeaf631765d96e35fee0f7ceb0e4183e26e4",
-    ".gpstudio/policy.yaml": "48ff12e8d808293cb9c92c9414a6fdfb5e141b6fec7546d2b3cbbde0e9b00c5c",
-    ".jenkins/gpstudio.Jenkinsfile": "aa5b7af5ddb207c6441f98ca5dd043a9f7a3d8079c2cd298c2fcf6aac64a219e",
-    "Dockerfile": "ff0a3cb5d3c0f009486ba21d8b7a362e9961ca247af855f9aed10589608a0fed"
+    ".gpstudio/deploy/smoke-test.sh": "09f8c43dd4c4168341f1e88298d42cfd21f64c9f790a30c7e20ae9142308cab8",
+    ".gpstudio/deploy/webapp-deploy.sh": "53e0275508261e85117e574579652a807f989b96d72287ef93c7bbf04ac1726f",
+    ".gpstudio/policy.yaml": "8c7e3ba10047bb3ec0a0e8920c7e019a01b46d287cb435852738d269ce435607",
+    ".jenkins/gpstudio.Jenkinsfile": "faab1dd548e6fc745639b79dddcbd924131051f59973c3bea688a2b61f3f10e3",
+    "Dockerfile": "2246dcc65783c0c3d066c485d183f3f49f6d3d12b9a94902ce610cc1926b3cac"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "go@0.3.0",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.37.0"
+  "template_set": "0.38.0"
 }

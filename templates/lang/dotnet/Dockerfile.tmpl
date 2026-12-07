@@ -24,6 +24,10 @@ CMD ["[[ .P.CD.Handler ]]"]
 FROM [[ baseImage "runtime" ]]
 WORKDIR /app
 COPY --from=build /out /app
+[[ if .P.FunctionTarget -]]
+# Cloud Run function: the Functions Framework serves this function on $PORT.
+ENV FUNCTION_TARGET=[[ .P.FunctionTarget ]] FUNCTION_SIGNATURE_TYPE=[[ .P.FunctionSignature ]]
+[[ end -]]
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "/app/[[ trimSuffix ".csproj" (pathBase .Lang.project) ]].dll"]

@@ -1,0 +1,25 @@
+# Python (Poetry) CloudEvent function on jenkins, deployed to Cloud Run as an
+# image; no HTTP smoke check, a test event instead.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: order-events
+ci:
+  system: jenkins
+  repository: example-org/order-events
+  jenkins_url: https://jenkins.example.com
+language:
+  id: python-poetry
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  workload_provider: jenkins
+  kms_key: projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+registry:
+  type: artifact-registry
+  location: us-central1
+deploy:
+  target: cloud-run
+  function_target: on_order
+  function_signature: cloudevent
+  smoke_path: ""
+  smoke_command: sh scripts/send-test-event.sh

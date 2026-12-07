@@ -1,6 +1,6 @@
 id: cloud-run
 kind: deploy
-version: 0.1.0
+version: 0.2.0
 title: Google Cloud Run (new revision)
 # Images come from Artifact Registry; CD verifies the signature before every
 # environment after the first. The services already exist; deploys only
@@ -17,6 +17,7 @@ files:
 
 features:
   - {card: Deployment, text: "Google Cloud Run: new revision with the image by digest and no traffic, wait until it is ready, then move all traffic to it; the previous revision stays for a rollback", tool: gcloud}
+  - {card: Deployment, text: "Cloud Run functions as images: with a function name set, the generated Dockerfile starts the Functions Framework (HTTP or CloudEvent), so the function deploys and rolls back exactly like a service", tool: gcloud}
 
 tips:
   - title: Let your IaC own the Cloud Run service, not its image or traffic.

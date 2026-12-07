@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.37.0
+template_set: 0.38.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -209,8 +209,6 @@ roadmap:
   - text: "Google Cloud Run"
     section: deploy
     id: cloud-run
-  - text: "Cloud Run functions, built as images"
-    section: deploy
   - text: "Compute Engine managed instance groups from baked images"
     section: deploy
     id: mig

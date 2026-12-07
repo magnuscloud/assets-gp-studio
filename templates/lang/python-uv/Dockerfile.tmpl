@@ -28,7 +28,15 @@ WORKDIR /app
 ENV PYTHONPATH=/app/deps PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY --from=build /deps /app/deps
 COPY . /app
+[[ if .P.FunctionTarget -]]
+# Cloud Run function: the Functions Framework serves this function on $PORT.
+ENV FUNCTION_TARGET=[[ .P.FunctionTarget ]] FUNCTION_SIGNATURE_TYPE=[[ .P.FunctionSignature ]]
+[[ end -]]
 USER nonroot
 EXPOSE 8080
+[[ if .P.FunctionTarget -]]
+CMD ["-m", "functions_framework"]
+[[ else -]]
 CMD [[ jsonArgs .Lang.start ]]
+[[ end -]]
 [[ end -]]

@@ -165,6 +165,19 @@ Each environment's service exists already, made by your IaC, with:
 - A container named `[[ .P.CD.Container ]]`; deploys change only its image.
 [[- end ]]
 
+[[- if .P.FunctionTarget ]]
+
+**Function.** The image serves the function `[[ .P.FunctionTarget ]]` ([[ .P.FunctionSignature ]])
+through the Functions Framework. Create each service as an ordinary Cloud
+Run service that runs a container image, not with a source deploy (`gcloud
+run deploy --function` or `gcloud functions deploy`): those build the code
+on Google's side, so what runs would not be the image CI scanned and signed.
+[[- if eq .P.FunctionSignature "cloudevent" ]] The IaC also owns the Eventarc
+trigger that delivers events to the service, and its trigger service account
+needs Cloud Run Invoker on it.
+[[- end ]]
+[[- end ]]
+
 Each deploy creates a revision with the new image and no traffic, waits
 until it is ready, then moves all traffic to it. Tell the IaC to ignore the
 image and the traffic split, or its next run rolls the release back.

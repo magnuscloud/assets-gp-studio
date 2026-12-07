@@ -37,6 +37,10 @@ type Pipeline struct {
 	// LambdaImage: the image is built on an AWS Lambda base image (target
 	// lambda-image).
 	LambdaImage bool
+	// FunctionTarget and FunctionSignature: a Cloud Run function built as an
+	// image (target cloud-run with deploy.function_target set). The generated
+	// Dockerfile starts the Functions Framework, which serves FUNCTION_TARGET.
+	FunctionTarget, FunctionSignature string
 	// Azure: the cloud is Microsoft Azure (managed identities, ACR, Key Vault).
 	Azure bool
 	// GCP: the cloud is Google Cloud (Workload Identity Federation with a

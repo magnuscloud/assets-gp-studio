@@ -1,0 +1,22 @@
+# Node.js (pnpm) HTTP function on gitlab-ci, deployed to Cloud Run as an
+# image: the generated Dockerfile starts the Functions Framework.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: price-fn
+ci:
+  system: gitlab-ci
+  repository: example-group/price-fn
+language:
+  id: node-pnpm
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  project_number: "100000001"
+  workload_provider: gitlab
+  kms_key: projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+registry:
+  type: artifact-registry
+  location: europe-west1
+deploy:
+  target: cloud-run
+  function_target: quotePrice
