@@ -8,18 +8,45 @@ leaves your machine.
 
 > Formerly SecureFlow: projects saved under that name still open, and the
 > tool lists the old files to move or delete. Name and checks: `SPEC.md`
-> (section 1). Status: milestones A and B (GitHub Actions CI for Java/Maven
-> and Node.js on AWS; CD to Amazon ECS and to EKS with Argo CD or Flux) and
-> C: GitLab CI, Azure DevOps Pipelines and Jenkins, each with CD to Amazon
-> ECS and to EKS with GitOps. Milestone D: Go, Python (pip, uv or Poetry),
-> Node.js with npm, pnpm or Yarn, Java with Gradle and .NET builds on all four CI systems, and AWS Lambda and Amazon
-> EC2 deploys (signed zip packages in S3; EC2 in place through SSM Run Command;
-> Lambda also from container images; EC2 Auto Scaling from AMIs baked in CI),
-> plus static sites on S3 and CloudFront. Milestone E (in progress): Microsoft
-> Azure on all four CI systems (Azure Container Registry, Key Vault signing,
-> managed identities with federated credentials; CD to AKS with GitOps, to
-> Azure Container Apps, to Azure Functions from signed zip packages in Blob Storage, and to Azure App
-> Service with slot swaps, and to VM Scale Sets from gallery images baked in CI).
+> (section 1).
+
+GP Studio builds and ships applications: build, test, scan, package, sign and
+deploy. It never provisions infrastructure (clusters, networks, IAM roles,
+registries, keys); it lists what your own infrastructure code must provide.
+
+## Four modules
+
+GP Studio has four modules of equal weight, in the CLI and in the local UI:
+
+| Module | For | Command |
+|---|---|---|
+| **Generate** | A new golden-path pipeline for a repository, from settings you choose | `gpstudio init` |
+| **Assess** | How far an existing pipeline is from the golden path: 35 controls, score, coverage and level | `gpstudio assess` |
+| **Modernize** | Fix what Assess found, in place, in the team's own pipeline files | `gpstudio modernize` |
+| **Migrate** | Move a pipeline to another CI system, as the golden path rather than a line-by-line copy | `gpstudio migrate --to` |
+
+Around them: `upgrade` and `validate` keep generated projects current and
+unedited, `report` writes an HTML page for reviewers, `ui` opens the local web
+UI, and `version --check` looks for a newer release.
+
+## What is supported
+
+Template set 0.32.0 (`templates/catalog.yaml`). The UI's **Supported** tab
+shows the same list, read from the catalog.
+
+| Area | Supported |
+|---|---|
+| CI systems | GitHub Actions, GitLab CI, Azure DevOps Pipelines, Jenkins (every deploy target on all four) |
+| Languages | Java (Maven, Gradle), Node.js (npm, pnpm, Yarn), Python (pip, uv, Poetry), Go, .NET |
+| Clouds | AWS, Microsoft Azure. Google Cloud is being built (design: `docs/design/gcp.md`) |
+| Registries | Amazon ECR, Azure Container Registry, Harbor, any OCI registry (Artifactory, Nexus) |
+| AWS deploy targets | Amazon ECS; Amazon EKS with GitOps (Argo CD or Flux); AWS Lambda (signed zip in S3, or container image); Amazon EC2 in place through SSM Run Command; EC2 Auto Scaling from AMIs baked in CI; static sites on S3 and CloudFront |
+| Azure deploy targets | AKS with GitOps; Azure Container Apps; Azure Functions (signed zip in Blob Storage, slot swap); App Service from containers or zip packages (slot swap); VM Scale Sets from Compute Gallery images baked in CI |
+| Cloud identity | OIDC only: AWS IAM roles, Azure managed identities with federated credentials. No stored cloud keys |
+| Signing | Cosign with AWS KMS or Azure Key Vault; SBOM attestations |
+| Environments | An ordered list (`deploy.environments`, default DEV, INT, PROD): the first from CI, the rest from CD with approvals; rollback by re-deploying a release |
+| Dependency updates | Dependabot (GitHub Actions) or a Renovate seed (`renovate.json5`, other CI systems) |
+| Assess, Modernize, Migrate | Read GitHub Actions, GitLab CI, Azure Pipelines and Jenkinsfiles; Modernize also fixes Dockerfiles |
 
 ## Download a release
 
@@ -209,7 +236,7 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   Added folders are read-only: the only path the browser ever sends is the
   one typed into Add repository, which the server checks (an existing folder,
   not the file system root or your home folder); after that it uses ids.
-- **Start page (My pipelines):** every project in the output folder, newest
+- **Generate page (your pipelines):** every project in the output folder, newest
   first. Click one to open its overview and edit any section; changes are
   saved as you make them. **Copy to new** starts a project with the same
   settings, without the project name, repository and image name. **Delete**
@@ -278,13 +305,21 @@ Build and test → secret scan (Gitleaks) → SAST (Semgrep) → dependency scan
 (Trivy) → IaC scan (Checkov) → build image → image scan (Trivy) → SBOM (Syft)
 → on the default branch only: push to the registry by digest, sign with a
 cloud KMS key and attest the SBOM (Cosign). Only the publish job can reach the
-cloud, through OIDC; no long-lived keys.
+cloud, through OIDC; no long-lived keys. With a deploy target, CI pushes a
+candidate, deploys it to the first environment and smoke-tests it, then
+promotes and signs the release; CD deploys that same release to each later
+environment in order, behind approvals. Zip-based targets (Lambda, EC2,
+Azure Functions, App Service zip) sign the package with `cosign sign-blob`
+instead of an image.
 
-**No infrastructure code is generated.** The AWS resources the pipeline uses
-(the CI role, the ECR repository, the KMS signing key) come from the IaC that
-owns your accounts. `.gpstudio/aws-permissions.md` lists exactly what that
-code must provide: the role's trust and permission policies as JSON, and the
-repository and key settings. No account IDs are written into any file.
+**No infrastructure code is generated.** The cloud resources the pipeline uses
+(the CI roles or managed identities, the registry, the signing key, the deploy
+targets) come from the IaC that owns your accounts. On AWS,
+`.gpstudio/aws-permissions.md` lists exactly what that code must provide: the
+roles' trust and permission policies as JSON, and the repository and key
+settings; on Azure, `.gpstudio/azure-permissions.md` lists the managed
+identities, federated credentials and role assignments. No account or subscription IDs are written
+into any file.
 
 ### GitLab CI
 
@@ -294,10 +329,10 @@ in a pinned Docker CLI image with a Docker-in-Docker service (runners must
 allow privileged containers; GitLab.com's hosted runners do), the build runs in
 the language's pinned build image, and AWS access comes from a GitLab ID token
 in the jobs that need it. With a deploy target, CD is the later part of the same
-pipeline: INT and PROD are manual jobs in protected environments, and a pipeline
-run by hand with `GPSTUDIO_RELEASE_IMAGE` rolls back. GitLab ID tokens cannot
-name the environment, so the deploy roles trust the default branch; NEXT_STEPS
-says how to protect it. Kubernetes (GitOps) deploys are GitHub-only for now.
+pipeline: the environments after the first are manual jobs in protected
+environments, and a pipeline run by hand with `GPSTUDIO_RELEASE_IMAGE` rolls
+back. GitLab ID tokens cannot name the environment, so the deploy roles trust
+the default branch; NEXT_STEPS says how to protect it.
 
 ### Azure DevOps Pipelines
 
@@ -308,11 +343,10 @@ self-hosted Linux pool with Docker), the build runs in the language's pinned
 build image as a container job, and AWS access comes from an AWS service
 connection per role (AWS Toolkit for Azure DevOps, *Use OIDC*): the role trusts
 that one connection, and the connection's checks (branch control, approvals)
-decide which runs may use it. With a deploy target, INT and PROD are later
-stages that deploy to Azure DevOps environments behind approval checks, and a
+decide which runs may use it. With a deploy target, the environments after the
+first are later stages that deploy to Azure DevOps environments behind approval checks, and a
 run started by hand with the `releaseImage` parameter rolls back. Set
 `ci.organization_id` (the organization's GUID) to fill in the OIDC issuer.
-Kubernetes (GitOps) deploys are GitHub-only for now.
 
 ### Jenkins
 
@@ -323,15 +357,17 @@ With `ci.system: jenkins` the same stages are generated into
 build runs in the language's pinned build image (Docker Pipeline plugin). AWS
 access comes from OpenID Connect id tokens that Jenkins issues (OpenID Connect
 Provider plugin; set `ci.jenkins_url` and `ci.repository`, the job path). With
-a deploy target, INT and PROD are later stages that wait for an input step
+a deploy target, the environments after the first are later stages that wait
+for an input step
 only their approvers may confirm, and a build of the default branch with the
 `RELEASE_IMAGE` parameter rolls back. Jenkins id tokens name the job, not the
 stage, so the deploy roles trust the default branch; NEXT_STEPS says how to
-protect it. Kubernetes (GitOps) deploys are GitHub-only for now.
+protect it.
 
 ## Your own registry and image mirror
 
-Images can be pushed to Amazon ECR (OIDC, no stored credentials), Harbor, or
+Images can be pushed to Amazon ECR or Azure Container Registry (OIDC, no
+stored credentials), Harbor, or
 any other OCI registry such as Artifactory or Nexus (robot account: you create
 the CI secret, GP Studio never sees it). Scanner and base images can be pulled
 through your own pull-through cache or proxy instead of the public internet.
@@ -361,11 +397,29 @@ See `testdata/cases/gha-java-harbor-mirror` for the full generated output.
 | `cli/` | Thin command-line front end (`init`, `upgrade`, `validate`, `assess`, `modernize`, `migrate`, `report`, `ui`) |
 | `engine/assess/` | Assess: observed pipeline model, control checks, scoring; one reader package per CI platform |
 | `cmd/gpstudio-node/`, `gpstudio.cjs` | Same code as WebAssembly under Node.js, for machines that block unsigned programs |
+| `cmd/gpstudio-wasm/`, `scripts/build-browser.sh` | Browser edition: the engine as WebAssembly in the browser tab, settings in local storage |
 | `server/` | Local HTTP server for the UI: 127.0.0.1 only, token, same-origin, guarded writes |
 | `web/` | React UI source; built output in `web/dist` is embedded in the binary |
 | `templates/` | Versioned template set: modules (`ci/`, `lang/`, `cloud/`, `registry/`), schemas, pinned tools; `assess/` holds the control catalogue and tool recognition |
 | `testdata/cases/` | Example configs (fake data) with golden output |
 | `testdata/assess/` | Fake repositories with expected Assess results |
+| `internal/brand/` | Product name, command name and version |
+| `docs/design/` | Design decisions: Assess, Migrate, UI, zip packages, EC2 AMIs, Azure, Google Cloud |
+| `scripts/release-build.sh`, `.github/workflows/` | Release archives and `SHA256SUMS` for `v*` tags; tests on Linux and Windows |
+
+## Tech stack
+
+| Part | Built with |
+|---|---|
+| Engine and CLI | Go 1.24 (standard library plus [Cobra](https://github.com/spf13/cobra) for commands, [goccy/go-yaml](https://github.com/goccy/go-yaml), [santhosh-tekuri/jsonschema](https://github.com/santhosh-tekuri/jsonschema) for JSON Schema validation, [go-difflib](https://github.com/pmezard/go-difflib) for diffs). One static binary per OS, no cgo |
+| Templates | Go `text/template` files with a JSON Schema per module, composed from `templates/catalog.yaml` and embedded in the binary (`embed`) |
+| Architecture and reports | Mermaid and draw.io diagrams and the self-contained HTML report, generated in Go (`html/template`) |
+| Local server | Go `net/http`, bound to 127.0.0.1, with a one-time token, Host and Origin checks and guarded writes |
+| Web UI | React 19 and TypeScript 5, built with Vite; forms generated from the JSON Schemas with [react-jsonschema-form](https://rjsf-team.github.io/react-jsonschema-form/) (AJV validator); CodeMirror 6 for files and diffs; Space Grotesk font. Built into `web/dist` and embedded in the binary, so `go build` needs no Node.js |
+| Node launcher | `gpstudio.cjs`: Node.js 18+ runs the same Go code compiled to WebAssembly (`GOOS=js GOARCH=wasm`) |
+| Browser edition | The engine as WebAssembly in the browser, settings in local storage |
+| Generated pipelines | GitHub Actions, GitLab CI, Azure Pipelines and Jenkins declarative Pipelines; Gitleaks, Semgrep, Trivy, Checkov, Syft and Cosign, every tool and image pinned (`templates/tools.yaml`); kustomize manifests for Argo CD or Flux |
+| Tests and releases | Go tests with golden files for every template, actionlint on generated workflows, GitHub Actions on Linux and Windows; releases built by `scripts/release-build.sh` on `v*` tags |
 
 ## Tests
 
