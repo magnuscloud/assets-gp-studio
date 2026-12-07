@@ -20,7 +20,7 @@ type Reader struct{}
 func (Reader) Platform() string { return "azure-pipelines" }
 
 // Title implements assess.Reader.
-func (Reader) Title() string { return "Azure Pipelines" }
+func (Reader) Title() string { return "Azure DevOps Pipelines" }
 
 // pipelineDirs are folders that conventionally hold pipeline YAML. The path
 // of a pipeline is an Azure DevOps setting, so Assess looks in these and at

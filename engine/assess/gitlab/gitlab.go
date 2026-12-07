@@ -20,7 +20,7 @@ type Reader struct{}
 func (Reader) Platform() string { return "gitlab-ci" }
 
 // Title implements assess.Reader.
-func (Reader) Title() string { return "GitLab CI/CD" }
+func (Reader) Title() string { return "GitLab CI" }
 
 // Files implements assess.Reader: the root .gitlab-ci.yml (a custom CI
 // configuration path is a project setting Assess cannot see).
