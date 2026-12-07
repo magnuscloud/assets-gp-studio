@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { forgetSummaries } from "./Home";
 import { api, BROWSER_EDITION, type AvailableSection, type Config, type MigratePlan } from "./api";
 import ReviewApply from "./ReviewApply";
 
@@ -52,6 +53,7 @@ export default function MigrateView({ repoId, name, dir, from, available, onAsse
     setError(undefined);
     try {
       setDone(await api.migrateApply(repoId, to, plan.id, overwrite));
+      forgetSummaries(repoId);
     } catch (e: any) {
       const msg = String(e?.message ?? e);
       if (/stale|changed since/i.test(msg)) {

@@ -55,6 +55,17 @@ const saveCache = (c: Record<string, Summary>) => sessionStorage.setItem(CACHE, 
 // Keyed by id and folder: ids are per server run, so a restart may give an id to another folder.
 const key = (m: RepoModule, r: Row) => `${m === "modernize" ? "modernize" : "assess"}:${r.id}@${r.dir}`;
 
+/**
+ * Drops what the module pages remember for one repository or pipeline, so the
+ * next visit shows fresh numbers. Call it after anything that may change them:
+ * an Assess run (the server then remembers the new numbers) or a write.
+ */
+export const forgetSummaries = (id: string) => {
+  const c = loadCache();
+  for (const k of Object.keys(c)) if (k.slice(k.indexOf(":") + 1).startsWith(`${id}@`)) delete c[k];
+  saveCache(c);
+};
+
 const LEVEL_CLASS = ["r-fail", "r-partial", "r-pass", "r-pass"];
 
 /**

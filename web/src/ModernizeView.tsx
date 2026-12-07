@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { forgetSummaries } from "./Home";
 import { api, BROWSER_EDITION, type ChangeSet } from "./api";
 import ReviewApply from "./ReviewApply";
 
@@ -68,6 +69,7 @@ export default function ModernizeView({ repoId, name, dir, onAssess, onAdopt }: 
     setError(undefined);
     try {
       const r = await api.modernizeApply(repoId, chosen && chosen.size < controls.length ? [...chosen] : undefined, cs.id);
+      forgetSummaries(repoId);
       setDone(r.written ?? []);
     } catch (e: any) {
       const msg = String(e?.message ?? e);

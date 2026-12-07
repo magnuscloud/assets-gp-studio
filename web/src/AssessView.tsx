@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { forgetSummaries } from "./Home";
 import { api, BROWSER_EDITION, type AssessFinding, type AssessReport, type Config, type LoadedFile } from "./api";
 
 interface Props {
@@ -72,7 +73,7 @@ export default function AssessView({ repoId, name, onStart, onModernize, onMigra
     setLoading(true);
     setError(undefined);
     api.assess(repoId, opt)
-      .then((r) => live && setReport(r))
+      .then((r) => { forgetSummaries(repoId); if (live) setReport(r); })
       .catch((e) => live && setError(String(e?.message ?? e)))
       .finally(() => live && setLoading(false));
     return () => { live = false; };

@@ -339,7 +339,7 @@ func (s *Server) modernizeApply(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, err.Error())
 		return
 	}
-	s.history.add(s.modernizeEntry(req.Repo, dir, rep, cs, written, reassess(dir)))
+	s.history.add(s.modernizeEntry(req.Repo, dir, rep, cs, written, s.refreshSummary(dir)))
 	writeJSON(w, http.StatusOK, modernizeResponse{ChangeSet: cs, Writable: true, Written: written, Score: rep.Score})
 }
 

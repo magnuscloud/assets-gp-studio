@@ -263,6 +263,9 @@ export default function App() {
     }
   });
   const goHome = () => leaveTo("home");
+  // A module page lists last results: reload them whenever one opens, since
+  // Assess, Modernize, Migrate and Reset change them on the server.
+  useEffect(() => { if (token && isList(view)) refreshHome().catch(() => {}); }, [view, token, refreshHome]);
   const goGuide = () => leaveTo("guide");
 
   // Opening a project from the address (reload, Back/Forward) only opens saved projects.
@@ -762,7 +765,7 @@ export default function App() {
         )}
 
         {module === "generate" && view === "apply" && preview?.files && (
-          <GenerateDone files={preview.files} result={result} busy={busy} onBack={() => setView("files")} onHome={goHome} />
+          <GenerateDone files={preview.files} result={result} busy={busy} onBack={() => setView("files")} onHome={() => leaveTo("list-generate")} />
         )}
       </main>
     </div>

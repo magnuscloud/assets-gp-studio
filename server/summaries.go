@@ -36,7 +36,7 @@ func (st *summaryStore) load() map[string]engine.AssessSummary {
 	return out
 }
 
-// remember records rep's numbers for dir. Errors are ignored: the cache is a
+// remember records rep's numbers for dir; a nil rep forgets dir. Errors are ignored: the cache is a
 // convenience, and Assess must not fail because of it.
 func (st *summaryStore) remember(dir string, rep *assess.Report) {
 	if st.file == "" {
@@ -45,7 +45,11 @@ func (st *summaryStore) remember(dir string, rep *assess.Report) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	all := st.load()
-	all[dir] = engine.AssessSummary{Level: rep.Level, LevelTitle: rep.LevelTitle, Score: rep.Score, Coverage: rep.Coverage, At: time.Now().UTC().Truncate(time.Second)}
+	if rep == nil {
+		delete(all, dir)
+	} else {
+		all[dir] = engine.AssessSummary{Level: rep.Level, LevelTitle: rep.LevelTitle, Score: rep.Score, Coverage: rep.Coverage, At: time.Now().UTC().Truncate(time.Second)}
+	}
 	b, err := json.MarshalIndent(all, "", "  ")
 	if err != nil {
 		return
@@ -57,6 +61,15 @@ func (st *summaryStore) remember(dir string, rep *assess.Report) {
 	if os.WriteFile(tmp, b, 0o600) == nil {
 		_ = os.Rename(tmp, st.file)
 	}
+}
+
+// refresh re-assesses dir after something wrote to it (Modernize, Migrate,
+// a sample reset), so the module pages never show numbers from before the
+// change. It returns the new report, or nil when dir cannot be assessed.
+func (s *Server) refreshSummary(dir string) *assess.Report {
+	rep := reassess(dir)
+	s.summaries.remember(dir, rep)
+	return rep
 }
 
 // lookup returns the summary for dir, if any.

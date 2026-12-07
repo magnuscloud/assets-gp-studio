@@ -117,3 +117,45 @@ func TestAssessSummaries(t *testing.T) {
 		}
 	}
 }
+
+// A write (Modernize apply) or a sample Reset re-assesses the folder, so the
+// module pages never show the score from before the change.
+func TestSummariesFollowWrites(t *testing.T) {
+	s, h := newTestServer(t, t.TempDir())
+	s.WritePerProject()
+	s.UseDemos(t.TempDir())
+	s.UseSummaries(filepath.Join(t.TempDir(), "sums.json"))
+	tok := withToken(s.Token())
+	const id = "demo:github-actions-node"
+	score := func() int {
+		var repos []engine.Repo
+		json.Unmarshal(do(h, s, "GET", "/api/repos", "", tok).Body.Bytes(), &repos)
+		for _, r := range repos {
+			if r.ID == id && r.LastAssess != nil {
+				return r.LastAssess.Score
+			}
+		}
+		return -1
+	}
+	if w := do(h, s, "POST", "/api/assess", `{"repo":"`+id+`"}`, tok); w.Code != http.StatusOK {
+		t.Fatalf("assess: %d %s", w.Code, w.Body)
+	}
+	before := score()
+	w := do(h, s, "POST", "/api/modernize", `{"repo":"`+id+`"}`, tok)
+	var cs struct {
+		ID string `json:"id"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &cs)
+	if w := do(h, s, "POST", "/api/modernize/apply", `{"repo":"`+id+`","id":"`+cs.ID+`","approved":true}`, tok); w.Code != http.StatusOK {
+		t.Fatalf("apply: %d %s", w.Code, w.Body)
+	}
+	if after := score(); after <= before {
+		t.Fatalf("summary not refreshed after apply: %d -> %d", before, after)
+	}
+	if w := do(h, s, "POST", "/api/demos/reset", `{"id":"`+id+`"}`, tok); w.Code != http.StatusOK {
+		t.Fatalf("reset: %d %s", w.Code, w.Body)
+	}
+	if got := score(); got != before {
+		t.Fatalf("summary after reset: %d, want %d", got, before)
+	}
+}

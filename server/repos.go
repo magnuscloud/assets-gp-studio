@@ -121,6 +121,8 @@ func (s *Server) resetDemo(w http.ResponseWriter, r *http.Request) {
 				writeErr(w, http.StatusInternalServerError, err.Error())
 				return
 			}
+			s.refreshSummary(repo.Dir)
+			repo.LastAssess = s.summaries.lookup(s.summaries.load(), repo.Dir)
 			writeJSON(w, http.StatusOK, repo)
 			return
 		}
