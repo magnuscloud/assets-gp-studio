@@ -18,6 +18,8 @@ RUN dotnet publish [[ .Lang.project ]] -c Release -o /out --no-restore
 #checkov:skip=CKV_DOCKER_3:Lambda runs the function as its own non-root user.
 FROM [[ baseImage "lambda" ]]
 COPY --from=build /out ${LAMBDA_TASK_ROOT}
+# Semgrep's missing-user rule: the same reason as the Checkov skip above.
+# nosemgrep: dockerfile.security.missing-user.missing-user
 CMD ["[[ .P.CD.Handler ]]"]
 [[ else -]]
 # Chiseled: no shell or package manager, runs as the non-root app user (uid 1654).

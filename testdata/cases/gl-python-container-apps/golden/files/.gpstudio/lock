@@ -1,23 +1,23 @@
 {
   "config_sha256": "3902ee112583dc52b4bc41ccbd182b36bffb281e03b379076e80494b5dd7c2f3",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "64999bdf730aa02c83735f5ce70e8766db7a17472870907176da4e6b9215cca8",
-    ".gpstudio/NEXT_STEPS.md": "8486953a60492f7c63eacb384684bbb96061a9c697c2a05a2328569b929ebe91",
-    ".gpstudio/architecture.md": "d19260834bed2e28d1e5473c7c2608a5e72b971fc03671a92ac840948403688f",
-    ".gpstudio/azure-permissions.md": "5e1141f2b65c1367b1881e31cd2bd49b8edb2632d3e48eaf9a60d06211307c53",
+    ".gitlab/gpstudio-ci.yml": "a31f007ce3302de0dde58a3a5090562bd12eb414488f0bc0551ecc7dee48f05b",
+    ".gpstudio/NEXT_STEPS.md": "9a0b28e3850e008e904ddfc8ad560ba3a808371344cfe1dbdaa0ea20cc135445",
+    ".gpstudio/architecture.md": "7ac55c20dc9049776fbeede53e79948412698fb001ddc3d68ced20e0a3c8458a",
+    ".gpstudio/azure-permissions.md": "05b78494144a36a594f01f6bfb5b196ae52a2d0ca6c665c591aad90041c1b517",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/containerapp-deploy.sh": "a983fe538611047d7522e2df22cb6056b9045bc2e6717e6cc4d30f38ffbf7f56",
-    ".gpstudio/deploy/smoke-test.sh": "39f8e0b8e0afcacba2038a950c13d21561eff12b235179ef2219236aead51d39",
-    ".gpstudio/policy.yaml": "e0a9d098f84702dfb57678c2b35b769538fe81f3eec326b03396dc9a061a3cb8",
-    "Dockerfile": "7950926c28440d476547c8fdb28e0d65e1dbfcc5d5a46296d991808fe7467c50"
+    ".gpstudio/deploy/containerapp-deploy.sh": "80b3044bd211d1e04a62f9688f535b227a1a31567721e2c3969edea26dae49ce",
+    ".gpstudio/deploy/smoke-test.sh": "7abcc7dd93cfd205bba28dbaba43bafc5cbd7f024b1affbd56d09c4e61840144",
+    ".gpstudio/policy.yaml": "7fd86fb3dacd74393f4ea0fdffbd8dc904d8ff9251ee45a85562b13e1148c0d5",
+    "Dockerfile": "fa6d6b4164997b4e42d52f15bdc51568f79b4da28c9cf244955a6d833a2bd008"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "gitlab-ci@0.9.0",
     "cloud": "azure@0.1.1",
     "deploy": "container-apps@0.1.0",
-    "language": "python-uv@0.3.0",
+    "language": "python-uv@0.3.1",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.41.1"
+  "template_set": "0.41.2"
 }

@@ -19,6 +19,8 @@ RUN ./gradlew --no-daemon assemble
 #checkov:skip=CKV_DOCKER_3:Lambda runs the function as its own non-root user.
 FROM [[ baseImage "lambda" ]]
 COPY --from=build /src/[[ .Lang.jar_path ]] ${LAMBDA_TASK_ROOT}/lib/app.jar
+# Semgrep's missing-user rule: the same reason as the Checkov skip above.
+# nosemgrep: dockerfile.security.missing-user.missing-user
 CMD ["[[ .P.CD.Handler ]]"]
 [[ else -]]
 # Distroless: no shell or package manager, runs as non-root (uid 65532).

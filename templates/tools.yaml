@@ -60,15 +60,15 @@ base_images:
   distroless-python3: {image: gcr.io/distroless/python3-debian13, tag: nonroot, digest: "sha256:a776eb5b6be753e3b29c1c45ddb7c4f1c1f813c35089f9598686d2b3b2e984ec"}
   # AWS Lambda base images (target lambda-image): Amazon Linux 2023 with the
   # Lambda runtime interface client.
-  lambda-nodejs22:        {image: public.ecr.aws/lambda/nodejs, tag: "22", digest: "sha256:b9df8b89c74840f160010070778efc6bcd6cdd5f5dea047a1d955ae6b863258b"}
-  lambda-nodejs24:        {image: public.ecr.aws/lambda/nodejs, tag: "24", digest: "sha256:59fa695e85c2da19ddc2f802253848cf7d3b9c324f2535e7d85a0ebe5508a6a7"}
-  lambda-python3.13:      {image: public.ecr.aws/lambda/python, tag: "3.13", digest: "sha256:d140637e7e91018b6f9f82d3a8d672c5a69ad216e5724e8e959e150befdf84f5"}
-  lambda-java17:          {image: public.ecr.aws/lambda/java, tag: "17", digest: "sha256:fa0436e99aaf013e17146b05de5f97289d277ec85549e8545030cfeb9b179dac"}
-  lambda-java21:          {image: public.ecr.aws/lambda/java, tag: "21", digest: "sha256:0462931a4199ffe9608a78c0f2888076e345f7c526b6711b7c636f0e5d1d4586"}
-  lambda-java25:          {image: public.ecr.aws/lambda/java, tag: "25", digest: "sha256:dc0f33a44522f4814ff9435bd92ff1dbb3410dd4f63dd35cebff67347ac40746"}
-  lambda-dotnet8.0:       {image: public.ecr.aws/lambda/dotnet, tag: "8", digest: "sha256:b177a96e3ce29a30fcc8d12dbad8a656024e1ea618e98e792fca6bf3c5b3d99f"}
-  lambda-dotnet10.0:      {image: public.ecr.aws/lambda/dotnet, tag: "10", digest: "sha256:0dc4a50ded14a79e8f6397eaddf2ef35fbc7f8bc596c2e0c86dee45bc8b1b4bd"}
-  lambda-provided-al2023: {image: public.ecr.aws/lambda/provided, tag: al2023, digest: "sha256:5f746d21f02fd5d8e67f84b7794a854b3e0f94a057cd33766923305dd4eab1ca"}
+  lambda-nodejs22:        {image: public.ecr.aws/lambda/nodejs, tag: "22", digest: "sha256:66131e02927d07a3a9988052d78b26984462ed17dbc8e83ea9ef00134c712696"}
+  lambda-nodejs24:        {image: public.ecr.aws/lambda/nodejs, tag: "24", digest: "sha256:825b14f78a776af62189e2f96d60593a70745ab67111c338954f4ad27401e1db"}
+  lambda-python3.13:      {image: public.ecr.aws/lambda/python, tag: "3.13", digest: "sha256:22d6ce7b16711247e85e90e8354a4e9a116a8c5ad2a4ecba04fa02cc6873e8f1"}
+  lambda-java17:          {image: public.ecr.aws/lambda/java, tag: "17", digest: "sha256:c9cf8e656ea5800aebd0fad7a1d2639790c838754d05578af6684927fadac479"}
+  lambda-java21:          {image: public.ecr.aws/lambda/java, tag: "21", digest: "sha256:9ff611f7ffedacf7c68a3d5f336d2df58e5cc88dbfae28aeab9c84e058cfe8f0"}
+  lambda-java25:          {image: public.ecr.aws/lambda/java, tag: "25", digest: "sha256:dcc46d7d764c75f09219283818ed65a757d897d769e2ac4d5655696afac9a277"}
+  lambda-dotnet8.0:       {image: public.ecr.aws/lambda/dotnet, tag: "8", digest: "sha256:a51a672c75d049ea6be8530923702b08d0d30bda8c489110aff4f7dba90130d3"}
+  lambda-dotnet10.0:      {image: public.ecr.aws/lambda/dotnet, tag: "10", digest: "sha256:24559d34bde1e1b3b2616951fcf8423b7ef4892e06c8a499278e6642f96da07a"}
+  lambda-provided-al2023: {image: public.ecr.aws/lambda/provided, tag: al2023, digest: "sha256:92d2914d1ce1ac9975e2dac0d0768e3fc8ccf34f5a422384340fd41cd163aa15"}
   # Java with Gradle (2026-12-06): JDK images; the project's wrapper brings Gradle.
   temurin-jdk-17:     {image: docker.io/library/eclipse-temurin, tag: 17-jdk-noble, digest: "sha256:1f007816337aa8825999d48a14f2891baee0a52fafe572c17d0b88ddb4163158"}
   temurin-jdk-21:     {image: docker.io/library/eclipse-temurin, tag: 21-jdk-noble, digest: "sha256:43151467884a80872f6b3683c08969a8d07188ce3d0c357da52bb7e931c350c1"}

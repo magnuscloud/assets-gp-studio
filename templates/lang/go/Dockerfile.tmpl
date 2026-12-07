@@ -18,6 +18,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app [[ .Lang.main_
 #checkov:skip=CKV_DOCKER_3:Lambda runs the function as its own non-root user.
 FROM [[ baseImage "lambda" ]]
 COPY --from=build /out/app /var/task/bootstrap
+# Semgrep's missing-user rule: the same reason as the Checkov skip above.
+# nosemgrep: dockerfile.security.missing-user.missing-user
 ENTRYPOINT ["/var/task/bootstrap"]
 [[ else -]]
 # Distroless static: no shell, no libc, runs as non-root (uid 65532).

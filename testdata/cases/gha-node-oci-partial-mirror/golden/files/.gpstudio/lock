@@ -1,19 +1,19 @@
 {
   "config_sha256": "1491e73d772770f4d3c1b1f4f1d9be1b50004efe73a86dd9e3b46f2b1c6a9cb5",
   "files": {
-    ".github/workflows/gpstudio-ci.yml": "370e76f0fe185491de926576c3b391b28a92c1ce37113ca8eab60de8556a6426",
-    ".gpstudio/NEXT_STEPS.md": "d0564dbf05234765274c5934eb4ce1962e42f69052f04549eabd1e7a981b8f5d",
-    ".gpstudio/architecture.md": "feeb27f4b929c5b22e35806d043b8c302a9a6fba7cac7ff37017d7eab91a10e1",
-    ".gpstudio/policy.yaml": "dc5329b1f36484ede7693ea165ec0d3738c3915decd58e2b7b9092149b60aaea",
-    "Dockerfile": "b900d456b5504eec6e8c083429fbabd86c54f41ddd1fbe54a207aac500e7c0cc"
+    ".github/workflows/gpstudio-ci.yml": "38221ccaa98b322e6bd410de33131643ed21dc7b40d3425e410961fc383d71dd",
+    ".gpstudio/NEXT_STEPS.md": "6d6e600e43070fcc6407f95d190edf4944b28b3e5f2495d36d46cb99d7f4b30a",
+    ".gpstudio/architecture.md": "881fd0f3ece454c6cd290864ad23db53f2f54b6a43d9789facc2832c40e50be5",
+    ".gpstudio/policy.yaml": "82f7656fb164f4afc51895ef9915c3b70c2b82826384cf4ff251558eb1ec2627",
+    "Dockerfile": "72152f66c56044e9639d13f742cf59941a503cd849b7f2287ae483490532b133"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "github-actions@0.16.0",
     "cloud": "aws@0.12.2",
     "deploy": "none@0.1.0",
-    "language": "node@0.4.0",
+    "language": "node@0.4.1",
     "registry": "oci@0.1.0"
   },
-  "template_set": "0.41.1"
+  "template_set": "0.41.2"
 }

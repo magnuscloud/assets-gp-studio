@@ -1,24 +1,24 @@
 {
   "config_sha256": "fc1f4be146dd6b3f34a881af5e595368e19be2d866df2c5b01dde12ca3c8b8dc",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "65d7ffedbd999ad61119bccff6792935705420c6e230037b0b3d093ffaa536f4",
-    ".gpstudio/NEXT_STEPS.md": "f23900563f3890f60ad8d0c36aa051b7b6c17edd0239d17558ac0ab373aa0ad8",
-    ".gpstudio/architecture.md": "3a025828cce59ed1a4debd635df077e7ac1738a55e91400aeeb4b84a05a4149c",
-    ".gpstudio/aws-permissions.md": "2dd66fb9b2078416b8fc104c4be2232ead8c4e5d53ef470aaa77026f4a2035f6",
+    ".azure-pipelines/gpstudio-ci.yml": "9f210f09e75274f01f4a419ba9a0d347e4f96e47e620b233f092b51ff925b9fc",
+    ".gpstudio/NEXT_STEPS.md": "67f887a29c1b771398172a283e028e373d6d3c4b70b7356f600f3f705e3146c6",
+    ".gpstudio/architecture.md": "a1a241c7d3109d13fdee1ee56ea09f91686082ae1ff4b6bbcd8440c8baaf43c4",
+    ".gpstudio/aws-permissions.md": "705fd5f2a53009285d1889ae12e9e8a97be3425a0575cd29665b3a766809a546",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ec2-deploy.sh": "3323600c2d6970dc447fb4ecdcb88daf283f406580d9fc7250318dc0ea7df7d0",
-    ".gpstudio/deploy/ec2-install.sh": "91f8b86b0b84e9d964856d90880a76a5b5d5c6d7d7b5fd8a6a5cb93d9692e501",
-    ".gpstudio/deploy/smoke-test.sh": "a04c2b200a19cb7744f9c5634ad0b8f7e838d531d121236e1c1a0fd20b1f4b34",
+    ".gpstudio/deploy/ec2-deploy.sh": "d745b1c7afa83d3be03f61698dc87a5a16dce311b4bd5573bb31bb6b2eb9f90d",
+    ".gpstudio/deploy/ec2-install.sh": "30387d48c224588eab1a0bd691d06e791441d9920d2c19c30bd3bc9d3dbd55b7",
+    ".gpstudio/deploy/smoke-test.sh": "5ced37ea603dd3b018543173602a255556ba9296b5154c4fef8a23c90b59722e",
     ".gpstudio/ec2-setup.md": "f725c26726a2c6229d1e4b7a7630eb74215a25ac723f2ac660f301152bbaf167",
-    ".gpstudio/policy.yaml": "be3b0fc3bf908850767f29b89545e1e7f3ecfa75913c8ec395f939bea5bb8edd"
+    ".gpstudio/policy.yaml": "f79acfd7c8b865b888b1f951e530fb4960e4013b17fdf44fa73ad16a44b7d9ff"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "azure-devops@0.9.0",
     "cloud": "aws@0.12.2",
     "deploy": "ec2@0.1.1",
-    "language": "dotnet@0.3.0",
+    "language": "dotnet@0.3.1",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.41.1"
+  "template_set": "0.41.2"
 }

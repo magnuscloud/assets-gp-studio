@@ -20,6 +20,8 @@ RUN corepack pnpm run --if-present build && corepack pnpm prune --prod --config.
 FROM [[ baseImage "lambda" ]]
 ENV NODE_ENV=production
 COPY --from=build /app ${LAMBDA_TASK_ROOT}
+# Semgrep's missing-user rule: the same reason as the Checkov skip above.
+# nosemgrep: dockerfile.security.missing-user.missing-user
 CMD ["[[ .P.CD.Handler ]]"]
 [[ else -]]
 # Distroless: no shell or package manager, runs as non-root (uid 65532).

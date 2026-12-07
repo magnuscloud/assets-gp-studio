@@ -1,23 +1,23 @@
 {
   "config_sha256": "365a7d14c966041b9c9dcbc791dfcaa978e2f115c0fd376988cb588bd712c652",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "4115963215c1dd502e40c330a51e360dfacad646ecc89960b0c7b26eb1c88bda",
-    ".gpstudio/NEXT_STEPS.md": "38e5768ea95b28c5dd362931a9ca0037b31dfb8f8cea94c59bb417209eec96c4",
-    ".gpstudio/architecture.md": "81135be75c388764b3b0315524906579afd7863e0b329f0ee5c7159fa806c63d",
-    ".gpstudio/aws-permissions.md": "4f8050385c2caba69b07e6005d9907d6281466cc7940e58c9fa94e8903663543",
+    ".azure-pipelines/gpstudio-ci.yml": "e5872ce717a9eac3fe14bcec4bd24944d532d7951914141db30ca28c7f83b1d0",
+    ".gpstudio/NEXT_STEPS.md": "5cf96dee081d5bcd27a1913a61fcc06a7cc1735ef3cc5a2cb2dec65ecec7aa90",
+    ".gpstudio/architecture.md": "b3120838a0a5a3471980c1c01cb0e14afed7cfb039857c00d3522da878fab99f",
+    ".gpstudio/aws-permissions.md": "4f46d5438460b3d36b3abe6fa47997b17a43139dab03024687e05970c98354b4",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-image-deploy.sh": "e2ff8efab9cdc46a2825d183a7663cdc90afe4628963f8295e12a6f6845e483b",
-    ".gpstudio/deploy/smoke-test.sh": "ee5ab1560a2669e9478fd0e09c1b146a53f49d075a75e1fbb1ed0ba51ba4cd01",
-    ".gpstudio/policy.yaml": "c8191e8ec2d5289c624165e51d156152ce7b634542f6928c639dcedf545437c9",
-    "Dockerfile": "8539147f30d6a35bd46b7593ff7ccb2581ed0566849dc4018bb847af724a45a4"
+    ".gpstudio/deploy/lambda-image-deploy.sh": "1ca80b9f2a82235549b8aa4d36fd85bac54d7966c93463d7bdda06ccf3f1c39f",
+    ".gpstudio/deploy/smoke-test.sh": "dd4cd39ffa57519379cfa8f482a41947a98a194c04ac7cc96afa7de4c9f05396",
+    ".gpstudio/policy.yaml": "9c4ac0eada286721455a780223cc268b56cf3eac4ed1fd49e7251fc7bb343f51",
+    "Dockerfile": "e7e03265fe23acc05e65d50f32ec00cb25e89b6a97c30795ceb96a0653dbfac7"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "azure-devops@0.9.0",
     "cloud": "aws@0.12.2",
     "deploy": "lambda-image@0.1.0",
-    "language": "dotnet@0.3.0",
+    "language": "dotnet@0.3.1",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.41.1"
+  "template_set": "0.41.2"
 }

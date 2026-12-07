@@ -1,23 +1,23 @@
 {
   "config_sha256": "4d9977457067acdc463729f13072ec5d0a9cad6dbfee1256a597c07c9a30b989",
   "files": {
-    ".github/workflows/gpstudio-cd.yml": "0a71b9de12e3aa3b38138e5c633045b03883f586e91c7861188700ada4f1ae3b",
-    ".github/workflows/gpstudio-ci.yml": "1a9284014d2854bb3f25a11bd665c925a9db069b8f44ad261125e3d791c3dfd6",
-    ".gpstudio/NEXT_STEPS.md": "7b31f8a07e33735beb30d57b7050f1b843e23fe38797fcd58c68a2661e6a9852",
-    ".gpstudio/architecture.md": "3e61ec1af08e3e234b82d96c6e1d7a999e49a9f0cec7d5d2e5863e2017057f4f",
-    ".gpstudio/azure-permissions.md": "63754d459b82f7ae3de14a9888e8a4fe61ce57b84496f0f887b3f7599ee664dd",
+    ".github/workflows/gpstudio-cd.yml": "c94916fe15c830a163eb7c902bd43d8c4004f9d4c1efa9324f6137b9ff717b95",
+    ".github/workflows/gpstudio-ci.yml": "1a91aa245ce5dce81f462beda5683479a4d60abd7eac3de51ab371131090993a",
+    ".gpstudio/NEXT_STEPS.md": "6c9a1948fd2626e7d43cd5f439bfed47b4815d31c215a882894e7d557d115ca4",
+    ".gpstudio/architecture.md": "de8ff8831e712dc828e8eefbd998fe51db7d1ff28b71578328ae27a035970c56",
+    ".gpstudio/azure-permissions.md": "6bdc051c93e92a7cb7947ea7949bf61810ceecc4e072f8db64cd43c4de26b3c4",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/functionapp-deploy.sh": "787fd1b64bf29823c5f90370563d46f326bda9d4929f53bc5ac443f562390d5c",
-    ".gpstudio/deploy/smoke-test.sh": "8687cddcf7aac25179b95a5c80fac79b77ad6aa38667483476c3c08cbb8a384e",
-    ".gpstudio/policy.yaml": "16c9e1d1e422583bb919c38593b5862002719fb901906a6a7a09e1773a83638e"
+    ".gpstudio/deploy/functionapp-deploy.sh": "b3ad4fa57d0657f7b1538cbeae7caf1cbc46dbac6ff4c426f47f5a08fe45bf50",
+    ".gpstudio/deploy/smoke-test.sh": "bd87e19ad6c51b3d2387b55f4974a8a3e65ce12b1ceb4224be36451b1889594b",
+    ".gpstudio/policy.yaml": "6e2cd7224915b216bc5f545a0d45b478dd41d009d2691d1f0e0111d682715bfd"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "github-actions@0.16.0",
     "cloud": "azure@0.1.1",
     "deploy": "functions@0.1.0",
-    "language": "python-uv@0.3.0",
+    "language": "python-uv@0.3.1",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.41.1"
+  "template_set": "0.41.2"
 }

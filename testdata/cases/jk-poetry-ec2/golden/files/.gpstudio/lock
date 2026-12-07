@@ -1,24 +1,24 @@
 {
   "config_sha256": "faa1285b1494ecb490c5393b9169faa2b5a53efe607613f4d503f79ff9cfbf53",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "a8e516892cfe022c702879840352b3c5c24e23f615aedc2e6dfb6ec4cd7eac2e",
-    ".gpstudio/architecture.md": "25ebef1a8ee4821b2e6448df212d28c7b0dac5b6774311d656b9efea58d0ccca",
-    ".gpstudio/aws-permissions.md": "5ceb6147f783ff481cf8479d0ab0e5ab52c445bfbccfb4cc097afff0e501f8ac",
+    ".gpstudio/NEXT_STEPS.md": "b576f6f05db68094173e4b1ade168118988aec306dc5e26e6c1781e1c84f4e06",
+    ".gpstudio/architecture.md": "51d2541f5cc2bd3ce4fdd690158eb26d35fd2dfb0d746c6485bbcb0992ea9747",
+    ".gpstudio/aws-permissions.md": "bda7512757b3084bc04e0cadf1926d39630b7e0eea7d67b774d5a4e5d895b5e8",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ec2-deploy.sh": "de0b6334c8967acc3a24e9f0d54b0940fdf96a20cc11ce10265f411201756869",
-    ".gpstudio/deploy/ec2-install.sh": "bf88966a61bdc3e4efe5b0d3c7b7444bd6a68c59bfb1da62f63205d98237499b",
-    ".gpstudio/deploy/smoke-test.sh": "4cfd4e0319dfaa0f39657dedfb154500945857aa55a20c60b1b45d18842f92cf",
+    ".gpstudio/deploy/ec2-deploy.sh": "84d7dd1120d7caa228d9c9a77e984333571c6549cc2b0907bb1742658aad92f6",
+    ".gpstudio/deploy/ec2-install.sh": "6942504237bee0d8dacb66832f7e88c5919c7c3e18007bcb16c66ed22396abe5",
+    ".gpstudio/deploy/smoke-test.sh": "072dc3aceb19b95b5474a7efb1ea75950cfc9cc17a657a294026716afca69983",
     ".gpstudio/ec2-setup.md": "ace2520dd3b2c12077a07db16e93d52f2e3f37861d2bc65e0e63919beb91d67b",
-    ".gpstudio/policy.yaml": "f0ff9385497c50d530d406b59fe92ee6e236e87d136564c3918ba0e153dfefff",
-    ".jenkins/gpstudio.Jenkinsfile": "551d05329b751e669a12a3cd31688dfcf2e48c8df20aacd51fb4ba368323c289"
+    ".gpstudio/policy.yaml": "6ca0d7a0b9d7a8c1847f403f82756198ebda75bc65616dab2ad9526f97ef93e1",
+    ".jenkins/gpstudio.Jenkinsfile": "528ae1ddc7c727e9cd6f68c14d57f37c5f4faefba52eb9a7c3f8c8f36e4eabd8"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "jenkins@0.9.1",
     "cloud": "aws@0.12.2",
     "deploy": "ec2@0.1.1",
-    "language": "python-poetry@0.2.0",
+    "language": "python-poetry@0.2.1",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.41.1"
+  "template_set": "0.41.2"
 }

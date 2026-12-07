@@ -1,25 +1,25 @@
 {
   "config_sha256": "118679dcd0b7fe70bdb2e8fdf2375c0e30497e82c063086fdbe80aaa81c061a3",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "970d2fc1e6bb5cc45fb0073ac87fa17b4d1d9bfa224caa63e19ba0f9afdebee3",
-    ".gpstudio/NEXT_STEPS.md": "261d387d1e8fbbbdcee35ed33a34c3d78b6088560f1cedada2d9bc05f90642bb",
-    ".gpstudio/architecture.md": "cf1d134e7d94eac8aa8db37057dc5dfb09c33e9198bbf84339a100c4179261cf",
-    ".gpstudio/aws-permissions.md": "fd8004e8eb45426c1f049a269d4b075386f29a9eb8102ac35556981bba73a319",
+    ".azure-pipelines/gpstudio-ci.yml": "516eaffb641cc4ffc7c9afbe54991859992fc4fcdc8f4cadb926ecac6c17f1c0",
+    ".gpstudio/NEXT_STEPS.md": "9a3a65b2b66e4511f7e6d4c0ca9c670d48228629076f75a9ef9c6f24171381c8",
+    ".gpstudio/architecture.md": "e744aeaa42d9e0ddbf5d864fd87b7fd7a0a3e6885ab7702da9485c8c6b197c02",
+    ".gpstudio/aws-permissions.md": "b2d208cd24525bf2642dc23337df438cf827ec3a752e1b2e0c8e0dab50e927ce",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ami-bake.sh": "fb26de583db41caf07b5e444e757ee3169719bf3f8a7b470cbf6a07172f25cf4",
-    ".gpstudio/deploy/asg-deploy.sh": "2ac43f237521a67acc3fb2e5d8e09bd3095d83b66a14a1dae52b635ff5d05452",
-    ".gpstudio/deploy/ec2-install.sh": "459b18140ca33614a19684a04bc32d8f2735b8615ce27def853b8a9913589c8b",
-    ".gpstudio/deploy/smoke-test.sh": "4a475aaf65d18fe47763511f5551c9c82fbb144aec5e5c3fd170891842e0aff2",
+    ".gpstudio/deploy/ami-bake.sh": "50d6a9825c9a608f73f272cc1d0d8b998886a45ff75c559582408fdc6466b2af",
+    ".gpstudio/deploy/asg-deploy.sh": "236c601ed96f7018da3399a7e6ab7f1665b64309d83df40707869dbafc88b702",
+    ".gpstudio/deploy/ec2-install.sh": "9aee05fbd05293fdc5b396e301f845af3d0be11812aef39d0f2dc327c7d7f2e2",
+    ".gpstudio/deploy/smoke-test.sh": "fdb50cf0155fbf470315daef4df3f2a86e4b3ffc779a3505d815478e46fe0f33",
     ".gpstudio/ec2-asg-setup.md": "db6630bf8b9eb1e5f438acc3eb8c924022c4a3a0270582225c1acdaf19c86611",
-    ".gpstudio/policy.yaml": "46e7f6939f3ff5f8fa5966f707495c95159617e6db5c8b531f0dfa48fcb94d63"
+    ".gpstudio/policy.yaml": "9fd276e15c1bf99a261e2497484a5d9455af177a54d01210d8decf58140093df"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "azure-devops@0.9.0",
     "cloud": "aws@0.12.2",
     "deploy": "ec2-asg@0.1.0",
-    "language": "python-pip@0.3.0",
+    "language": "python-pip@0.3.1",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.41.1"
+  "template_set": "0.41.2"
 }

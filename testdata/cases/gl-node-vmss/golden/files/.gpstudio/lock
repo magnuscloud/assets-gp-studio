@@ -1,24 +1,24 @@
 {
   "config_sha256": "fd7dee27ba4b62cacccfd7f8bffe59caf8ae7f2517a73409cd2f6407eb74c189",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "c6fee670e801e1ad59db30115daea95636f86404d0562d1e019b96e9b7ae071d",
-    ".gpstudio/NEXT_STEPS.md": "98c0ca453054d305f2591398c8a75765d6c7e075f025383a3f9363dcd86a7dd5",
-    ".gpstudio/architecture.md": "597555073ff362bcb33c0edf1b3119389f707efd7b341038e9b4829300ccde4e",
-    ".gpstudio/azure-permissions.md": "0d87a07daeaf180529c09edcb9d887a77c75dbfe1f585981bf5846cc584d38c1",
+    ".gitlab/gpstudio-ci.yml": "18f7debcf3b8a51170dd91da02b17c43cc1e066eddc5a41480bbedcee506f8d2",
+    ".gpstudio/NEXT_STEPS.md": "70848543b2c26ea3895e914aebc8aef14f1f614400b2635543ba37c12f1c5082",
+    ".gpstudio/architecture.md": "7f4088be1db2538f926b84d665d80cf5417c4eeb112f706aff93a598c579f3c0",
+    ".gpstudio/azure-permissions.md": "a17a7786134a2f1815dd884b559c441c6adf33057e0421ea55b6da74e88cd245",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/image-bake.sh": "51c0f588d707799cd7ff03a86e8b50c54549e1e3027577f26a0ad9d673da4ca8",
-    ".gpstudio/deploy/smoke-test.sh": "3c2f6a2c4ac3da0e0096b932020d4539cef264e953f945f39d39743bccbf7ef9",
-    ".gpstudio/deploy/vm-install.sh": "3f1a93b3b815bf6820e16b3cb94405d69e1672c022ce62d9bc3c29b8be7c3010",
-    ".gpstudio/deploy/vmss-deploy.sh": "e0eefec5ade688360d5009dc42eccd26b3520ae33c026d8e70191fcc842a9b64",
-    ".gpstudio/policy.yaml": "76f014d9a7a2d94fabf11f748a61fbe0fa394e1b3f8492a5f2983daad1806efb"
+    ".gpstudio/deploy/image-bake.sh": "d4b6402b5be13a8650444d8f9e524e3ad72d31638e47f0f3f05e0cc977a437a9",
+    ".gpstudio/deploy/smoke-test.sh": "6af1c899e7cc30cb418dfb10ae65fda8909e3ef39d0a8b15cdd6bde4d3d5edf1",
+    ".gpstudio/deploy/vm-install.sh": "51f3d0a9f584e5158f25c4d76c2a36200d291b482828ae7b66c528a2aff1d769",
+    ".gpstudio/deploy/vmss-deploy.sh": "c856d0007b0bd65366dd86d4aad57712b4bca891376d688b7eb7977b931f4d50",
+    ".gpstudio/policy.yaml": "0ac39820a81ae0461d91a91ce5d81b07faec7bf537800a9ff6d578d2ea0c007e"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "gitlab-ci@0.9.0",
     "cloud": "azure@0.1.1",
     "deploy": "vmss@0.1.0",
-    "language": "node@0.4.0",
+    "language": "node@0.4.1",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.41.1"
+  "template_set": "0.41.2"
 }
