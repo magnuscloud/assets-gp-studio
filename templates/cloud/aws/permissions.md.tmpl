@@ -87,7 +87,7 @@ Trust policy. Only the [[ .P.DefaultBranch ]] branch of [[ if .RepoBlank ]]the [
 
 The subject must match exactly: no wildcards. Keep the maximum session duration at 1 hour.
 
-Permissions policy[[ if $asg ]] (packages of this project in the two buckets, bake instances and AMIs tagged for it, sign with one key; replace the subnet, role and key)[[ else if $zip ]] (packages of this project in the two buckets, sign with one key)[[ else if $ecr ]] (push to one repository[[ if .Security.sign ]], sign with one key[[ end ]])[[ else ]] (sign with one key; [[ .P.Registry ]] login uses its own robot account)[[ end ]]:
+Permissions policy[[ if $asg ]] (packages of this project in the two buckets, bake instances and AMIs tagged for it, sign with one key; replace the subnet, role and key)[[ else if $zip ]] (packages of this project in the two buckets, sign with one key)[[ else if $ecr ]] (push to one repository[[ if .Security.sign ]], sign with one key[[ end ]])[[ else ]] (sign with one key; [[ .P.Registry ]] login uses [[ if eq .P.RegistryLogin "github-token" ]]the job's GITHUB_TOKEN[[ else ]]its own robot account[[ end ]])[[ end ]]:
 
 ```json
 {

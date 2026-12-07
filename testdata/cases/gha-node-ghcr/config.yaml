@@ -1,0 +1,17 @@
+# GitHub Container Registry from GitHub Actions: the publish job logs in
+# with its own GITHUB_TOKEN (packages: write), so no robot token is stored.
+# Signing still uses the AWS KMS key through OIDC. Fake data.
+project:
+  name: catalog-web
+ci:
+  system: github-actions
+  repository: example-org/catalog-web
+language:
+  id: node
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: oci
+  host: ghcr.io
+  repository: example-org/catalog-web

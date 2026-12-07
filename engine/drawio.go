@@ -99,6 +99,8 @@ func (p *Pipeline) ArchitectureDrawio() string {
 		registry += "<br>Access: OIDC roles, no stored keys"
 	} else if ecr {
 		registry += "<br>Login: OIDC session"
+	} else if p.RegistryLogin == "github-token" {
+		registry += "<br>Login: job token (GITHUB_TOKEN)"
 	} else {
 		registry += "<br>Login: robot account (CI secret)"
 	}

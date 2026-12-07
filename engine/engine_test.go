@@ -181,7 +181,9 @@ func checkLeastPrivilege(t *testing.T, name string, r *engine.Result) {
 			// The one exception: a GitOps deploy job, in a GitHub environment,
 			// pushes its deploy branch with the run's own token.
 			gitopsPush := p == "contents:write" && r.Pipeline.CD.IsGitOps() && j.Environment != ""
-			if strings.HasSuffix(p, ":write") && p != "id-token:write" && !gitopsPush {
+			// And the publish job pushing to ghcr.io with the run's own token.
+			ghcrPush := p == "packages:write" && r.Pipeline.RegistryLogin == "github-token" && j.PublishOnly
+			if strings.HasSuffix(p, ":write") && p != "id-token:write" && !gitopsPush && !ghcrPush {
 				t.Errorf("%s: job %s has write permission %s", name, j.ID, p)
 			}
 			hasIDToken = hasIDToken || p == "id-token:write"

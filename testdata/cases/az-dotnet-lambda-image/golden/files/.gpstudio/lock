@@ -1,15 +1,15 @@
 {
   "config_sha256": "365a7d14c966041b9c9dcbc791dfcaa978e2f115c0fd376988cb588bd712c652",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "df2d4018088b9d673cacf6ceee65deabc6d2c4c277822d0ee491ffe749bada14",
-    ".gpstudio/NEXT_STEPS.md": "fe495604cd6e34f3681b1c4ad5f4340511c76f2afc9963b0c7e1bca1007bba55",
-    ".gpstudio/architecture.md": "e4583b024a3c2f24d2d78224c60271c97dc912ce84a404651bfc85cf88cac71c",
-    ".gpstudio/aws-permissions.md": "8003199f1654c17d8014332bb667e225f2de14560c781bff6bb772ecf4a939c4",
+    ".azure-pipelines/gpstudio-ci.yml": "205f9af07294946422049bd0ba66dc78174cc20488b6be05c64f3fb4a7e3a764",
+    ".gpstudio/NEXT_STEPS.md": "6b4131a27fedb4a12c46d9fcb67836f37678eba8677f9a9975e8c2dcf786d23b",
+    ".gpstudio/architecture.md": "a648fabc6af7d7e2e36cbfdc285071e4c0c44dee16e0221f9004dd0800523828",
+    ".gpstudio/aws-permissions.md": "89deae745662ce5343b8ff447282387237df87ad3ca53a119d74178f89eb4f63",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-image-deploy.sh": "4a4c0117c9bd56c84125bc5b6a312dfcbc7ead650295a6acd3e58fe2a716baf7",
-    ".gpstudio/deploy/smoke-test.sh": "9e453213d48b4e9f90fcfc15b7f3b035158f8054b448696a3c974720ad7163a2",
-    ".gpstudio/policy.yaml": "8e50cf7499a292aec617002f2e6bdc0f5c2d3d4891964fabc67bc31685dce56b",
-    "Dockerfile": "324ac2090ff282070ed368f7d126642d02f4735267cf8c89463f9ac780f040d3"
+    ".gpstudio/deploy/lambda-image-deploy.sh": "395cb2344b9487cb818d2ac21b2dc0345a4207113d166332a431dac5e2df7ecc",
+    ".gpstudio/deploy/smoke-test.sh": "3fb4c469d91cad9c369720adf897f56019641f2a6a4e4d253c6ace05ea2aae6d",
+    ".gpstudio/policy.yaml": "865361a625bddab9a4def36c18e88eabc3091fd4bc0ac6e8bd16db8afa200067",
+    "Dockerfile": "daad519114197eae15320fc4bfeb2db907f746865f695b980663116f039dd919"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "dotnet@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.39.1"
+  "template_set": "0.40.0"
 }

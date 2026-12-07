@@ -181,6 +181,15 @@
         uses: [[ action "ecr-login" ]]
       - name: Record registry address
         run: echo "[[ $root.Brand.VarPrefix ]]_REGISTRY=${{ steps.registry-login.outputs.registry }}" >> "$GITHUB_ENV"
+[[- else if eq (index .With "login") "github-token" ]]
+      - name: [[ quote .Name ]]
+        # The job's own GITHUB_TOKEN (packages: write, this run only): no
+        # stored registry token. The action logs out again when the job ends.
+        uses: [[ action "docker-login" ]]
+        with:
+          registry: [[ index .With "host" ]]
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 [[- else ]]
       - name: [[ quote .Name ]]
         # Robot account: name in a repository variable, token in a repository

@@ -20,7 +20,7 @@ type Pipeline struct {
 	Cloud    ModuleRef
 
 	Registry      string // registry product name, e.g. Amazon ECR
-	RegistryLogin string // "ecr" (OIDC session) or "basic" (robot account in a CI secret)
+	RegistryLogin string // "ecr" (OIDC session), "basic" (robot account in a CI secret), "github-token" (ghcr.io from GitHub Actions, the job's GITHUB_TOKEN), "acr", "gar"
 	RegistryHost  string // empty for ECR: the account's registry is known only at run time
 	Repository    string // repository path inside the registry
 	// Left blank in the settings: taken from these CI variables instead.

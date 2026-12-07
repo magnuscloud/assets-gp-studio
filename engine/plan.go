@@ -65,6 +65,11 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	} else if err := awsOnly(sel); err != nil {
 		return nil, err
 	}
+	if sel.CI.ID == "github-actions" && p.RegistryLogin == "basic" && p.RegistryHost == "ghcr.io" {
+		// GitHub Container Registry from GitHub Actions: the publish job logs
+		// in with its own GITHUB_TOKEN (packages: write), no robot token.
+		p.Registry, p.RegistryLogin = "GitHub Container Registry", "github-token"
+	}
 	acr := p.RegistryLogin == "acr"
 	if acr {
 		p.RegistryHost = acrHost(str("registry.name"))
@@ -437,6 +442,13 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		} else if ecr {
 			publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to Amazon ECR", Kind: StepRegistryLogin,
 				With: map[string]string{"login": "ecr"}})
+		} else if p.RegistryLogin == "github-token" {
+			// GitHub Container Registry from GitHub Actions: the job's own
+			// GITHUB_TOKEN with packages: write, so no robot token is stored.
+			publish.Env = append(publish.Env, EnvVar{Name: ev("REGISTRY"), Value: p.RegistryHost})
+			publish.Permissions = append(publish.Permissions, "packages:write")
+			publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to GitHub Container Registry (job token)", Kind: StepRegistryLogin,
+				With: map[string]string{"login": "github-token", "host": p.RegistryHost}})
 		} else {
 			userVar, passSecret := brand.VarPrefix+"_REGISTRY_USERNAME", brand.VarPrefix+"_REGISTRY_PASSWORD"
 			p.Variables = append(p.Variables, Variable{userVar, fmt.Sprintf("%s robot account name, with push and pull on %s only.", p.Registry, repo)})

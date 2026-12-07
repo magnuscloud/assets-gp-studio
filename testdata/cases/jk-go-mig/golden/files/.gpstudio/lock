@@ -1,16 +1,16 @@
 {
   "config_sha256": "1536fabcc9f26bf887a1a9aa8d3784f6316cf5f49db20575d47dc6739d040761",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "d4c4769e9a61e4a2795b39d1534a7cdfd5e26fbdc8c434548808ccdb3f5d0ec6",
-    ".gpstudio/architecture.md": "2c410cbd15cb6de9bc2efb3896f6ea36314896d84ff9d73d83f74e7166c6fdc3",
+    ".gpstudio/NEXT_STEPS.md": "d55561ab529416f7d84fe272ab3fb2fdf3464ea535b442e474ccf6ce225ce739",
+    ".gpstudio/architecture.md": "4b05aea6dae8e2453f5545b1885bd726ddf0637d77940e3e8b4dd9591ac38ebf",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/image-bake.sh": "52d949e16c0d2e07c917c125ec37150fc395fe91fd1470d0d7d19b6336cbe7c7",
-    ".gpstudio/deploy/mig-deploy.sh": "2bfe41b8f0a65958116132af08f104c95ac7a07694cf3a0445fcca3343d4b8e7",
-    ".gpstudio/deploy/smoke-test.sh": "862738f18a262ce44bc67e9135f0e7ea70f8a2379c93a0f369f837bf5917d420",
-    ".gpstudio/deploy/vm-install.sh": "6fd552768a52bbb1e06c9fa60abeee30a7a9dcdcc4ca8d0f1e7b816404b5c5e1",
-    ".gpstudio/gcp-permissions.md": "57cb0af3ccd8a496a3c807a659d18b5dea9d4f8be914fce70be0e722744ef91e",
-    ".gpstudio/policy.yaml": "b01995c318f9d9a7ff6132395607cbf1fcfbdeb22ba4254f3f470b0b9ce008f6",
-    ".jenkins/gpstudio.Jenkinsfile": "539edf3b7dcfcaffe5a98bdd8c35be7c49290a7c6b331931c1edb96f6e29e7c1"
+    ".gpstudio/deploy/image-bake.sh": "c014220529300f62ce512370f9fc52fbd142752e95e25790fe010a1ec52b4991",
+    ".gpstudio/deploy/mig-deploy.sh": "61532d7060bc918af2993e64589154a38bcba7758165475aebb26457b13943e2",
+    ".gpstudio/deploy/smoke-test.sh": "690e167b1514de559b8ee10d395df7aace80b18f370bb070a069f27cbeaa3808",
+    ".gpstudio/deploy/vm-install.sh": "f5e4755a910a25a9eada2d88b476363f22ccec34ae8adba346a56e8000e05f12",
+    ".gpstudio/gcp-permissions.md": "780a8cdd2b991a523feeb689829f90f444cf61e953a3d4e0420d8726f9f01715",
+    ".gpstudio/policy.yaml": "db2eda54fa0c755b20650c2bbac4e5bfc51fad3662d8a5417896f19c25db5b2e",
+    ".jenkins/gpstudio.Jenkinsfile": "0c3a18782800d63bd541140baba224370529b8c73bfa0cd008e51a54099701ce"
   },
   "generator": "GP Studio",
   "modules": {
@@ -20,5 +20,5 @@
     "language": "go@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.39.1"
+  "template_set": "0.40.0"
 }
