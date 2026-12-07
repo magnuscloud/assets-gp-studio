@@ -38,16 +38,25 @@ type Pipeline struct {
 	// lambda-image).
 	LambdaImage bool
 	// Azure: the cloud is Microsoft Azure (managed identities, ACR, Key Vault).
-	Azure      bool
-	Env        []EnvVar   // pipeline-wide environment variables (literal values)
-	Variables  []Variable // values the user sets in the CI system (not secrets)
-	Secrets    []Variable // secrets the user creates in the CI system (never seen by the tool)
-	Jobs       []Job
-	CD         *CD // deploy pipeline; nil when deploy.target is none
-	Identities []Identity
-	Artifacts  []Artifact
-	Gates      []Gate
-	Warnings   []string
+	Azure bool
+	// GCP: the cloud is Google Cloud (Workload Identity Federation with a
+	// service account per role, Artifact Registry, Cloud KMS).
+	GCP bool
+	// CloudID is the cloud module's id: aws, azure or gcp.
+	CloudID string
+	// CandidateRepository is the repository candidates are pushed to: the
+	// release repository with -candidate (on Artifact Registry, the
+	// candidate registry repository, same image name).
+	CandidateRepository string
+	Env                 []EnvVar   // pipeline-wide environment variables (literal values)
+	Variables           []Variable // values the user sets in the CI system (not secrets)
+	Secrets             []Variable // secrets the user creates in the CI system (never seen by the tool)
+	Jobs                []Job
+	CD                  *CD // deploy pipeline; nil when deploy.target is none
+	Identities          []Identity
+	Artifacts           []Artifact
+	Gates               []Gate
+	Warnings            []string
 	// Terms are the CI system's words for environments and approvals.
 	Terms Terms
 	// EnvOIDC: deploy roles can trust one deploy environment (GitHub). When

@@ -191,7 +191,7 @@ func azWorkRun(img func(string) string, env []string, args string) string {
 		flags += " -e " + e
 	}
 	return `docker run --rm -i --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work \` + "\n" +
-		"  " + cloudEnvFlags(true) + flags + ` --entrypoint sh \` + "\n" +
+		"  " + cloudEnvFlags("azure") + flags + ` --entrypoint sh \` + "\n" +
 		"  " + img("azcli") + ` -c 'az login --service-principal --username "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \` + "\n" +
 		`    --federated-token "$(cat ` + azureTokenPath + `)" --allow-no-subscriptions --output none && \` + "\n" +
 		"  " + args + `'`

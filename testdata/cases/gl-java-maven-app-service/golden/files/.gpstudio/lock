@@ -1,15 +1,15 @@
 {
   "config_sha256": "b2d530437093155278b55e803c7110dce645ac0154a2ea73d065f9c6153723f4",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "116ab1a258bd53098da32b3f25390e31780581e9ad1b4f26708e5401fa2bf3f4",
-    ".gpstudio/NEXT_STEPS.md": "6e2a155281091b25184b218b4382901eaeaf56991682d89e7a9453d88beaa082",
-    ".gpstudio/architecture.md": "31e3bf1c55913c7896e8aff44243513ffdf748c56f9d950a36ffe9a2665e89a1",
-    ".gpstudio/azure-permissions.md": "60264341605f5c9e9f61b9a4d599ea2d1f3a9ae29a34d92294fb675275f52bb9",
+    ".gitlab/gpstudio-ci.yml": "a225f20ee1d5b029f59b79b8dc3e7a177f05ca94111dc384161873fd69b46cfb",
+    ".gpstudio/NEXT_STEPS.md": "c61aa5ed078c62ad34afedfe5ae9bb81ce4a959f8a9ceb8fbbd551094f844ffd",
+    ".gpstudio/architecture.md": "5d1617dcc6f28554ea34b7d3c64c7ce4cdb5fbafef0c6ad551522c6bec4744cb",
+    ".gpstudio/azure-permissions.md": "d27e35af49782376700e349991d6dd758377368c2b134d37430a0ebdd1f30976",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/smoke-test.sh": "82727d62c2fc1cad3b35a851ba1a338c691bf337dd218851434789877897e8ff",
-    ".gpstudio/deploy/webapp-deploy.sh": "cf83f0303eade9bd96b6ddd625c1d4338a113fa14d47e3dd638b05d0aa9eaddc",
-    ".gpstudio/policy.yaml": "26a3e3610aedf2f30d2f1fe83f85f7ac57e3293c31a6144930d8ad6dab0979b3",
-    "Dockerfile": "f04e4f6d93ff8397101b718d4ee5e7af3ddd0e73388d3df723328f9aa3690b3d"
+    ".gpstudio/deploy/smoke-test.sh": "0ade64e9b3fb81e667b338cb9dcef08dadea3ae3dbbdc535e78373485f8f5587",
+    ".gpstudio/deploy/webapp-deploy.sh": "b2e087606f392ad0182281a3b8c6d1d2adccb31f8567c7a5f59c7fdff269610c",
+    ".gpstudio/policy.yaml": "904f25bdf2c4fa6850fd932452f991d2edfbc0ea83545d9111115fed6b8736fc",
+    "Dockerfile": "83df7c23432c1623178d13f4be702c9cc6c69556ba19ba101030bcb05e6d2213"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "java-maven@0.3.0",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.32.0"
+  "template_set": "0.33.0"
 }

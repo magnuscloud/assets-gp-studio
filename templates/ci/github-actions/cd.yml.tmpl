@@ -3,7 +3,7 @@
 # Starts after a successful [[ .Brand.Name ]] CI run on a push to [[ .P.DefaultBranch ]], or by hand
 # with a [[ .P.CD.Noun ]] (for example to roll back). Each deploy job verifies the
 # signature against [[ .Brand.Dir ]]/cosign.pub, waits for the environment's
-# required reviewers, and uses that environment's own [[ if .P.Azure ]]managed identity[[ else ]]AWS role[[ end ]]. CI never holds
+# required reviewers, and uses that environment's own [[ if .P.GCP ]]service account[[ else if .P.Azure ]]managed identity[[ else ]]AWS role[[ end ]]. CI never holds
 # [[ .P.CD.LaterTitles "or" ]] access, and this workflow never builds anything.
 
 name: [[ .Brand.Name ]] CD

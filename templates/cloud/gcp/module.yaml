@@ -1,0 +1,24 @@
+id: gcp
+kind: cloud
+version: 0.1.0
+title: Google Cloud
+files:
+  # GP Studio generates no infrastructure code: the Google Cloud resources come
+  # from the IaC that owns the projects. This page lists what that code must provide.
+  - path: "{{dir}}/gcp-permissions.md"
+    template: permissions.md.tmpl
+    comment: "<!--"
+    when: pipeline.cloud_identity
+# Workload Identity Federation: the CI token's audience is the provider's
+# resource URL (the provider's default allowed audience), built per pipeline.
+oidc_audience: "https://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/{{cloud.workload_pool}}/providers/{{cloud.workload_provider}}"
+
+features:
+  - {card: Least privilege, text: "Exact workload identity pool, provider, service accounts and IAM bindings listed in `gcp-permissions.md`", tool: gcloud}
+
+tips:
+  - title: Hand the permissions list to the infrastructure owners.
+    text: >-
+      No infrastructure code is generated. `gcp-permissions.md` tells the
+      team that owns your Google Cloud IaC exactly which workload identity
+      pool, provider, service accounts and IAM bindings to provide.

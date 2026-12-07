@@ -462,7 +462,21 @@ func (c *Catalog) funcs(p *Pipeline) template.FuncMap {
 		"trimScheme":      func(s string) string { return strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://") },
 		"varName":         func(v Variable) string { return v.Name },
 		"capFirst":        capFirst,
-		"cloudConnection": func(env string) string { return cloudConnectionFor(p.Azure, env) },
+		"cloudConnection": func(env string) string { return cloudConnectionFor(p.CloudID, env) },
+		"splitPath": func(name string) map[string]string {
+			// projects/P/locations/L/keyRings/R/cryptoKeys/K/cryptoKeyVersions/V
+			out := map[string]string{}
+			keys := map[string]string{"projects": "project", "locations": "location", "keyRings": "keyring", "cryptoKeys": "key", "cryptoKeyVersions": "version"}
+			parts := strings.Split(name, "/")
+			for i := 0; i+1 < len(parts); i += 2 {
+				if k, ok := keys[parts[i]]; ok {
+					out[k] = parts[i+1]
+				}
+			}
+			return out
+		},
+		"splitRepo":    func(r string) []string { return strings.SplitN(r, "/", 2) },
+		"gcpTokenPath": func() string { return gcpDir + "/token" },
 		// GitLab CI: jobs laid out for the pipeline file (see gitlab.go).
 		"glJobs":   func(js []Job) ([]glJob, error) { return gitlabJobs(p, js) },
 		"glOutVar": glOutVar,

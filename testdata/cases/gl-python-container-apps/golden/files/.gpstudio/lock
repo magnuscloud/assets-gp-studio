@@ -1,15 +1,15 @@
 {
   "config_sha256": "3902ee112583dc52b4bc41ccbd182b36bffb281e03b379076e80494b5dd7c2f3",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "4684c0acb8b0595b57a39923be5067b851c3e5669fdc278714552446439adacb",
-    ".gpstudio/NEXT_STEPS.md": "56aadb9d7396ddb9ca0051a0bc313c50d312bf12f4276faf160cdccf6c2aacbc",
-    ".gpstudio/architecture.md": "7a01f1fe0b0e19139cb7e490afc1a464d0f91d8e11fba813f85c3e532555ac98",
-    ".gpstudio/azure-permissions.md": "c0523188a2c7da0d8183c1d5af925ca2ce8c97654029a677e9d199b1d534f5a4",
+    ".gitlab/gpstudio-ci.yml": "b32c85b9751eb2f1b75a76d68686b11fdb3d2b2c2683ccd9df83f9f7a9c7b08c",
+    ".gpstudio/NEXT_STEPS.md": "f22931194001d393ddf7d5fa361866cefb4dd6f4f5dc966c71fde0300f6960a7",
+    ".gpstudio/architecture.md": "b3d605ffb1aedc991e43b52c9370d170d2f6575a53927dc6ba49fdd4992a0716",
+    ".gpstudio/azure-permissions.md": "1ab6c219b2431f755e37f356ece097e2d718fbc9fabbd4d6b5298c6f49e4d88b",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/containerapp-deploy.sh": "0d11e8f8b6424440fc2c3515f696b604c54b10384fde4bbc46e7b5149ebd5e32",
-    ".gpstudio/deploy/smoke-test.sh": "a10b73cffac269e8d84440a6ae3a325db373491011d137316a18258c92c96542",
-    ".gpstudio/policy.yaml": "1f26d7667f07246d6e64891286c9127711f2554d0a53e5103ec5d943896a41dc",
-    "Dockerfile": "b1661b6279a02c5f1648c268cb582d1e2a49f93665668d478c9c14ab7a41739c"
+    ".gpstudio/deploy/containerapp-deploy.sh": "1cda89bb8415f0ce2419b4bc4ca9f4e58b2edb2ad56c4cdc465446747f555def",
+    ".gpstudio/deploy/smoke-test.sh": "79ea60e38b94ce73f587cb6c7cca4a0c6053ad06341cb5b13bfee6675efecf96",
+    ".gpstudio/policy.yaml": "6a984d022c8061d411e71ddcf197c5640f7bbb5acfefe425f191f90f5454ab3e",
+    "Dockerfile": "619c194197bb8d163c954a8852371f1d6ad037c909d476b39da7449218275e44"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "python-uv@0.3.0",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.32.0"
+  "template_set": "0.33.0"
 }

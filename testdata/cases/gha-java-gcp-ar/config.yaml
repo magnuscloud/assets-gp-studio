@@ -1,0 +1,21 @@
+# Java (Maven) on GitHub Actions publishing to Google Artifact Registry, no
+# deploy; project number from a CI variable.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: ledger-svc
+ci:
+  system: github-actions
+  repository: example-org/ledger-svc
+language:
+  id: java-maven
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  workload_pool: build-pipelines
+  kms_key: projects/example-security/locations/global/keyRings/signing/cryptoKeys/cosign/cryptoKeyVersions/3
+registry:
+  type: artifact-registry
+  location: us
+  project: example-artifacts
+  repository: finance
+  image: ledger

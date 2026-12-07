@@ -1,7 +1,8 @@
 # Design: Google Cloud (milestone E, part 2)
 
-Status: **proposed** (2026-12-06), waiting for the owner's choice in section 8.
-Nothing here is built yet.
+Status: **approved** (2026-12-07, owner chose option A as recommended).
+Part 1 (Workload Identity Federation, Artifact Registry, Cloud KMS, GKE with
+GitOps) is built on GitHub Actions in template set 0.33.0.
 
 SPEC section 5 names Google Cloud as the third cloud, after AWS and Azure,
 with VMs, functions, managed containers and Kubernetes (GKE). This page says

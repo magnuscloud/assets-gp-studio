@@ -90,6 +90,43 @@
           [[ .Name ]]: [[ yamlScalar .Value ]]
 [[- end ]]
 [[- end ]]
+[[- else if and (eq .Kind "cloud-login") (eq (index .With "cloud") "gcp") ]]
+      - name: [[ quote .Name ]]
+[[- if not (index .With "refresh") ]]
+        env:
+          SERVICE_ACCOUNT: ${{ vars.[[ index .With "account_var" ]] }}
+[[- if index .With "project_number_var" ]]
+          PROJECT_NUMBER: ${{ vars.[[ index .With "project_number_var" ]] }}
+[[- end ]]
+[[- end ]]
+        run: |
+          umask 077
+[[- if index .With "refresh" ]]
+          # GitHub's OIDC tokens are short-lived: a fresh one for the steps below.
+          dir="$[[ index .With "dir_var" ]]"
+          provider=$(cat "$dir/provider")
+[[- else ]]
+          # A GitHub OIDC token for Workload Identity Federation, kept in a file only
+          # this job's tools read, and a credential configuration that exchanges it for
+          # the service account's short-lived token. The service account trusts
+          # [[ if index .With "environment" ]]jobs in this repository's [[ index .With "environment" ]] environment only[[ else ]]this repository's [[ $root.P.DefaultBranch ]] branch only[[ end ]]
+          # (see [[ $root.Brand.Dir ]]/gcp-permissions.md). No key is stored anywhere.
+          printf '%s\n' "$SERVICE_ACCOUNT" | grep -Eqx '[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com' \
+            || { echo "Set the variable [[ index .With "account_var" ]] to a service account email (see [[ $root.Brand.Dir ]]/gcp-permissions.md)." >&2; exit 1; }
+[[- if index .With "project_number_var" ]]
+          printf '%s\n' "$PROJECT_NUMBER" | grep -Eqx '[0-9]{6,20}' \
+            || { echo "Set the variable [[ index .With "project_number_var" ]] to the project number (see [[ $root.Brand.Dir ]]/gcp-permissions.md)." >&2; exit 1; }
+[[- end ]]
+          dir="$RUNNER_TEMP/gcp"
+          mkdir -p "$dir"
+          provider="[[ index .With "provider" ]]"
+          printf '{"type":"external_account","audience":"//iam.googleapis.com/%s","subject_token_type":"urn:ietf:params:oauth:token-type:jwt","token_url":"https://sts.googleapis.com/v1/token","service_account_impersonation_url":"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/%s:generateAccessToken","credential_source":{"file":"[[ gcpTokenPath ]]"}}\n' \
+            "$provider" "$SERVICE_ACCOUNT" > "$dir/credentials.json"
+          printf '%s\n' "$provider" > "$dir/provider"
+          echo "[[ index .With "dir_var" ]]=$dir" >> "$GITHUB_ENV"
+[[- end ]]
+          curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://iam.googleapis.com/$provider" | jq -r .value > "$dir/token"
 [[- else if and (eq .Kind "cloud-login") (eq (index .With "cloud") "azure") ]]
       - name: [[ quote .Name ]]
 [[- if not (index .With "refresh") ]]
@@ -133,7 +170,7 @@
           role-to-assume: ${{ vars.[[ index .With "role_var" ]] }}
           role-session-name: [[ $root.Brand.Command ]]-${{ github.run_id }}
           aws-region: [[ index .With "region" ]]
-[[- else if and (eq .Kind "registry-login") (eq (index .With "login") "acr") ]]
+[[- else if and (eq .Kind "registry-login") (or (eq (index .With "login") "acr") (eq (index .With "login") "gar")) ]]
       - name: [[ quote .Name ]]
         run: |
 [[ indent 10 .Run ]]

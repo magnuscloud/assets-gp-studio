@@ -1,10 +1,10 @@
 id: kubernetes
 kind: deploy
-version: 0.7.0
-title: Kubernetes with GitOps (Amazon EKS or AKS; Argo CD or Flux)
+version: 0.8.0
+title: Kubernetes with GitOps (Amazon EKS, AKS or GKE; Argo CD or Flux)
 # Images come from ECR (cluster nodes pull with their own role); CD verifies
 # signatures before every environment after the first, as for ECS.
-requires_registry: ecr,acr
+requires_registry: ecr,acr,artifact-registry
 requires_sign: true
 files:
   - path: "{{dir}}/deploy/gitops-deploy.sh"

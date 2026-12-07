@@ -1,5 +1,5 @@
 [[- define "pubkey" -]]
-[[ if .P.Azure ]]`docker run --rm [[ toolRef "azcli" ]] sh -c 'az login --use-device-code --allow-no-subscriptions --output none && az keyvault key download --vault-name [[ .Cloud.key_vault ]] --name [[ .Cloud.signing_key ]] --encoding PEM --file /tmp/cosign.pub && cat /tmp/cosign.pub' > [[ .Brand.Dir ]]/cosign.pub`[[ else ]]`docker run --rm -e AWS_REGION=[[ .Cloud.region ]] -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN [[ toolRef "cosign" ]] public-key --key awskms:///[[ .Cloud.kms_key_alias ]] > [[ .Brand.Dir ]]/cosign.pub`[[ end ]]
+[[ if .P.GCP ]][[ $k := splitPath .Cloud.kms_key ]]`gcloud kms keys versions get-public-key [[ $k.version ]] --key [[ $k.key ]] --keyring [[ $k.keyring ]] --location [[ $k.location ]] --project [[ $k.project ]] --output-file [[ .Brand.Dir ]]/cosign.pub`[[ else if .P.Azure ]]`docker run --rm [[ toolRef "azcli" ]] sh -c 'az login --use-device-code --allow-no-subscriptions --output none && az keyvault key download --vault-name [[ .Cloud.key_vault ]] --name [[ .Cloud.signing_key ]] --encoding PEM --file /tmp/cosign.pub && cat /tmp/cosign.pub' > [[ .Brand.Dir ]]/cosign.pub`[[ else ]]`docker run --rm -e AWS_REGION=[[ .Cloud.region ]] -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN [[ toolRef "cosign" ]] public-key --key awskms:///[[ .Cloud.kms_key_alias ]] > [[ .Brand.Dir ]]/cosign.pub`[[ end ]]
 [[- end -]]
 [[- $ecr := eq .P.RegistryLogin "ecr" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
@@ -11,7 +11,9 @@
 [[ .Brand.Name ]] generated a [[ if .P.CD ]]CI pipeline that deploys to [[ .P.CD.First.Title ]] and a CD pipeline for [[ .P.CD.LaterTitles "and" ]][[ else ]]CI pipeline[[ end ]]. Nothing has been created in your cloud account yet.
 
 1. **Review the generated files**, especially [[ if $jk ]]the pipeline (`.jenkins/[[ .Brand.Command ]].Jenkinsfile`)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else if $az ]]the pipeline (`.azure-pipelines/[[ .Brand.Command ]]-ci.yml`; create a pipeline from it under Pipelines → New pipeline → Existing Azure Pipelines YAML file)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else if $gl ]]the pipeline (`.gitlab/[[ .Brand.Command ]]-ci.yml`, included from `.gitlab-ci.yml`)[[ if .P.CD ]], the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ else ]]the workflow[[ if .P.CD ]]s, the deploy scripts in `[[ .Brand.Dir ]]/deploy/`[[ end ]][[ if $gitops ]], the starter manifests in `[[ .P.CD.ManifestsDir ]]/` (yours from now on: [[ .Brand.Command ]] never overwrites them)[[ end ]][[ end ]][[ if .P.Identities ]] and `[[ .Brand.Dir ]]/[[ if .P.Azure ]]azure[[ else ]]aws[[ end ]]-permissions.md`[[ end ]].
-[[- if and .P.Identities .P.Azure ]]
+[[- if and .P.Identities .P.GCP ]]
+2. **Make sure the Google Cloud resources exist.** [[ .Brand.Name ]] creates nothing in Google Cloud: the IaC that owns your projects provides the workload identity pool `[[ .Cloud.workload_pool ]]` with the provider `[[ .Cloud.workload_provider ]]` for [[ .P.CI.Title ]], [[ if eq .P.RegistryLogin "artifact-registry" "gar" ]]the Artifact Registry [[ if .P.CD ]]repositories `[[ index (splitRepo .P.CandidateRepository) 0 ]]` and `[[ index (splitRepo .P.Repository) 0 ]]`[[ else ]]repository `[[ index (splitRepo .P.Repository) 0 ]]`[[ end ]] in `[[ .P.RegistryHost ]]`, [[ end ]][[ if $gitops ]]the GKE clusters with [[ .P.CD.GitOpsTitle ]], [[ end ]][[ if .Security.sign ]]the Cloud KMS key `[[ .Cloud.kms_key ]]`, [[ end ]]and a service account per role that one subject may impersonate. `[[ .Brand.Dir ]]/gcp-permissions.md` lists the exact subjects and IAM roles.
+[[- else if and .P.Identities .P.Azure ]]
 2. **Make sure the Azure resources exist.** [[ .Brand.Name ]] creates nothing in Azure: the IaC that owns your subscriptions provides [[ if eq .P.RegistryLogin "acr" ]]the container registry `[[ .P.RegistryHost ]]` (ABAC repository permissions mode) with [[ if .P.CD ]]the repositories `[[ .P.Repository ]]-candidate` and `[[ .P.Repository ]]`[[ else ]]the repository `[[ .P.Repository ]]`[[ end ]], [[ end ]][[ if $gitops ]]the AKS clusters with [[ .P.CD.GitOpsTitle ]], [[ else if and .P.CD (eq .P.CD.Target.ID "vmss") ]]the storage account [[ if .P.CD.StorageAccount ]]`[[ .P.CD.StorageAccount ]]`[[ else ]]in `[[ .P.CD.StorageAccountVar ]]`[[ end ]] with the containers `[[ .P.CD.CandidateBucket ]]` and `[[ .P.CD.ReleaseBucket ]]`, the gallery image definition, the bake resource group, subnet and identity, the scale sets (Rolling upgrade policy, health probe), [[ else if and .P.CD .P.CD.Blob ]]the storage account [[ if .P.CD.StorageAccount ]]`[[ .P.CD.StorageAccount ]]`[[ else ]]in `[[ .P.CD.StorageAccountVar ]]`[[ end ]] with the containers `[[ .P.CD.CandidateBucket ]]` and `[[ .P.CD.ReleaseBucket ]]`, [[ if eq .P.CD.Target.ID "app-service-zip" ]]the web apps (Linux, code) with the slot `[[ .P.CD.Slot ]]`[[ else ]]the Function Apps with the slot `[[ .P.CD.Slot ]]`[[ end ]], [[ else if and .P.CD (eq .P.CD.Target.ID "app-service") ]]the web apps (Linux containers) with the slot `[[ .P.CD.Slot ]]`, pulling with their own managed identity, [[ else if .P.CD ]]the Container Apps (single revision mode, pulling with their own managed identity), [[ end ]][[ if .Security.sign ]]the Key Vault key `[[ .Cloud.signing_key ]]` in `[[ .Cloud.key_vault ]]`, [[ end ]]and a managed identity per role with one federated credential each. `[[ .Brand.Dir ]]/azure-permissions.md` lists the exact subjects and role assignments.
 [[- else if .P.Identities ]]
 2. **Make sure the AWS resources exist.** [[ .Brand.Name ]] creates nothing in AWS: the IaC that owns your accounts provides [[ if .P.Zip ]]the S3 buckets `[[ or .P.CD.CandidateBucket (printf "$%s" .P.CD.CandidateBucketVar) ]]` (candidates) and `[[ or .P.CD.ReleaseBucket (printf "$%s" .P.CD.ReleaseBucketVar) ]]` (releases), [[ if eq .P.CD.Target.ID "lambda" ]]the Lambda functions with the alias `[[ .P.CD.Alias ]]` and a deploy role per environment, [[ else if eq .P.CD.Target.ID "static-site" ]]a site bucket per environment (private, behind CloudFront with origin access control) and a deploy role per environment, [[ else if eq .P.CD.Target.ID "ec2" ]]the EC2 instances (tagged per environment, SSM agent, instance profile that reads the bucket, systemd unit `[[ .P.CD.Service ]]`; see `[[ .Brand.Dir ]]/ec2-setup.md`) and a deploy role per environment, [[ else if eq .P.CD.Target.ID "ec2-asg" ]]the base AMI, the bake subnet, bake instance profile and AMI KMS key, and per environment a launch template, an Auto Scaling group and a deploy role (see `[[ .Brand.Dir ]]/ec2-asg-setup.md`), [[ end ]][[ else if .P.CD ]]the ECR repositories `[[ .P.Repository ]]-candidate` and `[[ .P.Repository ]]`, [[ if $gitops ]]the EKS clusters, a signature-verifying role for [[ .P.CD.LaterTitles "and" ]], [[ else if eq .P.CD.Target.ID "lambda-image" ]]the Lambda functions (package type Image) with the alias `[[ .P.CD.Alias ]]` and a deploy role per environment, [[ else ]]the ECS services and a deploy role per environment, [[ end ]][[ else if $ecr ]]the ECR repository `[[ .P.Repository ]]`, [[ end ]][[ if .Security.sign ]]the KMS signing key `[[ .Cloud.kms_key_alias ]]`, [[ end ]]and an IAM role that [[ .P.CI.Title ]] can assume with OIDC. `[[ .Brand.Dir ]]/aws-permissions.md` lists the exact trust and permission policies to give it.
@@ -79,7 +81,7 @@
      - `[[ .Name ]]`: [[ .Description ]]
 [[- end ]]
 [[- end ]]
-   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to [[ if .P.Azure ]]Key Vault. Signed in as someone who may read the key (Key Vault Crypto User or Reader on it):[[ else ]]KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):[[ end ]]
+   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to [[ if .P.GCP ]]Cloud KMS. Signed in as someone who may read the public key (Cloud KMS CryptoKey Public Key Viewer on it):[[ else if .P.Azure ]]Key Vault. Signed in as someone who may read the key (Key Vault Crypto User or Reader on it):[[ else ]]KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):[[ end ]]
    [[ template "pubkey" . ]]
    Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
 [[- end ]]
@@ -132,7 +134,7 @@
 [[- end ]]
 [[- end ]]
    Builds of `[[ .P.DefaultBranch ]]` run one at a time, so a build waiting for an approval holds back the next one; approve or abort it.
-   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to [[ if .P.Azure ]]Key Vault. Signed in as someone who may read the key (Key Vault Crypto User or Reader on it):[[ else ]]KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):[[ end ]]
+   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to [[ if .P.GCP ]]Cloud KMS. Signed in as someone who may read the public key (Cloud KMS CryptoKey Public Key Viewer on it):[[ else if .P.Azure ]]Key Vault. Signed in as someone who may read the key (Key Vault Crypto User or Reader on it):[[ else ]]KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):[[ end ]]
    [[ template "pubkey" . ]]
    Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
 [[- end ]]
@@ -160,7 +162,7 @@
 [[- end ]]
 [[- end ]]
    Protected environments and deployment approvals need GitLab Premium. Without them, anyone who can run pipelines on `[[ .P.DefaultBranch ]]` can start the manual deploy jobs.
-   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to [[ if .P.Azure ]]Key Vault. Signed in as someone who may read the key (Key Vault Crypto User or Reader on it):[[ else ]]KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):[[ end ]]
+   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to [[ if .P.GCP ]]Cloud KMS. Signed in as someone who may read the public key (Cloud KMS CryptoKey Public Key Viewer on it):[[ else if .P.Azure ]]Key Vault. Signed in as someone who may read the key (Key Vault Crypto User or Reader on it):[[ else ]]KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):[[ end ]]
    [[ template "pubkey" . ]]
    Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
 [[- end ]]
@@ -196,7 +198,7 @@
 [[- end ]]
 [[- end ]]
    Required reviewers on private repositories depend on your GitHub plan: check yours offers them before relying on the approvals.
-   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to [[ if .P.Azure ]]Key Vault. Signed in as someone who may read the key (Key Vault Crypto User or Reader on it):[[ else ]]KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):[[ end ]]
+   **Commit the signing public key** as `[[ .Brand.Dir ]]/cosign.pub`, so CD can verify signatures without access to [[ if .P.GCP ]]Cloud KMS. Signed in as someone who may read the public key (Cloud KMS CryptoKey Public Key Viewer on it):[[ else if .P.Azure ]]Key Vault. Signed in as someone who may read the key (Key Vault Crypto User or Reader on it):[[ else ]]KMS. With credentials for the CI account (`kms:GetPublicKey` on the key):[[ end ]]
    [[ template "pubkey" . ]]
    Until it is committed, CD stops before deploying. After rotating the key, commit the new public key.
 [[- end ]]
@@ -214,7 +216,7 @@
 [[- end ]]
 [[- else ]]
 7. **Verifying signatures** (CD does this automatically when a deploy target is chosen):
-   `cosign verify --key [[ if .P.Azure ]]azurekms://[[ .Cloud.key_vault ]].vault.azure.net/[[ .Cloud.signing_key ]][[ else ]]awskms:///[[ .Cloud.kms_key_alias ]][[ end ]] --insecure-ignore-tlog=true <image>@<digest>`
+   `cosign verify --key [[ if .P.GCP ]]gcpkms://[[ .Cloud.kms_key ]][[ else if .P.Azure ]]azurekms://[[ .Cloud.key_vault ]].vault.azure.net/[[ .Cloud.signing_key ]][[ else ]]awskms:///[[ .Cloud.kms_key_alias ]][[ end ]] --insecure-ignore-tlog=true <image>@<digest>`
 [[- end ]]
    `--insecure-ignore-tlog` is expected: [[ if .P.Zip ]]packages[[ else ]]images[[ end ]] are signed without a public transparency log so names stay private.
 [[- end ]]

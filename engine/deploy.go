@@ -85,9 +85,12 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	envs := deployEnvironments(cfg)
 	first := envs[0]
 	roleVar, clusterVar, serviceVar, urlVar := ev("AWS_DEPLOY_ROLE_ARN"), ev("ECS_CLUSTER"), ev("ECS_SERVICE"), ev("BASE_URL")
-	azure := p.Azure
+	azure, gcp, cloud := p.Azure, p.GCP, p.CloudID
 	if azure {
 		roleVar = ev("AZURE_CLIENT_ID")
+	}
+	if gcp {
+		roleVar = ev("GCP_SERVICE_ACCOUNT")
 	}
 	appIDVar, appKeySecret := ev("DEPLOY_APP_CLIENT_ID"), ev("DEPLOY_APP_PRIVATE_KEY")
 	script := func(name string) string { return brand.Dir + "/deploy/" + name }
@@ -205,7 +208,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		ID: "push-candidate", Name: "Push candidate", Purpose: "Push the scanned image to the candidate repository",
 		Needs: []string{"image"}, PublishOnly: true,
 		Permissions: []string{"id-token:write"}, Identity: publish.Identity,
-		Env:     []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: ev("REPOSITORY"), Value: p.Repository + "-candidate"}},
+		Env:     []EnvVar{{Name: "AWS_REGION", Value: region}, {Name: ev("REPOSITORY"), Value: p.CandidateRepository}},
 		Outputs: []JobOutput{{Name: "ref", Step: "push"}},
 		Steps: append(append([]Step{step["download"]}, ciLogin...), Step{
 			ID: "push", Name: "Push candidate image", Kind: StepRun, Output: "candidate-ref.txt", OutputName: "ref",
@@ -283,7 +286,12 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			if gitops {
 				loginName = "Log in to AWS as the " + title + " deploy role (OIDC; release pull only, to verify the signature)"
 			}
-			if azure {
+			if gcp {
+				loginName = "Log in to Google Cloud as the " + title + " deploy service account (OIDC, no stored keys)"
+				if gitops {
+					loginName = "Log in to Google Cloud as the " + title + " deploy service account (OIDC; release pull only, to verify the signature)"
+				}
+			} else if azure {
 				loginName = "Log in to Azure as the " + title + " deploy identity (OIDC, no stored secrets)"
 				if gitops {
 					loginName = "Log in to Azure as the " + title + " deploy identity (OIDC; release pull only, to verify the signature)"
@@ -291,7 +299,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			} else {
 				j.Env = append([]EnvVar{{Name: "AWS_REGION", Value: region}}, j.Env...)
 			}
-			j.Steps = append(j.Steps, cloudLogin(cfg, azure, loginName, roleVar, env, cloudConnectionFor(azure, env)))
+			j.Steps = append(j.Steps, cloudLogin(cfg, cloud, loginName, roleVar, env, cloudConnectionFor(cloud, env)))
 		}
 		switch {
 		case sel.Deploy.ID == "lambda" || sel.Deploy.ID == "lambda-image":
@@ -356,6 +364,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				"  " + img("awscli") + ` ecr get-login-password \`,
 				`  | docker login --username AWS --password-stdin "${` + ev("IMAGE_REF") + `%%/*}"`,
 			}, "\n")}
+			if gcp {
+				refPattern, regWhere = `^`+regexp.QuoteMeta(p.RegistryHost)+`/`+regexp.QuoteMeta(p.Repository)+`@sha256:[0-9a-f]{64}$`, p.RegistryHost
+				registryLogin = Step{ID: "registry-login", Name: "Log in to the release registry (pull only)", Kind: StepRun, Tool: "gcloud",
+					Run: "# A short-lived token for this service account, which may only read " + strings.SplitN(p.Repository, "/", 2)[0] + ".\n" + garLoginRun(img, garHost(str("registry.location")))}
+			}
 			if azure {
 				refPattern, regWhere = `^`+regexp.QuoteMeta(p.RegistryHost)+`/`+regexp.QuoteMeta(p.Repository)+`@sha256:[0-9a-f]{64}$`, p.RegistryHost
 				registryLogin = Step{ID: "registry-login", Name: "Log in to the release registry (pull only)", Kind: StepRun, Tool: "azcli",
@@ -517,9 +530,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	promote.Steps = append(promote.Steps, Step{ID: "upload-release", Name: "Hand the release to CD", Kind: StepUpload,
 		Artifact: "release-ref", Paths: []string{"image-ref.txt"}, PublishOnly: true})
 
-	if azure {
-		// No region: the registry is the ACR login server; the token for
-		// Key Vault is renewed before signing.
+	if azure || gcp {
+		// No region: the registry is the ACR or Artifact Registry host; the
+		// federated token is renewed before signing.
 		for _, j := range []*Job{&pushCandidate, &promote} {
 			for i, e := range j.Env {
 				if e.Name == "AWS_REGION" {
@@ -644,7 +657,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		verify := e.pipeline == "CD"
 		var vars []Variable
 		if needsRole(verify) && !sel.CI.CloudConnections {
-			if azure {
+			if gcp {
+				vars = append(vars, Variable{roleVar, "Email of the " + e.title + " deploy service account (see " + brand.Dir + "/gcp-permissions.md)."})
+			} else if azure {
 				vars = append(vars, Variable{roleVar, "Client ID of the " + e.title + " deploy managed identity (see " + brand.Dir + "/azure-permissions.md)."})
 			} else {
 				vars = append(vars, Variable{roleVar, "ARN of the " + e.title + " deploy role (see " + brand.Dir + "/aws-permissions.md)."})
@@ -724,7 +739,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				"S3 read of " + cd.PackagePrefix + "/* in " + bucket,
 			}
 		} else if sel.Deploy.ID == "lambda-image" {
-			repo := p.Repository + "-candidate (candidate)"
+			repo := p.CandidateRepository + " (candidate)"
 			if verify {
 				repo = p.Repository + " (release; cross-account if needed)"
 			}
@@ -768,7 +783,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				perms = append(perms, "Storage Blob Data Reader on the container "+cd.ReleaseBucket+" of "+cd.accountText()+" only (release, to verify the signatures)")
 			}
 		} else if sel.Deploy.ID == "app-service" {
-			repo := p.Repository + "-candidate"
+			repo := p.CandidateRepository
 			if verify {
 				repo = p.Repository
 			}
@@ -790,7 +805,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				"Storage Blob Data Reader on the container " + container + " of " + cd.accountText() + " only",
 			}
 		} else if sel.Deploy.ID == "container-apps" {
-			repo := p.Repository + "-candidate"
+			repo := p.CandidateRepository
 			if verify {
 				repo = p.Repository
 			}
@@ -801,6 +816,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			if verify {
 				perms = append(perms, "Container Registry Repository Reader on repository "+p.Repository+" only (ABAC condition) in "+p.RegistryHost+", to verify the signature")
 			}
+		} else if gitops && gcp {
+			perms = []string{"Artifact Registry Reader (roles/artifactregistry.reader) on the registry repository " + strings.SplitN(p.Repository, "/", 2)[0] + " only, in " + p.RegistryHost + ", to verify the signature", "no cluster access: " + cd.GitOpsTitle + " deploys"}
 		} else if gitops && azure {
 			perms = []string{"Container Registry Repository Reader on repository " + p.Repository + " only (ABAC condition) in " + p.RegistryHost + ", to verify the signature", "no cluster access: " + cd.GitOpsTitle + " deploys"}
 		} else if gitops {
@@ -815,7 +832,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 		}
 		ids = append(ids, Identity{
-			Name: "deploy-" + e.name, Cloud: map[bool]string{true: "Azure managed identity (" + e.title + ")", false: "AWS IAM role (" + e.title + " account)"}[azure],
+			Name: "deploy-" + e.name, Cloud: map[string]string{"azure": "Azure managed identity (" + e.title + ")", "gcp": "Google Cloud service account (" + e.title + ")", "aws": "AWS IAM role (" + e.title + " account)"}[cloud],
 			Trust:       "OIDC: " + trustRepo + ", " + envTrust(cfg, sel.CI.OIDC, e.name),
 			Environment: e.name, Permissions: perms, UsedBy: "deploy-" + e.name,
 		})
@@ -837,14 +854,13 @@ func envTrust(cfg map[string]any, o *OIDCSpec, env string) string {
 
 // CloudConnection names the CI system's connection that holds a cloud role
 // (Azure DevOps service connections): CI's, or env's deploy role.
-func CloudConnection(env string) string { return cloudConnectionFor(false, env) }
+func CloudConnection(env string) string { return cloudConnectionFor("aws", env) }
 
 // cloudConnectionFor is CloudConnection for the pipeline's cloud: Azure
 // identities get connections (and Jenkins credentials) of their own name.
-func cloudConnectionFor(azure bool, env string) string {
-	cloud := "aws"
-	if azure {
-		cloud = "azure"
+func cloudConnectionFor(cloud, env string) string {
+	if cloud == "" {
+		cloud = "aws"
 	}
 	if env == "" {
 		return brand.Command + "-" + cloud + "-ci"

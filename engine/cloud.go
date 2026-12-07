@@ -10,10 +10,22 @@ import "strings"
 // azureTokenPath is where the federated token is mounted in tool containers.
 const azureTokenPath = "/var/run/azure/token"
 
+// gcpDir is where the Google Cloud credential configuration and the CI
+// system's token are mounted in tool containers (docs/design/gcp.md).
+const gcpDir = "/var/run/gcp"
+
+// gcpCredentials is the external_account credential configuration that
+// gcloud, Cosign and the Google client libraries read.
+const gcpCredentials = gcpDir + "/credentials.json"
+
 // cloudEnvFlags are the docker run flags that hand a tool container the
 // job's cloud session.
-func cloudEnvFlags(azure bool) string {
-	if azure {
+func cloudEnvFlags(cloud string) string {
+	if cloud == "gcp" {
+		return `-e GOOGLE_APPLICATION_CREDENTIALS=` + gcpCredentials + ` -e CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=` + gcpCredentials +
+			` -e CLOUDSDK_CONFIG=/tmp/gcloud -v "$` + ev("GCP_DIR") + `:` + gcpDir + `:ro"`
+	}
+	if cloud == "azure" {
 		return `-e AZURE_CLIENT_ID -e AZURE_TENANT_ID -e AZURE_FEDERATED_TOKEN_FILE=` + azureTokenPath +
 			` -v "$AZURE_FEDERATED_TOKEN_FILE:` + azureTokenPath + `:ro"`
 	}
@@ -21,18 +33,24 @@ func cloudEnvFlags(azure bool) string {
 }
 
 // signingKeyURI is Cosign's --key for the cloud's signing key.
-func signingKeyURI(cfg map[string]any, azure bool) string {
+func signingKeyURI(cfg map[string]any, cloud string) string {
 	str := func(k string) string { s, _ := lookup(cfg, k).(string); return s }
-	if azure {
+	if cloud == "gcp" {
+		return "gcpkms://" + str("cloud.kms_key")
+	}
+	if cloud == "azure" {
 		return "azurekms://" + str("cloud.key_vault") + ".vault.azure.net/" + str("cloud.signing_key")
 	}
 	return "awskms:///" + str("cloud.kms_key_alias")
 }
 
 // signingKeyText names the signing key for documents.
-func signingKeyText(cfg map[string]any, azure bool) string {
+func signingKeyText(cfg map[string]any, cloud string) string {
 	str := func(k string) string { s, _ := lookup(cfg, k).(string); return s }
-	if azure {
+	if cloud == "gcp" {
+		return "Cloud KMS key " + str("cloud.kms_key")
+	}
+	if cloud == "azure" {
 		return "Azure Key Vault key " + str("cloud.signing_key") + " in " + str("cloud.key_vault")
 	}
 	return "AWS KMS (" + str("cloud.kms_key_alias") + ")"
@@ -41,16 +59,24 @@ func signingKeyText(cfg map[string]any, azure bool) string {
 // azRun runs one Azure CLI command in the pinned image, signed in with the
 // job's federated token. args is a shell command line for sh -c.
 func azRun(img func(string) string, args string) string {
-	return `docker run --rm -i ` + cloudEnvFlags(true) + ` --entrypoint sh \` + "\n" +
+	return `docker run --rm -i ` + cloudEnvFlags("azure") + ` --entrypoint sh \` + "\n" +
 		"  " + img("azcli") + ` -c 'az login --service-principal --username "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \` + "\n" +
 		`    --federated-token "$(cat ` + azureTokenPath + `)" --allow-no-subscriptions --output none && ` + args + `'`
 }
 
 // cloudLogin is the sign-in step of a job: for AWS the role session, for
 // Azure the federated token file and the identity's ids.
-func cloudLogin(cfg map[string]any, azure bool, name, roleVar, env, connection string) Step {
+func cloudLogin(cfg map[string]any, cloud string, name, roleVar, env, connection string) Step {
 	str := func(k string) string { s, _ := lookup(cfg, k).(string); return s }
-	if azure {
+	if cloud == "gcp" {
+		w := map[string]string{"cloud": "gcp", "account_var": roleVar, "environment": env, "connection": connection,
+			"provider": gcpProviderPath(cfg), "dir_var": ev("GCP_DIR")}
+		if str("cloud.project_number") == "" {
+			w["project_number_var"] = ev("GCP_PROJECT_NUMBER")
+		}
+		return Step{ID: "cloud-login", Name: name, Kind: StepCloudLogin, With: w}
+	}
+	if cloud == "azure" {
 		w := map[string]string{"cloud": "azure", "client_id_var": roleVar, "tenant_id": str("cloud.tenant_id"), "environment": env, "connection": connection}
 		if w["tenant_id"] == "" {
 			w["tenant_var"] = ev("AZURE_TENANT_ID")
@@ -61,10 +87,14 @@ func cloudLogin(cfg map[string]any, azure bool, name, roleVar, env, connection s
 		"role_var": roleVar, "region": str("cloud.region"), "environment": env, "connection": connection}}
 }
 
-// refreshLogin renews the Azure federated token before a late step (the
-// CI system's tokens live minutes, a long push can outlast them).
+// refreshLogin renews the federated token (Azure, Google Cloud) before a
+// late step (the CI system's tokens live minutes, a long push can outlast
+// them).
 func refreshLogin(s Step) Step {
 	s.ID, s.Name = "cloud-refresh", "Renew the Azure token (OIDC)"
+	if s.With["cloud"] == "gcp" {
+		s.Name = "Renew the Google Cloud token (OIDC)"
+	}
 	s.With = mapWith(s.With, "refresh", "true")
 	return s
 }
@@ -114,5 +144,51 @@ func acrLoginRun(img func(string) string, name string) string {
 		`token=$(` + azRun(img, `az acr login --name `+name+` --expose-token --query accessToken --output tsv`) + `)`,
 		`# ACR token logins use the all-zero GUID as the user name.`,
 		`printf '%s' "$token" | docker login --username "00000000-0000-0000-0000-$(printf '%012d' 0)" --password-stdin ` + acrHost(name),
+	}, "\n")
+}
+
+// gcpProviderPath is the workload identity provider's resource path, with
+// $PROJECT_NUMBER where the project number is a CI variable:
+// projects/<n>/locations/global/workloadIdentityPools/<pool>/providers/<id>.
+// The CI token's audience is https://iam.googleapis.com/ + this path, the
+// STS audience //iam.googleapis.com/ + it.
+func gcpProviderPath(cfg map[string]any) string {
+	str := func(k string) string { s, _ := lookup(cfg, k).(string); return s }
+	num := str("cloud.project_number")
+	if num == "" {
+		num = "$PROJECT_NUMBER"
+	}
+	return "projects/" + num + "/locations/global/workloadIdentityPools/" + str("cloud.workload_pool") + "/providers/" + str("cloud.workload_provider")
+}
+
+// garHost is the Artifact Registry host of a location.
+func garHost(location string) string { return location + "-docker.pkg.dev" }
+
+// gcpTargets are the deploy targets built for Google Cloud so far
+// (docs/design/gcp.md, option A, in build order).
+var gcpTargets = map[string]bool{NoModule: true, "kubernetes": true}
+
+// gcpOnly reports settings Google Cloud does not support yet.
+func gcpOnly(sel Selection) error {
+	var probs []Problem
+	if sel.CI.ID != "github-actions" {
+		probs = append(probs, Problem{"ci.system", "Google Cloud works with GitHub Actions so far; " + sel.CI.Title + " comes next"})
+	}
+	if sel.Deploy != nil && !gcpTargets[sel.Deploy.ID] {
+		probs = append(probs, Problem{"deploy.target", "on Google Cloud, deploy to GKE with GitOps (kubernetes) so far; " + sel.Deploy.Title + " is not built for Google Cloud yet"})
+	}
+	if len(probs) > 0 {
+		return &ConfigError{probs}
+	}
+	return nil
+}
+
+// garLoginRun logs Docker in to Artifact Registry with a short-lived access
+// token of the job's service account.
+func garLoginRun(img func(string) string, host string) string {
+	return strings.Join([]string{
+		`token=$(docker run --rm ` + cloudEnvFlags("gcp") + ` \`,
+		`  ` + img("gcloud") + ` gcloud auth print-access-token)`,
+		`printf '%s' "$token" | docker login --username oauth2accesstoken --password-stdin https://` + host,
 	}, "\n")
 }

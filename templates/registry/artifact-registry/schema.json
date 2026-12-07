@@ -1,0 +1,34 @@
+{
+  "properties": {
+    "location": {
+      "title": "Location",
+      "description": "Region or multi-region of the registry repositories, e.g. europe-west1 or us (host <location>-docker.pkg.dev).",
+      "type": "string",
+      "default": "",
+      "pattern": "^[a-z]+[a-z0-9-]*[a-z0-9]$",
+      "examples": ["europe-west1"]
+    },
+    "project": {
+      "title": "Project",
+      "description": "Project of the registry repositories. Defaults to the cloud project ID.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z][a-z0-9-]{4,28}[a-z0-9])?$"
+    },
+    "repository": {
+      "title": "Registry repository",
+      "description": "Docker repository in Artifact Registry for released images. Defaults to the project name; with a deploy target, candidates go to <repository>-candidate, a repository of its own.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z][a-z0-9-]{0,61}[a-z0-9])?$"
+    },
+    "image": {
+      "title": "Image name",
+      "description": "Image name inside the repository. Defaults to the project name.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9][a-z0-9._/-]*)?$"
+    }
+  },
+  "required": ["location"]
+}

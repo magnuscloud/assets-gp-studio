@@ -36,8 +36,17 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		p.Registry, p.RegistryLogin, p.RegistryHost, p.Repository = "Amazon S3", "", "", ""
 	}
 	azure := sel.Cloud != nil && sel.Cloud.ID == "azure"
-	p.Azure = azure
-	if azure {
+	gcp := sel.Cloud != nil && sel.Cloud.ID == "gcp"
+	p.Azure, p.GCP, p.CloudID = azure, gcp, "aws"
+	if sel.Cloud != nil {
+		p.CloudID = sel.Cloud.ID
+	}
+	cloud := p.CloudID
+	if gcp {
+		if err := gcpOnly(sel); err != nil {
+			return nil, err
+		}
+	} else if azure {
 		if err := azureOnly(sel); err != nil {
 			return nil, err
 		}
@@ -50,6 +59,18 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	acr := p.RegistryLogin == "acr"
 	if acr {
 		p.RegistryHost = acrHost(str("registry.name"))
+	}
+	gar := p.RegistryLogin == "gar"
+	if gar {
+		// <location>-docker.pkg.dev/<project>/<registry repository>/<image>:
+		// candidate and release are two registry repositories, each with its
+		// own IAM policy.
+		project := orDefault(str("registry.project"), str("cloud.project_id"))
+		arRepo := orDefault(str("registry.repository"), p.Project)
+		image := orDefault(str("registry.image"), p.Project)
+		p.RegistryHost = garHost(str("registry.location")) + "/" + project
+		p.Repository, p.RepositoryVar = arRepo+"/"+image, ""
+		p.CandidateRepository = arRepo + "-candidate/" + image
 	}
 	ecr := p.RegistryLogin == "ecr"
 	// Values only the engineer knows may be left blank. They are then read
@@ -64,6 +85,9 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		} else {
 			p.RepositoryVar = brand.VarPrefix + "_REGISTRY_REPOSITORY"
 		}
+	}
+	if p.CandidateRepository == "" {
+		p.CandidateRepository = p.Repository + "-candidate"
 	}
 	if o := sel.CI.OIDC; o != nil && o.RepositoryKey != "" && str("ci."+o.RepositoryKey) == "" {
 		p.CIRepositoryBlank = true
@@ -270,12 +294,20 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		roleHelp = "Client ID of the CI managed identity (see " + brand.Dir + "/azure-permissions.md). Not a secret."
 		loginName, keyName = "Log in to Azure (OIDC federated credential, no stored keys)", "Azure Key Vault key"
 	}
+	if gcp {
+		roleVar = ev("GCP_CI_SERVICE_ACCOUNT")
+		roleHelp = "Email of the CI service account (see " + brand.Dir + "/gcp-permissions.md). Not a secret."
+		loginName, keyName = "Log in to Google Cloud (OIDC, Workload Identity Federation, no stored keys)", "Cloud KMS key"
+		if str("cloud.project_number") == "" {
+			p.Variables = append(p.Variables, Variable{ev("GCP_PROJECT_NUMBER"), "Number of the project that holds the workload identity pool (left blank in the settings). Not a secret."})
+		}
+	}
 	if azure && str("cloud.tenant_id") == "" {
 		p.Variables = append(p.Variables, Variable{ev("AZURE_TENANT_ID"), "Directory (tenant) ID of the managed identities (left blank in the settings). Not a secret."})
 	}
-	kmsURI := signingKeyURI(cfg, azure)
-	cloudFlags := cloudEnvFlags(azure)
-	cloudAccess := ecr || acr || sign
+	kmsURI := signingKeyURI(cfg, cloud)
+	cloudFlags := cloudEnvFlags(cloud)
+	cloudAccess := ecr || acr || gar || sign
 	if p.Zip {
 		// Zip package (Lambda, EC2): no image, no registry; S3 and signing
 		// need the cloud.
@@ -288,7 +320,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		if !sel.CI.CloudConnections {
 			p.Variables = append(p.Variables, Variable{roleVar, roleHelp})
 		}
-		publish.Steps = []Step{cloudLogin(cfg, azure, loginName, roleVar, "", cloudConnectionFor(azure, ""))}
+		publish.Steps = []Step{cloudLogin(cfg, cloud, loginName, roleVar, "", cloudConnectionFor(cloud, ""))}
 		blobRun := func(args ...string) string {
 			return strings.Join([]string{
 				"# Cloud credentials are the short-lived OIDC session from the cloud login step.",
@@ -371,12 +403,17 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			}
 			publish.Permissions = []string{"id-token:write"}
 			publish.Identity = "ci-push"
-			publish.Steps = append(publish.Steps, cloudLogin(cfg, azure, loginName, roleVar, "", cloudConnectionFor(azure, "")))
-			if !azure {
+			publish.Steps = append(publish.Steps, cloudLogin(cfg, cloud, loginName, roleVar, "", cloudConnectionFor(cloud, "")))
+			if !azure && !gcp {
 				publish.Env = append([]EnvVar{{Name: "AWS_REGION", Value: region}}, publish.Env...)
 			}
 		}
-		if acr {
+		if gar {
+			publish.Env = append(publish.Env, EnvVar{Name: ev("REGISTRY"), Value: p.RegistryHost})
+			publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to Artifact Registry (token from the service account)", Kind: StepRegistryLogin,
+				Tool: "gcloud", With: map[string]string{"login": "gar"},
+				Run: garLoginRun(img, garHost(str("registry.location")))})
+		} else if acr {
 			publish.Env = append(publish.Env, EnvVar{Name: ev("REGISTRY"), Value: p.RegistryHost})
 			publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to Azure Container Registry (token from the managed identity)", Kind: StepRegistryLogin,
 				Tool: "azcli", With: map[string]string{"login": "acr", "registry": str("registry.name")},
@@ -415,7 +452,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			cfgPath := "/work/" + brand.Dir + "/cosign-signing-config.json"
 			publish.Steps = append([]Step{{ID: "checkout", Name: "Check out signing config", Kind: StepCheckout}}, publish.Steps...)
 			publish.Permissions = append([]string{"contents:read"}, publish.Permissions...)
-			if azure {
+			if azure || gcp {
 				publish.Steps = append(publish.Steps, refreshLogin(stepByID(publish, "cloud-login")))
 			}
 			publish.Steps = append(publish.Steps, Step{ID: "sign", Name: "Sign image (Cosign, " + keyName + ")", Kind: StepRun, Tool: "cosign",
@@ -488,6 +525,10 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		cd := p.CD
 		perms = append(perms, "S3 write of "+cd.PackagePrefix+"/* in "+bucketText(cd.CandidateBucket, cd.CandidateBucketVar)+" and "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+
 			", S3 read of "+cd.PackagePrefix+"/* in the candidate bucket")
+	} else if gar && deploying {
+		perms = append(perms, "Artifact Registry Writer (roles/artifactregistry.writer) on the registry repositories "+strings.SplitN(p.CandidateRepository, "/", 2)[0]+" and "+strings.SplitN(repo, "/", 2)[0]+" only, in "+p.RegistryHost)
+	} else if gar {
+		perms = append(perms, "Artifact Registry Writer (roles/artifactregistry.writer) on the registry repository "+strings.SplitN(repo, "/", 2)[0]+" only, in "+p.RegistryHost)
 	} else if acr && deploying {
 		perms = append(perms, "Container Registry Repository Writer on repositories "+repo+"-candidate and "+repo+" only (ABAC condition), in "+p.RegistryHost)
 	} else if acr {
@@ -498,7 +539,9 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		perms = append(perms, "ecr:GetAuthorizationToken", "ECR push to repository "+repo)
 	}
 	if sign {
-		if azure {
+		if gcp {
+			perms = append(perms, "Cloud KMS CryptoKey Signer and Public Key Viewer (roles/cloudkms.signer, roles/cloudkms.publicKeyViewer) on the key "+strings.SplitN(str("cloud.kms_key"), "/cryptoKeyVersions/", 2)[0]+" only")
+		} else if azure {
 			perms = append(perms, "Key Vault Crypto User on the key "+str("cloud.signing_key")+" in "+str("cloud.key_vault")+" only")
 		} else {
 			perms = append(perms, "kms:Sign, kms:GetPublicKey on "+str("cloud.kms_key_alias"))
@@ -519,10 +562,10 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if cloudAccess {
 		trust := fmt.Sprintf("OIDC: %s, branch %s only", ciRepoText(str("ci.repository"), sel.CI.OIDC), p.DefaultBranch)
 		if sel.CI.CloudConnections {
-			trust = fmt.Sprintf("OIDC: %s, service connection %s only (branch control: %s)", ciRepoText(str("ci.repository"), sel.CI.OIDC), cloudConnectionFor(p.Azure, ""), p.DefaultBranch)
+			trust = fmt.Sprintf("OIDC: %s, service connection %s only (branch control: %s)", ciRepoText(str("ci.repository"), sel.CI.OIDC), cloudConnectionFor(cloud, ""), p.DefaultBranch)
 		}
 		p.Identities = []Identity{{
-			Name: "ci-push", Cloud: map[bool]string{true: "Azure managed identity", false: "AWS IAM role"}[azure],
+			Name: "ci-push", Cloud: map[string]string{"azure": "Azure managed identity", "gcp": "Google Cloud service account", "aws": "AWS IAM role"}[cloud],
 			Trust:       trust,
 			Permissions: perms, UsedBy: "publish",
 		}}
@@ -570,8 +613,12 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			{"Release package", fmt.Sprintf("the same bytes in s3://%s/%s/<sha256>/, with signature and SBOM attestation beside it; deployed to %s by CD", orDefault(cd.ReleaseBucket, "$"+cd.ReleaseBucketVar), cd.PackagePrefix, cd.LaterTitles("and"))},
 		}, p.Artifacts...)
 	} else if deploying {
+		candidateText := repo + "-candidate"
+		if gar {
+			candidateText = p.CandidateRepository
+		}
 		p.Artifacts = append([]Artifact{
-			{"Candidate image", fmt.Sprintf("%s-candidate in %s, deployed to %s by digest; not signed", repo, where, p.CD.First().Title)},
+			{"Candidate image", fmt.Sprintf("%s in %s, deployed to %s by digest; not signed", candidateText, where, p.CD.First().Title)},
 			{"Release image", fmt.Sprintf("%s in %s: the same digest, copied after %s passed; deployed to %s by CD", repo, where, p.CD.First().Title, p.CD.LaterTitles("and"))},
 		}, p.Artifacts...)
 		if cd := p.CD; cd.IsGitOps() {
@@ -586,7 +633,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		p.Artifacts = append([]Artifact{{"Container image", fmt.Sprintf("%s in %s, referenced by digest", repo, where)}}, p.Artifacts...)
 	}
 	if sign {
-		p.Artifacts = append(p.Artifacts, Artifact{"Signature", "Cosign, key in " + signingKeyText(cfg, azure) + ", no public transparency log"})
+		p.Artifacts = append(p.Artifacts, Artifact{"Signature", "Cosign, key in " + signingKeyText(cfg, cloud) + ", no public transparency log"})
 	}
 
 	if !enforce {

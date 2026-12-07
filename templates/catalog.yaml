@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.32.0
+template_set: 0.33.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -23,9 +23,11 @@ modules:
   cloud:
     aws: cloud/aws
     azure: cloud/azure
+    gcp: cloud/gcp
   registry:
     ecr: registry/ecr
     acr: registry/acr
+    artifact-registry: registry/artifact-registry
     harbor: registry/harbor
     oci: registry/oci
   deploy:
@@ -200,9 +202,19 @@ roadmap:
   - text: "Azure App Service from zip packages"
     section: deploy
     id: app-service-zip
-  - text: "Google Cloud (Artifact Registry, GKE, Cloud Run)"
+  - text: "Google Cloud (Artifact Registry, Cloud KMS signing, GKE with GitOps)"
     section: cloud
     id: gcp
+  - text: "Google Cloud on GitLab CI, Jenkins and Azure DevOps"
+    section: ci
+  - text: "Google Cloud Run"
+    section: deploy
+    id: cloud-run
+  - text: "Cloud Run functions, built as images"
+    section: deploy
+  - text: "Compute Engine managed instance groups from baked images"
+    section: deploy
+    id: mig
   - text: "Oracle Cloud (OCIR, OKE)"
     section: cloud
     id: oci

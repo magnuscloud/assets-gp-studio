@@ -1,0 +1,49 @@
+GP Studio architecture: ledger-svc                                         template set 0.33.0
+────────────────────────────────────────────────────────────────────────────
+CI   GitHub Actions · Java (Maven) · java 21
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: contents:read, no cloud access
+   • Set up Java 21
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: contents:read, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: contents:read, no cloud access
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 4 Publish and sign  (after image)  [main only]
+   permissions: contents:read, id-token:write, assumes ci-push
+   • Log in to Google Cloud (OIDC, Worklo…
+   • Log in to Artifact Registry (token f… gcloud 594.0.1-slim
+   • Push image
+   • Renew the Google Cloud token (OIDC)
+   • Sign image (Cosign, Cloud KMS key)    cosign v3.1.1
+   • Attest SBOM (Cosign)                  cosign v3.1.1
+
+Output
+   Container image  finance/ledger in Google Artifact Registry (us-docker.pkg.dev/example-artifacts), referenced by digest
+   SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
+   Signature        Cosign, key in Cloud KMS key projects/example-security/locations/global/keyRings/signing/cryptoKeys/cosign/cryptoKeyVersions/3, no public transparency log
+
+Identities
+   ci-push (Google Cloud service account), used by: publish
+     trust: OIDC: example-org/ledger-svc, branch main only
+     can:   Artifact Registry Writer (roles/artifactregistry.writer) on the registry repository finance only, in us-docker.pkg.dev/example-artifacts; Cloud KMS CryptoKey Signer and Public Key Viewer (roles/cloudkms.signer, roles/cloudkms.publicKeyViewer) on the key projects/example-security/locations/global/keyRings/signing/cryptoKeys/cosign only
+
+CI variables to set (not secrets)
+   GPSTUDIO_GCP_PROJECT_NUMBER
+   GPSTUDIO_GCP_CI_SERVICE_ACCOUNT
+
+CD   none: no deploy target chosen. With one, CD verifies the signature by digest, then deploys.
+────────────────────────────────────────────────────────────────────────────
+Files: 8 generated, 2 user-owned (created once, never overwritten)

@@ -1,0 +1,11 @@
+id: artifact-registry
+kind: registry
+version: 0.1.0
+title: Google Artifact Registry
+# How the publish job logs in. gar: a short-lived access token of the job's
+# service account (Workload Identity Federation), no stored credentials.
+login: gar
+requires_cloud: gcp
+
+features:
+  - {card: Supply chain, text: "Google Artifact Registry: candidate and release registry repositories, each with its own IAM policy; short-lived tokens through the pinned Google Cloud CLI", tool: gcloud}

@@ -1,0 +1,16 @@
+# Starter Service, created once by GP Studio; yours to change.
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-api
+  namespace: orders-api
+  labels:
+    app.kubernetes.io/name: orders-api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: orders-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

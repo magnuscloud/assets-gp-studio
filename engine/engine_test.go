@@ -297,7 +297,13 @@ func TestAllCombinationsGenerate(t *testing.T) {
 						if m, _ := c.Module("registry", reg); m != nil && m.RequiresCloud != "" && m.RequiresCloud != cl {
 							continue // refused by design (registry.type needs its cloud)
 						}
+						if cl == "gcp" && ci != "github-actions" {
+							continue // Google Cloud is built on GitHub Actions first (docs/design/gcp.md)
+						}
 						cloud := "cloud: {provider: aws, region: eu-west-1}"
+						if cl == "gcp" {
+							cloud = "cloud: {provider: gcp, project_id: example-proj, project_number: '100000001', kms_key: projects/example-proj/locations/global/keyRings/r/cryptoKeys/k/cryptoKeyVersions/1}"
+						}
 						if cl == "azure" {
 							cloud = "cloud: {provider: azure, tenant_id: 00000000-0000-4000-8000-0000000000aa, key_vault: example-kv}"
 						}
@@ -307,6 +313,8 @@ func TestAllCombinationsGenerate(t *testing.T) {
 						case "ecr":
 						case "acr":
 							cfg += ", name: exampleregistry"
+						case "artifact-registry":
+							cfg += ", location: europe-west1"
 						default:
 							cfg += ", host: registry.example.com, repository: team/combo"
 						}

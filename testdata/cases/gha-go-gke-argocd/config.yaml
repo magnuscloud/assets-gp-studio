@@ -1,0 +1,21 @@
+# Go service on GitHub Actions, published to Google Artifact Registry, signed
+# with a Cloud KMS key, deployed to GKE with Argo CD.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: orders-api
+ci:
+  system: github-actions
+  repository: example-org/orders-api
+language:
+  id: go
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  project_number: "100000001"
+  kms_key: projects/example-delivery/locations/europe-west1/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+registry:
+  type: artifact-registry
+  location: europe-west1
+deploy:
+  target: kubernetes
+  gitops: argocd

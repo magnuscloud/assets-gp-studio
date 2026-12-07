@@ -335,9 +335,11 @@ spec:
 ## 4. Image pulls
 
 The cluster's nodes pull the images, not the pipeline. The [[ $cd.First.Title ]] cluster's
-[[ if .P.Azure ]]kubelet identity[[ else ]]node role[[ end ]] pulls candidates from `[[ .P.Repository ]]-candidate`; the [[ $cd.LaterTitles "and" ]] [[ if .P.Azure ]]kubelet
+[[ if .P.GCP ]]node service account[[ else if .P.Azure ]]kubelet identity[[ else ]]node role[[ end ]] pulls candidates from `[[ .P.CandidateRepository ]]`; the [[ $cd.LaterTitles "and" ]] [[ if .P.GCP ]]node service
+accounts[[ else if .P.Azure ]]kubelet
 identities[[ else ]]node
-roles[[ end ]] pull releases from `[[ .P.Repository ]]`. [[ if .P.Azure ]]`[[ .Brand.Dir ]]/azure-permissions.md` gives the
+roles[[ end ]] pull releases from `[[ .P.Repository ]]`. [[ if .P.GCP ]]`[[ .Brand.Dir ]]/gcp-permissions.md` gives the
+repository-scoped IAM roles.[[ else if .P.Azure ]]`[[ .Brand.Dir ]]/azure-permissions.md` gives the
 repository-scoped role assignments.[[ else ]]`[[ .Brand.Dir ]]/aws-permissions.md` gives the
 repository policies, including pulls from other accounts.[[ end ]]
 
@@ -348,7 +350,8 @@ the cluster applies whatever its branch holds. An admission policy closes
 that gap: in [[ $cd.LaterTitles "and" ]], pods in `[[ $cd.Namespace ]]` may run only release images,
 pinned by digest and signed with the release key. A Kyverno (1.13 or later)
 policy for that, with the contents of `[[ .Brand.Dir ]]/cosign.pub` as the key. Kyverno's
-admission controller needs [[ if .P.Azure ]]pull on `[[ .P.Repository ]]` (AKS workload identity with
+admission controller needs [[ if .P.GCP ]]read on `[[ .P.Repository ]]` (GKE Workload Identity with
+Artifact Registry Reader)[[ else if .P.Azure ]]pull on `[[ .P.Repository ]]` (AKS workload identity with
 Container Registry Repository Reader)[[ else ]]ECR pull on `[[ .P.Repository ]]` (IAM roles for service
 accounts, or EKS Pod Identity)[[ end ]] to read the signatures. Add any sidecar
 images your pods run to the second rule.
@@ -370,12 +373,12 @@ spec:
               namespaces: [[ "[" ]][[ $cd.Namespace ]]]
       verifyImages:
         - imageReferences:
-            - "[[ if .P.Azure ]][[ .P.RegistryHost ]][[ else ]]*.dkr.ecr.[[ .Cloud.region ]].amazonaws.com[[ end ]]/[[ .P.Repository ]]@*"
+            - "[[ if or .P.Azure .P.GCP ]][[ .P.RegistryHost ]][[ else ]]*.dkr.ecr.[[ .Cloud.region ]].amazonaws.com[[ end ]]/[[ .P.Repository ]]@*"
           failureAction: Enforce
           required: true
           verifyDigest: true
           imageRegistryCredentials:
-            providers: [amazon]
+            providers: [[ "[" ]][[ if .P.GCP ]]google[[ else if .P.Azure ]]azure[[ else ]]amazon[[ end ]]]
           attestors:
             - entries:
                 - keys:
@@ -398,7 +401,7 @@ spec:
         pattern:
           spec:
             containers:
-              - image: "[[ if .P.Azure ]][[ .P.RegistryHost ]][[ else ]]*.dkr.ecr.[[ .Cloud.region ]].amazonaws.com[[ end ]]/[[ .P.Repository ]]@sha256:*"
+              - image: "[[ if or .P.Azure .P.GCP ]][[ .P.RegistryHost ]][[ else ]]*.dkr.ecr.[[ .Cloud.region ]].amazonaws.com[[ end ]]/[[ .P.Repository ]]@sha256:*"
 ```
 
 Do not apply it in [[ $cd.First.Title ]]: [[ $cd.First.Title ]] runs unsigned candidates.

@@ -1,0 +1,122 @@
+[[- $gar := eq .P.RegistryLogin "gar" -]]
+[[- $gitops := and .P.CD .P.CD.IsGitOps -]]
+[[- $num := or (index .Cloud "project_number") "<PROJECT_NUMBER>" -]]
+[[- $pool := index .Cloud "workload_pool" -]]
+[[- $prov := index .Cloud "workload_provider" -]]
+[[- $poolPath := printf "projects/%s/locations/global/workloadIdentityPools/%s" $num $pool -]]
+# Google Cloud access needed by the [[ .P.Project ]] pipeline
+
+[[ .Brand.Name ]] creates nothing in Google Cloud. The pipeline expects these
+resources to exist already, created by the infrastructure-as-code that owns
+your projects. This page lists exactly what that code must provide. Replace
+the values in angle brackets; no project numbers or keys are written here
+that the settings did not hold.
+
+Every role below is a **service account** that the pipeline impersonates
+through **Workload Identity Federation**: the job exchanges the short-lived
+OIDC token from [[ .P.CI.Title ]] for the account's short-lived access token, so no
+service account key exists anywhere.
+
+| Resource | Needed for | Value the pipeline uses |
+|---|---|---|
+| Workload identity pool `[[ $pool ]]`[[ if not (index .Cloud "project_number") ]] (project number in `[[ .Brand.VarPrefix ]]_GCP_PROJECT_NUMBER`)[[ end ]], provider `[[ $prov ]]` | trusting tokens from [[ .P.CI.Title ]] | the IDs, written into the workflow |
+| Service account for CI (`ci-push`) | [[ if $gar ]]push to Artifact Registry[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Cloud KMS[[ end ]] | repository variable `[[ .Brand.VarPrefix ]]_GCP_CI_SERVICE_ACCOUNT` (email) |
+[[- if $gar ]]
+[[- if .P.CD ]]
+| Artifact Registry repositories `[[ index (splitRepo .P.CandidateRepository) 0 ]]` and `[[ index (splitRepo .P.Repository) 0 ]]` (Docker, in `[[ .P.RegistryHost ]]`) | candidates, deployed to [[ .P.CD.First.Title ]]; released images, deployed to [[ .P.CD.LaterTitles "and" ]] | the names, written into the workflow |
+[[- else ]]
+| Artifact Registry repository `[[ index (splitRepo .P.Repository) 0 ]]` (Docker, in `[[ .P.RegistryHost ]]`) | image storage | the name, written into the workflow |
+[[- end ]]
+[[- end ]]
+[[- if .Security.sign ]]
+| Cloud KMS key version `[[ index .Cloud "kms_key" ]]` | Cosign signatures | the name, written into the workflow |
+[[- end ]]
+[[- if .P.CD ]]
+[[- range .P.CD.Environments ]]
+| [[ .Title ]]: existing GKE cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; service account `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- end ]]
+[[- end ]]
+
+## Workload identity pool and provider
+
+One pool for the pipelines, with an OIDC provider for [[ .P.CI.Title ]]:
+
+- Issuer `[[ .OIDC.Issuer ]]`; allowed audience: the default (the provider's
+  own URL, `https://iam.googleapis.com/[[ $poolPath ]]/providers/[[ $prov ]]`).
+- Attribute mapping `google.subject=assertion.sub`, plus
+  `attribute.repository=assertion.repository`.
+- **Attribute condition** `assertion.repository == '[[ or .CI.repository "<owner>/<name>" ]]'`, so tokens
+  from any other repository are refused before any binding is read.
+
+```sh
+gcloud iam workload-identity-pools providers create-oidc [[ $prov ]] \
+  --location=global --workload-identity-pool=[[ $pool ]] \
+  --issuer-uri=[[ .OIDC.Issuer ]] \
+  --attribute-mapping='google.subject=assertion.sub,attribute.repository=assertion.repository' \
+  --attribute-condition="assertion.repository == '[[ or .CI.repository "<owner>/<name>" ]]'"
+```
+
+## Service accounts and who may use them
+
+Each service account lets exactly one subject impersonate it: grant
+**Workload Identity User** (`roles/iam.workloadIdentityUser`) on the account to
+`principal://iam.googleapis.com/[[ $poolPath ]]/subject/<SUBJECT>`[[ if .RepoBlank ]] (fill in `[[ .RepoPlaceholder ]]`)[[ end ]].
+
+| Service account | Subject | Used by |
+|---|---|---|
+[[- range .P.Identities ]]
+| `[[ .Name ]]` | `[[ .Subject ]]` | [[ .UsedBy ]] |
+[[- end ]]
+
+```sh
+gcloud iam service-accounts add-iam-policy-binding <ACCOUNT_EMAIL> \
+  --role=roles/iam.workloadIdentityUser \
+  --member='principal://iam.googleapis.com/[[ $poolPath ]]/subject/<SUBJECT FROM THE TABLE>'
+```
+
+## Roles
+
+[[- range .P.Identities ]]
+
+### [[ .Name ]]
+
+[[ range .Permissions ]]- [[ . ]]
+[[ end ]]
+[[- end ]]
+[[- if $gar ]]
+
+### Artifact Registry
+
+Docker repositories in standard mode. Each repository has its own IAM
+policy, so grant the roles above on the repository, never on the project.
+Leave *immutable tags* off: Cosign keeps signatures under `sha256-*` tags and
+updates them. Deployments pin images by digest, so tags never decide what runs. Give [[ if .P.CD ]]`[[ index (splitRepo .P.CandidateRepository) 0 ]]` a cleanup
+policy that deletes images older than 30 days, and [[ end ]]keep released images as long
+as you may roll back to them.
+[[- end ]]
+[[- if .Security.sign ]]
+
+## Cloud KMS signing key
+
+- Purpose asymmetric signing, algorithm `EC_SIGN_P256_SHA256`; protection
+  level HSM if your policy asks for it.
+- The CI account gets **Cloud KMS CryptoKey Signer** and **Cloud KMS
+  CryptoKey Public Key Viewer** on this key only.
+- Cosign signs through the federated credential
+  (`gcpkms://[[ index .Cloud "kms_key" ]]`).
+[[- if .P.CD ]]
+- CD verifies with the public key committed as `[[ .Brand.Dir ]]/cosign.pub`, so
+  deploy accounts need no KMS access. After rotating the key, commit the
+  new public key and change the version in the settings.
+[[- end ]]
+[[- end ]]
+[[- if $gitops ]]
+
+## GKE clusters
+
+[[ .P.CD.GitOpsTitle ]] runs in each cluster and applies its deploy branch, so no
+service account here has cluster access. Give each cluster's **node service
+account** Artifact Registry Reader on the repository it runs
+([[ .P.CD.First.Title ]]: `[[ index (splitRepo .P.CandidateRepository) 0 ]]`; [[ .P.CD.LaterTitles "and" ]]: `[[ index (splitRepo .P.Repository) 0 ]]`).
+See `[[ .Brand.Dir ]]/kubernetes-setup.md` for the Git side.
+[[- end ]]

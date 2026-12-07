@@ -204,7 +204,7 @@ func jenkinsStages(p *Pipeline) ([]jkStage, error) {
 			case StepCloudLogin:
 				role = true
 				st.Logins = true
-				st.Credential = cloudConnectionFor(p.Azure, s.With["environment"])
+				st.Credential = cloudConnectionFor(p.CloudID, s.With["environment"])
 				if s.With["role_var"] == "" && s.With["client_id_var"] == "" {
 					return nil, fmt.Errorf("job %s: cloud login without a role variable", j.ID)
 				}

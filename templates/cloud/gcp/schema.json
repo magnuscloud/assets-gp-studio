@@ -1,0 +1,39 @@
+{
+  "properties": {
+    "project_id": {
+      "title": "Project ID",
+      "description": "ID of the Google Cloud project that holds the registry and the signing key (lowercase letters, digits and hyphens).",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z][a-z0-9-]{4,28}[a-z0-9])?$"
+    },
+    "project_number": {
+      "title": "Project number",
+      "description": "Number of the project that holds the workload identity pool (the CI token's audience names it). Not a secret. Leave blank to set it as the CI variable GPSTUDIO_GCP_PROJECT_NUMBER.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([0-9]{6,20})?$"
+    },
+    "workload_pool": {
+      "title": "Workload identity pool ID",
+      "description": "ID of the existing workload identity pool for the pipelines.",
+      "type": "string",
+      "default": "ci-pipelines",
+      "pattern": "^[a-z][a-z0-9-]{2,30}[a-z0-9]$"
+    },
+    "workload_provider": {
+      "title": "Workload identity provider ID",
+      "description": "ID of the pool's OIDC provider for this CI system (its issuer, with an attribute condition for this repository; see gcp-permissions.md).",
+      "type": "string",
+      "default": "github",
+      "pattern": "^[a-z][a-z0-9-]{2,30}[a-z0-9]$"
+    },
+    "kms_key": {
+      "title": "Cloud KMS signing key",
+      "description": "Resource name of the EC_SIGN_P256_SHA256 key version that signs images (Cosign): projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>/cryptoKeyVersions/<n>.",
+      "type": "string",
+      "default": "",
+      "pattern": "^(projects/[a-z][a-z0-9-]{4,28}[a-z0-9]/locations/[a-z0-9-]+/keyRings/[A-Za-z0-9_-]{1,63}/cryptoKeys/[A-Za-z0-9_-]{1,63}/cryptoKeyVersions/[0-9]+)?$"
+    }
+  }
+}
