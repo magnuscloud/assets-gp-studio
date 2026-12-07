@@ -437,17 +437,58 @@ See `testdata/cases/gha-java-harbor-mirror` for the full generated output.
 | Generated pipelines | GitHub Actions, GitLab CI, Azure Pipelines and Jenkins declarative Pipelines; Gitleaks, Semgrep, Trivy, Checkov, Syft and Cosign, every tool and image pinned (`templates/tools.yaml`); kustomize manifests for Argo CD or Flux |
 | Tests and releases | Go tests with golden files for every template, actionlint on generated workflows, GitHub Actions on Linux and Windows; releases built by `scripts/release-build.sh` on `v*` tags |
 
-## Tests
+## Testing
 
-```bash
-go test ./...
-```
+### Automated tests
 
-After an intended template change, refresh the golden files and review the diff:
+| Command | What it covers |
+|---|---|
+| `go vet ./... && go test ./...` | Everything in Go, about 1.5 minutes. `engine` (Generate): every template combination and the golden files under `testdata/cases/`, schema checks, `validate` and `upgrade`, guarded writes. `engine/assess` and its CI readers: the fixtures in `testdata/assess/` against their `expect.yaml`, plus Modernize and Migrate on those fixtures. `cli`: the commands. `server`: the UI's API, token, Host and Origin checks, apply gate, repositories, history |
+| `go test ./engine -run TestGolden` | Generate only: output of every case against its golden files |
+| `go test ./engine/assess/... ./cli -run 'Assess\|Modernize\|Migrate'` | Assess, Modernize and Migrate only |
+| `go test ./server` | The local UI's backend only |
+| `go test ./engine -run TestGolden -update` | After an intended template change: rewrite the golden files, then review `git diff` |
+| `cd web && npm ci && npm run typecheck` | Type-checks the UI. `npm run build` also rebuilds `web/dist`, which must be committed (CI fails if it is stale) |
 
-```bash
-go test ./engine -run TestGolden -update
-```
+`actionlint` and `shellcheck` checks of the generated pipelines are skipped when
+those tools are not installed; to run them: `go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`
+and your package manager's `shellcheck`. CI (`.github/workflows/test.yml`) runs vet,
+tests and build on Linux and Windows, and the `web/dist` check.
+There are no browser tests: the UI is checked by hand, as below.
+
+### Trying each module by hand
+
+Start the UI (`node gpstudio.cjs ui`, or `go build -o gpstudio ./cmd/gpstudio && ./gpstudio ui`)
+and open the link it prints. Nothing below touches this repository: samples are
+copied to your user cache folder, and generated projects go to `output/`.
+
+1. **Generate.** Home, **Generate**, **+ New pipeline**, pick a sample such as the
+   Java service on AWS, **Open sample**. Go through Settings, Architecture
+   and Review and apply (preview the files and diffs, tick "I reviewed",
+   apply). Then check the files in `output/<name>/`. Open the project again,
+   change a setting (for example add a fourth environment) and confirm the
+   diff shows only that change. CLI: `./gpstudio init --sample java-service-aws --dry-run`,
+   then `./gpstudio validate <name>`.
+2. **Assess.** Home, **Assess**. Open one of the four sample pipelines (GitHub
+   Actions, GitLab CI, Azure DevOps, Jenkins). Check that you get a level,
+   score, coverage, gaps with file and line, and the HTML, Markdown and SARIF
+   exports. Open the same repository on the Generate page's own Assess tab for a
+   project you generated: it should score high. CLI:
+   `./gpstudio assess --dir testdata/assess/typical-team/repo`
+   (also `weakened-gates`, `gitlab-team`, `azure-team`, `jenkins-team`).
+3. **Modernize.** Home, **Modernize**, open the GitHub Actions sample, preview.
+   Untick a control, read each file's diff, tick "I reviewed", apply. Open Assess
+   on it again: the score should have gone up, and **Reset** puts the sample
+   back. CLI: `./gpstudio modernize --dir testdata/assess/typical-team/repo`
+   (a preview only; `--apply` writes, so use a copy).
+4. **Migrate.** Home, **Migrate**, open the Jenkins or GitLab sample, choose
+   another CI system as the target, preview: job mapping, variables to recreate,
+   the new files and diffs. Apply, then check that the old files stay and
+   `.gpstudio/MIGRATION.md` lists the follow-ups. CLI:
+   `./gpstudio migrate --dir testdata/assess/typical-team/repo --to gitlab-ci`.
+5. **History and adding your own repo.** The Assess, Modernize and Migrate
+   pages list earlier runs. **+ Add repository** with the full path of any
+   local clone to try your own pipelines (read-only).
 
 To change the UI, edit `web/src`, then rebuild and commit `web/dist`:
 
