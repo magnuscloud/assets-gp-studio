@@ -90,5 +90,6 @@ func (s *Server) migrateApply(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, err.Error())
 		return
 	}
+	s.history.add(s.migrateEntry(req.Repo, dir, pl, a))
 	writeJSON(w, http.StatusOK, migrateResponse{MigratePlan: pl, Writable: true, Written: a.Written, Kept: a.Kept})
 }

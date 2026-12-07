@@ -130,6 +130,13 @@ export interface Pipeline {
  * stale: no longer generated but edited by hand, so kept. */
 export interface FileView { path: string; status: "create" | "update" | "unchanged" | "keep" | "edited" | "remove" | "stale"; seed: boolean; content: string; diff?: string }
 export interface Preview { ok: boolean; problems?: Problem[]; architecture?: string; drawio?: string; pipeline?: Pipeline; dir?: string; files?: FileView[]; notes?: string[] }
+/** One past Assess, Modernize or Migrate run, kept in the user cache folder (GET /api/history). */
+export interface HistoryEntry {
+  module: "assess" | "modernize" | "migrate"; repo: string; name: string; dir: string; at: string;
+  repeats?: number; first?: string; ci?: string[]; to?: string;
+  score_before?: number; score_after: number; level: number; level_title: string; coverage: number;
+  failing?: number; fixes?: string[]; files?: string[]; kept?: string[];
+}
 export interface ApplyResult { ok: boolean; problems?: Problem[]; written: string[]; removed?: string[]; kept?: string[]; dir: string }
 export interface SavedProject {
   name: string; dir: string; summary?: string; updated?: string; no_settings?: boolean;
@@ -148,6 +155,8 @@ const serverApi = {
   /** Add repository: the one request that sends a path, typed by the person. Listed read-only and kept for later runs. */
   addRepo: (path: string) => call<Repo>("POST", "/api/repos/add", { path }),
   removeRepo: (id: string) => call<{ removed: string }>("POST", "/api/repos/remove", { id }),
+  /** Past runs of one module, newest first. */
+  history: (module: "assess" | "modernize" | "migrate") => call<HistoryEntry[]>("GET", `/api/history?module=${module}`),
   /** Puts a sample existing pipeline's working copy back as shipped. */
   resetDemo: (id: string) => call<Repo>("POST", "/api/demos/reset", { id }),
   /** Assess one repository by id (read only). */
@@ -222,6 +231,7 @@ const browserApi: typeof serverApi = {
   repos: async () => [] as Repo[], // the browser edition sees no folders
   addRepo: async (): Promise<Repo> => { throw new Error("Adding a repository needs the installed tool"); },
   removeRepo: async (): Promise<{ removed: string }> => { throw new Error("Adding a repository needs the installed tool"); },
+  history: async () => [] as HistoryEntry[],
   resetDemo: async (): Promise<Repo> => { throw new Error("Samples need the installed tool"); },
   assess: async (): Promise<AssessReport> => { throw new Error("Assess runs in the installed tool"); },
   assessExport: async (): Promise<{ format: string; filename: string; content: string }> => { throw new Error("Assess runs in the installed tool"); },

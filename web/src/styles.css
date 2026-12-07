@@ -443,3 +443,11 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .ra-detail ul { margin: 0 0 8px; }
 .ra-empty { padding: 12px; }
 .ra-bar .status { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+
+/* Run history on the Assess, Modernize and Migrate pages */
+.history { margin-top: 1.5rem; }
+.history-table td { vertical-align: top; }
+.history-table details summary { cursor: pointer; }
+.history-table details ul { margin: 0.3rem 0 0; }
+.history-table .chip { margin: 0 0.25rem 0.25rem 0; }
+.history-table td:nth-child(4) { white-space: nowrap; }

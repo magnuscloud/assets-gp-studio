@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type AssessReport, type AssessSummary, type AvailableSection, type ChangeSet, type Config, type Repo, type Sample, type SavedProject } from "./api";
 import { AddRepo } from "./Repos";
 import NewPipeline from "./NewPipeline";
+import History from "./History";
 import { MODULES, type Module } from "./Modules";
 
 type RepoModule = Exclude<Module, "generate">;
@@ -367,7 +368,8 @@ function RepoModulePage({ module, available, repos, projects, busy, onRepoModule
           {showSamples && table(samples)}
         </>
       )}
-      <p className="muted small">Checking only reads files: nothing is run, sent or changed. Assess results are remembered (numbers only, in your user cache folder) so the next start shows them.</p>
+      <History module={module} available={available} refresh={running.size} canOpen={(id) => rows.some((r) => r.id === id)} onOpen={(id) => { const r = rows.find((x) => x.id === id); if (r) open(r); }} />
+      <p className="muted small">Checking only reads files: nothing is run, sent or changed. Assess results and the history are remembered (names, numbers and file paths only, in your user cache folder) so the next start shows them.</p>
     </section>
   );
 }

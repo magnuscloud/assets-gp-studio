@@ -153,6 +153,7 @@ func NewUIServer(dir string) (*server.Server, string, error) {
 	if cache, err := os.UserCacheDir(); err == nil {
 		srv.UseDemos(filepath.Join(cache, brand.Command, "samples"))
 		srv.UseSummaries(filepath.Join(cache, brand.Command, "assess-summaries.json"))
+		srv.UseHistory(filepath.Join(cache, brand.Command, "history.json"))
 	}
 	return srv, abs, nil
 }

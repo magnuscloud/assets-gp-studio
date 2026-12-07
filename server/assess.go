@@ -216,6 +216,7 @@ func (s *Server) assess(w http.ResponseWriter, r *http.Request) {
 	rep.Repo = filepath.Base(dir)
 	if req.Profile == "" && req.Exceptions == "" {
 		s.summaries.remember(dir, rep) // the standard view only, so pages compare like with like
+		s.history.add(s.assessEntry(req.Repo, dir, rep))
 	}
 	if rep.Suggested, err = engine.SuggestSettings(dir, rep); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
@@ -338,5 +339,24 @@ func (s *Server) modernizeApply(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, err.Error())
 		return
 	}
+	s.history.add(s.modernizeEntry(req.Repo, dir, rep, cs, written, reassess(dir)))
 	writeJSON(w, http.StatusOK, modernizeResponse{ChangeSet: cs, Writable: true, Written: written, Score: rep.Score})
+}
+
+// reassess runs a standard Assess of dir after a change, for the history;
+// nil if it fails.
+func reassess(dir string) *assess.Report {
+	ac, err := assess.LoadCatalogue(templates.FS)
+	if err != nil {
+		return nil
+	}
+	ts, err := assess.LoadTools(templates.FS)
+	if err != nil {
+		return nil
+	}
+	rep, err := assess.Assess(dir, ac, ts, assess.Options{})
+	if err != nil {
+		return nil
+	}
+	return rep
 }

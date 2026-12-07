@@ -55,6 +55,8 @@ type Server struct {
 	demoMu   sync.Mutex
 	// summaries remembers the last Assess numbers per folder (user cache).
 	summaries summaryStore
+	// history keeps past Assess, Modernize and Migrate runs (user cache, history.go).
+	history historyStore
 	// applyMu makes every apply (Generate, Modernize, Migrate) run one at a time (apply.go).
 	applyMu sync.Mutex
 }
@@ -144,6 +146,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/modernize/apply", s.modernizeApply)
 	api.HandleFunc("POST /api/migrate", s.migrate)
 	api.HandleFunc("POST /api/migrate/apply", s.migrateApply)
+	api.HandleFunc("GET /api/history", s.historyList)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", s.guardAPI(api))
