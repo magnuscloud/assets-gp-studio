@@ -85,7 +85,14 @@ Trust policy. Only the [[ .P.DefaultBranch ]] branch of [[ if .RepoBlank ]]the [
 }
 ```
 
-The subject must match exactly: no wildcards. Keep the maximum session duration at 1 hour.
+The subject must match exactly: no wildcards. Keep the maximum session duration at 1 hour.[[ if eq .OIDC.Issuer "https://token.actions.githubusercontent.com" ]][[ if index .CI "repository_ids" ]]
+
+The subject names the repository by owner and repository ID (`ci.repository_ids`), as its tokens use GitHub's immutable subjects.
+[[- else ]]
+
+GitHub repositories created since July 2026 get immutable subjects (`repo:<owner>@<owner_id>/<name>@<repo_id>:...`), which the subject above does not match.
+Check with `gh api repos/<owner>/<name>/actions/oidc/customization/sub`: if `use_immutable_subject` is true, set `ci.repository_ids` to `<owner_id>/<repo_id>` (from `sub_claim_prefix`) and generate again.
+[[- end ]][[ end ]]
 
 Permissions policy[[ if $asg ]] (packages of this project in the two buckets, bake instances and AMIs tagged for it, sign with one key; replace the subnet, role and key)[[ else if $zip ]] (packages of this project in the two buckets, sign with one key)[[ else if $ecr ]] (push to one repository[[ if .Security.sign ]], sign with one key[[ end ]])[[ else ]] (sign with one key; [[ .P.Registry ]] login uses [[ if eq .P.RegistryLogin "github-token" ]]the job's GITHUB_TOKEN[[ else ]]its own robot account[[ end ]])[[ end ]]:
 
@@ -594,6 +601,7 @@ Permissions policy (one function; replace the function name):
       "Effect": "Allow",
       "Action": [
         "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
         "lambda:UpdateFunctionCode",
         "lambda:PublishVersion",
         "lambda:GetAlias",
@@ -648,6 +656,7 @@ that the caller may pull the image, so the role reads the [[ if eq .Environment 
       "Effect": "Allow",
       "Action": [
         "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
         "lambda:UpdateFunctionCode",
         "lambda:PublishVersion",
         "lambda:GetAlias",

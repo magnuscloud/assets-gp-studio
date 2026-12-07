@@ -828,8 +828,26 @@ func oidcSubject(cfg map[string]any, o *OIDCSpec, tmpl, env string) string {
 	if s, _ := ci[o.RepositoryKey].(string); s == "" && o.RepositoryKey != "" {
 		ci[o.RepositoryKey] = o.placeholder()
 	}
+	o.subjectRepository(ci)
 	sub["environment"] = env
 	return expandConfigRefs(tmpl, sub)
+}
+
+// subjectRepository writes the repository as a token subject names it:
+// owner@owner_id/name@repo_id when the CI settings hold the numeric IDs
+// (GitHub's immutable subjects), otherwise unchanged.
+func (o *OIDCSpec) subjectRepository(ci map[string]any) {
+	if o == nil || o.ImmutableIDsKey == "" || o.RepositoryKey == "" {
+		return
+	}
+	ids, _ := ci[o.ImmutableIDsKey].(string)
+	repo, _ := ci[o.RepositoryKey].(string)
+	ownerID, repoID, ok := strings.Cut(ids, "/")
+	owner, name, ok2 := strings.Cut(repo, "/")
+	if !ok || !ok2 || ownerID == "" || repoID == "" {
+		return
+	}
+	ci[o.RepositoryKey] = owner + "@" + ownerID + "/" + name + "@" + repoID
 }
 
 // ciRepoText names the trusted CI repository, or says it is still to be filled in.

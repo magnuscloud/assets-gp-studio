@@ -107,19 +107,19 @@ type Module struct {
 	// CloudConnections: the CI system holds each cloud role in a named
 	// connection (Azure DevOps service connections), so the pipeline names
 	// the connection instead of reading the role ARN from a variable.
-	CloudConnections bool              `yaml:"cloud_connections"`
+	CloudConnections bool `yaml:"cloud_connections"`
 	// TempDir is the shell expression for a per-build temporary folder that
 	// the docker daemon can mount (tool caches such as Trivy's). Default
 	// "${RUNNER_TEMP:-/tmp}".
-	TempDir string `yaml:"temp_dir"`
-	RunnerImages     map[string]string `yaml:"runner_images"`
-	BuildImage       bool              `yaml:"build_image"`
-	DeployTargets    []string          `yaml:"deploy_targets"`
-	Terms            Terms             `yaml:"terms"`
-	Features         []FeatureItem     `yaml:"features"` // start-page card items (Card names the card)
-	Tips             []Tip             `yaml:"tips"`     // start-page usage tips
-	Files            []FileSpec        `yaml:"files"`
-	Schema           map[string]any
+	TempDir       string            `yaml:"temp_dir"`
+	RunnerImages  map[string]string `yaml:"runner_images"`
+	BuildImage    bool              `yaml:"build_image"`
+	DeployTargets []string          `yaml:"deploy_targets"`
+	Terms         Terms             `yaml:"terms"`
+	Features      []FeatureItem     `yaml:"features"` // start-page card items (Card names the card)
+	Tips          []Tip             `yaml:"tips"`     // start-page usage tips
+	Files         []FileSpec        `yaml:"files"`
+	Schema        map[string]any
 }
 
 // ToolchainSpec describes a language's build toolchain for the CI
@@ -169,8 +169,13 @@ type OIDCSpec struct {
 	EnvironmentSubject string `yaml:"environment_subject"`
 	// RepositoryKey is the ci option the subject names (e.g. repository).
 	// When it is blank the subject shows a placeholder to fill in.
-	RepositoryKey  string `yaml:"repository_key"`
-	RepositoryHint string `yaml:"repository_hint"`
+	RepositoryKey string `yaml:"repository_key"`
+	// ImmutableIDsKey is the ci option with the owner's and repository's
+	// numeric IDs (owner_id/repo_id). Set, subjects name the repository as
+	// owner@owner_id/name@repo_id: GitHub's immutable subjects, the default
+	// for repositories created since July 2026.
+	ImmutableIDsKey string `yaml:"immutable_ids_key"`
+	RepositoryHint  string `yaml:"repository_hint"`
 	// Audience overrides the cloud module's audience (Azure DevOps tokens
 	// carry their own).
 	Audience string `yaml:"audience"`

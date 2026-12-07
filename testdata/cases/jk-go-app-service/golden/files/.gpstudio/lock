@@ -1,23 +1,23 @@
 {
   "config_sha256": "9cd229eaa33285fa84b5b9b868a75be5edd77a113bde1b12679de0e9d6d67d7a",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "752d2b8f306f6c9b429bd05734670813ca698d108b50e2b60978afdde3aa5191",
-    ".gpstudio/architecture.md": "e17fa0d594945e6a92213098a614b9317ffc7bb6f6e75d9ee6c1b36917950c19",
-    ".gpstudio/azure-permissions.md": "a36dfb177ea4c50502d3ba116b9b8e0cbea97b76669da6dfe0acec171bf3fbd2",
+    ".gpstudio/NEXT_STEPS.md": "dfc690f977eff02146be0e3a110eabb524e959100fe194b387f8fdde71d94339",
+    ".gpstudio/architecture.md": "2be86f39ef3e4e7fb67068b43eac36a05ea97933c0b1da5834ef3ff1e97ec7b9",
+    ".gpstudio/azure-permissions.md": "cb02e156b86ff76ca07d291b250d5225cf07e368b2152cf9abe30c04104ebe3f",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/smoke-test.sh": "a7927224269e87f124334e3521c4076e74389d4bbaf67456689a3cbc00792bb2",
-    ".gpstudio/deploy/webapp-deploy.sh": "41632b9ecc1e52bd478a5802bb005280e2d06b4b49a8a7bc1fc1d49bbf668a8d",
-    ".gpstudio/policy.yaml": "974bf1afb3cf955e2cf5f2c87cdc1072897f3b61d6bf5523752946757c1b2916",
-    ".jenkins/gpstudio.Jenkinsfile": "25bfabe9621d3e6f2284fd30bbbbcb89b5be4af45d8ec571f16845077fe3e23e",
-    "Dockerfile": "290e791b722986f1a4ca5a44e86d6ecd4ed7ab258e9b0d534496b21264d37283"
+    ".gpstudio/deploy/smoke-test.sh": "b2198ca9495cd6ac6ab65ace82ae2f2a4e9b164970a33b6573c60e2546c5f258",
+    ".gpstudio/deploy/webapp-deploy.sh": "bbe3b93a3bd34c21ce802057648807bfa0864ac7c8c8019520a409b5b4174f84",
+    ".gpstudio/policy.yaml": "8d3a79e92a65d8301338279a6c7dd69ad627fd6ffa0c47f549f9c6c87355bf32",
+    ".jenkins/gpstudio.Jenkinsfile": "2720cb7e1df8cc1c9e2532b29fb0c28f8270f76471ce07b2e116aec20ce8aa3f",
+    "Dockerfile": "354dd5ef002c8ce0c2285fc28eac3d365f16cd62206695a66d65487c3fddbce2"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "jenkins@0.9.1",
-    "cloud": "azure@0.1.0",
+    "cloud": "azure@0.1.1",
     "deploy": "app-service@0.1.0",
     "language": "go@0.3.0",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.40.1"
+  "template_set": "0.41.1"
 }

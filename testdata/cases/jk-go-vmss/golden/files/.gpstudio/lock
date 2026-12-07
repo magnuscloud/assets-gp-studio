@@ -1,24 +1,24 @@
 {
   "config_sha256": "3e41c05dabdb0cc5aa631de6cdc7935d2992716e85227606ae6124ea5cc7114c",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "7a28105a2f2fb98bed44c1d9dfb6ad6de42adf6837221ce024a6eb2f701a82fa",
-    ".gpstudio/architecture.md": "94bd5f2e552d99d9960b1ecdcbe9bdad9daffffa3197970cd938f17312373f96",
-    ".gpstudio/azure-permissions.md": "a7efd892e3eec49e72882ea4e9d2e809c23e981612a9e01928fa2dd50a5eb0ea",
+    ".gpstudio/NEXT_STEPS.md": "dae60741ce4d3d00bd330a1467262abb24f8732fdd233a2a543a9292d3be14d1",
+    ".gpstudio/architecture.md": "96fccb3f205c514cb8faac90a30ff6926850988906a82af47a80092885bfb08b",
+    ".gpstudio/azure-permissions.md": "0b01e47f6ae7ce60dfc3e4588d44f698503e8eaf35dd9dceb092fd54bd7f0ab9",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/image-bake.sh": "5cab1504e5eeb0f83c463b0f36d4ac98ba1f311d6328d4d619b8b69c2997363d",
-    ".gpstudio/deploy/smoke-test.sh": "b65910853c224edd13c55f363af6a500f11ea6deb24097b226ddc0adf475356e",
-    ".gpstudio/deploy/vm-install.sh": "a875016806f0e31588a0b59441b3d0d54421ca37bb5ae6a2a3296a7b3aa871c0",
-    ".gpstudio/deploy/vmss-deploy.sh": "7a732fdbf926ac63ed3384b9724ac1cf3a2dead2181fe917ecdb10659619b231",
-    ".gpstudio/policy.yaml": "8bf8f6b745149335d4aaf137ea1035ee6ecfccffc637ffb67a86ea9406ebcd61",
-    ".jenkins/gpstudio.Jenkinsfile": "c3369a6e5cf5905788e7173d2c92915965b140624ae6b058d521189e730ef759"
+    ".gpstudio/deploy/image-bake.sh": "65a8a251a3404f67ec7e9d1d749f1acc7dd086ad0c51e0da7a4afa4bb80eae6e",
+    ".gpstudio/deploy/smoke-test.sh": "8cbc6dedfd199a932f86ff486a1158d628ebea8cb5e2b4b04d9a28f6934b3f5e",
+    ".gpstudio/deploy/vm-install.sh": "bc2565e64243ea2acbb65481faca3d39bd4b09bb5662d5e48d78d20b7c6e7463",
+    ".gpstudio/deploy/vmss-deploy.sh": "d5a4d4987d769e707b8d40faac163eea1bdfab60835c1c6e9da439ba8f1ccc0a",
+    ".gpstudio/policy.yaml": "2c9f09482c672bd79728f315b6edfd33ad824a173fc81aa0368d44d55a8eeb1d",
+    ".jenkins/gpstudio.Jenkinsfile": "b5647887d2c5c9f6867b9c9c746ab1b295f8bd58ceeea8fbb38293bb655a2998"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "jenkins@0.9.1",
-    "cloud": "azure@0.1.0",
+    "cloud": "azure@0.1.1",
     "deploy": "vmss@0.1.0",
     "language": "go@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.40.1"
+  "template_set": "0.41.1"
 }

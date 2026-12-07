@@ -1,10 +1,12 @@
-# Node.js function on GitHub Actions, deployed to AWS Lambda from S3.
+# Node.js function on GitHub Actions, deployed to AWS Lambda from S3; the
+# repository uses immutable OIDC subjects (owner and repository IDs).
 # Fake example data only: no real organisation, account or repository.
 project:
   name: notify-fn
 ci:
   system: github-actions
   repository: example-org/notify-fn
+  repository_ids: "12345678/987654321" # immutable OIDC subjects
 language:
   id: node
 cloud:

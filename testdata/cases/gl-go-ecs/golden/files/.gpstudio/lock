@@ -1,23 +1,23 @@
 {
   "config_sha256": "8c17468ef01e9d0065b6dc144269b658557d1098b164b756b3a79ba68b59beb6",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "1ad405588d864f11c30a572fe26a1233df14790d2b8bb6c10af5d6a5eed7d63e",
-    ".gpstudio/NEXT_STEPS.md": "f2dc6258ba6745be1b7bd96b08cb9a6eb21e1e5f28f6daa93a84018d6980bb12",
-    ".gpstudio/architecture.md": "7d2105df332233c84dace698295b26a022dd54c22df38481e5acd1cfed7cbdd7",
-    ".gpstudio/aws-permissions.md": "e056e7f09a689e270fa069c9b2ffd1d16aa951b2bc86dff22bf706aa8c21c46a",
+    ".gitlab/gpstudio-ci.yml": "612ada48a1b86238c425a063c77a2e45cc713d83d696a240ba7e54c74a1826bc",
+    ".gpstudio/NEXT_STEPS.md": "70f8add7dfcdeffddeeb60ad3442eb3c377017a9f98e828caeba5990608cb3b6",
+    ".gpstudio/architecture.md": "6fca032fb14ba98814ea372cb29f1e91222185691e718e3d6e9adf988902bde0",
+    ".gpstudio/aws-permissions.md": "0ce541d898f1ecaf2d2e834faddd1c159f9300dbab6bd7e61d423bd8903c2cfe",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "ad017566accb926e667d4b55b75324acbd6a3be5c5ad1f848b59f6853b8380a2",
-    ".gpstudio/deploy/smoke-test.sh": "472c189b11a9bcb72649ab0990e8d3f797a9f70721d7a9ac8c815a1393196b33",
-    ".gpstudio/policy.yaml": "9ee227ea4b532452f2564ae4b945d362acb055b288a556c70fda7f3203278b3d",
-    "Dockerfile": "5adf5f700fc3a4522f0e2a9b27667dab74147c191cc676b56e0eaff6cb9753dc"
+    ".gpstudio/deploy/ecs-deploy.sh": "da4b994c8df6a6f3009e8207b607892849a22cebadae8bc128c3faaa4a6567f6",
+    ".gpstudio/deploy/smoke-test.sh": "749b4b25690928b823d5a6da8edae8699f52fd93c3c414f71bbe28946aef3729",
+    ".gpstudio/policy.yaml": "e055f539837eea0beb7b39afc25a39e16b7ba183360335a96ae09a9df996a76c",
+    "Dockerfile": "b0016e5841bc205bd144f2692f20ec6583a3da34ebe7c46baefc2355f2c022e9"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "gitlab-ci@0.9.0",
-    "cloud": "aws@0.12.0",
+    "cloud": "aws@0.12.2",
     "deploy": "ecs@0.4.1",
     "language": "go@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.40.1"
+  "template_set": "0.41.1"
 }

@@ -239,6 +239,9 @@
         uses: [[ action "download-artifact" ]]
         with:
           name: [[ .Artifact ]]
+[[- if index .With "path" ]]
+          path: [[ index .With "path" ]]
+[[- end ]]
 [[- end ]]
 [[- else ]]
       - name: [[ quote .Name ]]

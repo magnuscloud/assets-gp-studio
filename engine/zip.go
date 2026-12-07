@@ -31,6 +31,8 @@ names = []
 for d, dirs, files in os.walk(root):
     dirs.sort()
     names += [os.path.join(d, f) for f in sorted(files)]
+if not names:
+    sys.exit("No files in " + root + "/: nothing to package.")
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for n in names:
         i = zipfile.ZipInfo(os.path.relpath(n, root).replace(os.sep, "/"), (1980, 1, 1, 0, 0, 0))
@@ -100,7 +102,9 @@ func planPackage(p *Pipeline, cfg map[string]any, sel Selection, t zipTools) ([]
 		Needs: []string{"package", "code-scan"}, Permissions: []string{"contents:read"},
 		Steps: []Step{
 			{ID: "checkout", Name: "Check out code", Kind: StepCheckout},
-			{ID: "download", Name: "Get package files", Kind: StepDownload, Artifact: "package-files"},
+			// GitHub's upload-artifact stores package/'s contents without the
+			// folder, so the download names it again ("path"; other CI systems keep it).
+			{ID: "download", Name: "Get package files", Kind: StepDownload, Artifact: "package-files", With: map[string]string{"path": "package"}},
 			{ID: "zip", Name: "Zip package (reproducible)", Kind: StepRun, Tool: "python", Run: strings.Join([]string{
 				`# Sorted entries, fixed timestamps: the same files give the same SHA-256.`,
 				`docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work \`,

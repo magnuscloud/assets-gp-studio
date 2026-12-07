@@ -63,7 +63,14 @@ The tenant is left blank in the settings: set the repository variable
 ## Federated credentials
 
 Issuer `[[ .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`. Each subject must match
-exactly; Entra allows no wildcards[[ if .RepoBlank ]] (fill in `[[ .RepoPlaceholder ]]`)[[ end ]].
+exactly; Entra allows no wildcards[[ if .RepoBlank ]] (fill in `[[ .RepoPlaceholder ]]`)[[ end ]].[[ if eq .OIDC.Issuer "https://token.actions.githubusercontent.com" ]][[ if index .CI "repository_ids" ]]
+
+The subjects name the repository by owner and repository ID (`ci.repository_ids`), as its tokens use GitHub's immutable subjects.
+[[- else ]]
+
+GitHub repositories created since July 2026 get immutable subjects (`repo:<owner>@<owner_id>/<name>@<repo_id>:...`), which the subjects below do not match.
+Check with `gh api repos/<owner>/<name>/actions/oidc/customization/sub`: if `use_immutable_subject` is true, set `ci.repository_ids` to `<owner_id>/<repo_id>` (from `sub_claim_prefix`) and generate again.
+[[- end ]][[ end ]]
 
 | Managed identity | Subject | Used by |
 |---|---|---|

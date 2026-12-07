@@ -9,6 +9,16 @@
         "your-org/orders-api"
       ]
     },
+    "repository_ids": {
+      "title": "Owner and repository IDs (immutable OIDC subjects)",
+      "description": "owner_id/repo_id, for repositories whose OIDC tokens use immutable subjects (the default for GitHub repositories created since July 2026): trust policies then name repo:owner@owner_id/name@repo_id. Check with: gh api repos/<owner>/<name>/actions/oidc/customization/sub (use_immutable_subject, sub_claim_prefix). Leave blank for name-based subjects.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([0-9]+/[0-9]+)?$",
+      "examples": [
+        "12345678/987654321"
+      ]
+    },
     "dependabot": {
       "title": "Dependabot updates",
       "description": "Adds .github/dependabot.yml for weekly update PRs to the pinned actions, base images and dependencies. Created once, then yours to edit.",

@@ -1,23 +1,23 @@
 {
-  "config_sha256": "bfdc99efd0d5450935c8f7e737dbcfb789288e204ca8bef7f01320bdd8c2f2d7",
+  "config_sha256": "a8d609065a093cae2d61396c3288c04e2736ecd48b4100dd281352b56d096534",
   "files": {
-    ".github/workflows/gpstudio-cd.yml": "9e979670a3e954cd4dce9324c7dc3450ee5d0c90afdf50600b5e0e8591ec6b3a",
-    ".github/workflows/gpstudio-ci.yml": "af18027b2ee9b20e21c76e9a35599c54a9f6ef45848bd85cb3976a9c4af7f064",
-    ".gpstudio/NEXT_STEPS.md": "60eeb0232ad7388058ef7467095760393d0ba7458824c32dbab090958c67563a",
-    ".gpstudio/architecture.md": "811d55f109008f10138aeecf761ff999c80800aa1e7718fe91a24cf4ef4ba693",
-    ".gpstudio/aws-permissions.md": "c45225b0affbabd86c2dacfca43604e1a3729b52440517b4ceef01d667a3606e",
+    ".github/workflows/gpstudio-cd.yml": "35e61a58c0e9d531dc987b39fe7e6638cf80ff5dfdf3087a4ae014a463d01451",
+    ".github/workflows/gpstudio-ci.yml": "dd520afd00dd35b7e241482490f0f3ad7636323dd15c1a5e8a4a5ac688f71665",
+    ".gpstudio/NEXT_STEPS.md": "032933c873195ed734c3d03fdf90f427c07223ec824d5260e6dea6480c3567be",
+    ".gpstudio/architecture.md": "a427351c5468d91276c875ec58bc26633c2c5065ea9e7c009311b0ded24d671e",
+    ".gpstudio/aws-permissions.md": "ba4c51cee5467dd6efd4411320fdafbc5e4ae36eb96a860658013ecf7fbf5dcc",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-deploy.sh": "84f9de2f02752dded217bd072a1be1a44a8aa8c9a8b54e984c38947682f41865",
-    ".gpstudio/deploy/smoke-test.sh": "a7440e2bf7145fdf554a64a3048275ac0dc49c0e47a65c99ad1a8281234b56e4",
-    ".gpstudio/policy.yaml": "c6f743d702a4e32915d54ac8049dc718753d1789a37f80990b9d0d9728a701e6"
+    ".gpstudio/deploy/lambda-deploy.sh": "e695cb30b8ebe56d61f3c81a3aa10e365c16ef5ffab0f57485f7c6c83578540a",
+    ".gpstudio/deploy/smoke-test.sh": "467c4c14a25d4f0f2672cd5e3523a0e69fd9c102b5dcd77271f71a3b20619ed3",
+    ".gpstudio/policy.yaml": "315694ae0d52b82d7755487c3ea1ae5727a266a1395987f88566cea151ff811f"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "github-actions@0.15.0",
-    "cloud": "aws@0.12.0",
+    "ci": "github-actions@0.16.0",
+    "cloud": "aws@0.12.2",
     "deploy": "lambda@0.1.1",
     "language": "node@0.4.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.40.1"
+  "template_set": "0.41.1"
 }

@@ -256,17 +256,17 @@ func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplC
 	ctx.RepoPlaceholder = sel.CI.OIDC.placeholder()
 	if sel.CI.OIDC != nil {
 		ctx.OIDC.Issuer = expandOrPlaceholder(sel.CI.OIDC.Issuer, cfg)
-		sub := cfg
+		sub := deepCopy(cfg).(map[string]any)
+		ci, _ := sub["ci"].(map[string]any)
+		if ci == nil {
+			ci = map[string]any{}
+			sub["ci"] = ci
+		}
 		if p.CIRepositoryBlank {
-			sub = deepCopy(cfg).(map[string]any)
-			ci, _ := sub["ci"].(map[string]any)
-			if ci == nil {
-				ci = map[string]any{}
-				sub["ci"] = ci
-			}
 			ci[sel.CI.OIDC.RepositoryKey] = sel.CI.OIDC.placeholder()
 			ctx.RepoBlank = true
 		}
+		sel.CI.OIDC.subjectRepository(ci)
 		ctx.OIDC.Subject = expandConfigRefs(sel.CI.OIDC.Subject, sub)
 	}
 	ctx.OIDC.Audience = sel.Cloud.OIDCAudience

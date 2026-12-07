@@ -1,23 +1,23 @@
 {
-  "config_sha256": "4d9ab073b7624d2bf75de7a0c42aaa898fce494305ebbdd04b820e471fdae149",
+  "config_sha256": "a3397e6e0910a97f68a0dbf2c3cb21ba0b480659d0598192765f97653031c295",
   "files": {
-    ".github/workflows/gpstudio-cd.yml": "c29cd0a5c2fbfdfe950af5e50fa526f1e1bf5f510ff5d4d6e725fc6de69c154c",
-    ".github/workflows/gpstudio-ci.yml": "3075af362cc6122c2f41088091fe5606a52613690a4498e39bbcbbeec10ca297",
-    ".gpstudio/NEXT_STEPS.md": "9632bdfc03a69876b71a888212b931a9a668f50b4e29af71a380954da9144279",
-    ".gpstudio/architecture.md": "1d93d9d29f4d568b11976268c114f544df756dfbdbda04eaef63b8b3c2c7ddba",
-    ".gpstudio/aws-permissions.md": "78196c56003c568cd432200e71f2b759f67d6aa86afa7d470184ec738e950b54",
+    ".github/workflows/gpstudio-cd.yml": "8580224dd0d06d8a54e0da305c79fac1eec91aa5d5ffc98a172a06345da02519",
+    ".github/workflows/gpstudio-ci.yml": "3f3627c8f60614e0a99b8fbde6caab1a893d6510f0c59191fa242de67352be58",
+    ".gpstudio/NEXT_STEPS.md": "21038d784f54b13c2b9dd289386cbc50d0ccf3f4b19495d2e35b814ebf29857a",
+    ".gpstudio/architecture.md": "bdd619d605cde45d64dceba586782ebc5a32471dc1fe3ce4acf14b586bce96d3",
+    ".gpstudio/aws-permissions.md": "5b2c7bddacfbba1e1bf70398e56e1b24dc3481c6833fc161d2a67c170aadf927",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/site-deploy.sh": "c5b3babcaf3b3c3c7b11c7cbcea7be6df64254ea7ad495f829c5c76e70957cef",
-    ".gpstudio/deploy/smoke-test.sh": "18a6a0b9b3bfed871f746775b55272d85e3251880e44f9f97f7984408257e8c6",
-    ".gpstudio/policy.yaml": "cd6b2e0da247b7727dbea99df2b7eb34118bb3f47f23b1e8e63a94a4482f60c2"
+    ".gpstudio/deploy/site-deploy.sh": "51f5cc5acba10a926adf96ad593c12ac238e585d9354beea43d76944dc971cce",
+    ".gpstudio/deploy/smoke-test.sh": "b473a9d9de22d79eaeaecbc3496047fb97694455c193600344520d884e297964",
+    ".gpstudio/policy.yaml": "d2de7d5adf45d6c123445e6c8e97bf128eb7e0b3a35b84555cb7769e87b510fe"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "github-actions@0.15.0",
-    "cloud": "aws@0.12.0",
+    "ci": "github-actions@0.16.0",
+    "cloud": "aws@0.12.2",
     "deploy": "static-site@0.1.0",
     "language": "node@0.4.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.40.1"
+  "template_set": "0.41.1"
 }

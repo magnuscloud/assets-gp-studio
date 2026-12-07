@@ -96,7 +96,14 @@ gcloud iam workload-identity-pools providers create-oidc [[ $prov ]] \
 
 Each service account lets exactly one subject impersonate it: grant
 **Workload Identity User** (`roles/iam.workloadIdentityUser`) on the account to
-`principal://iam.googleapis.com/[[ $poolPath ]]/subject/<SUBJECT>`[[ if .RepoBlank ]] (fill in `[[ .RepoPlaceholder ]]`)[[ end ]].
+`principal://iam.googleapis.com/[[ $poolPath ]]/subject/<SUBJECT>`[[ if .RepoBlank ]] (fill in `[[ .RepoPlaceholder ]]`)[[ end ]].[[ if eq .OIDC.Issuer "https://token.actions.githubusercontent.com" ]][[ if index .CI "repository_ids" ]]
+
+The subjects name the repository by owner and repository ID (`ci.repository_ids`), as its tokens use GitHub's immutable subjects.
+[[- else ]]
+
+GitHub repositories created since July 2026 get immutable subjects (`repo:<owner>@<owner_id>/<name>@<repo_id>:...`), which the subjects below do not match.
+Check with `gh api repos/<owner>/<name>/actions/oidc/customization/sub`: if `use_immutable_subject` is true, set `ci.repository_ids` to `<owner_id>/<repo_id>` (from `sub_claim_prefix`) and generate again.
+[[- end ]][[ end ]]
 
 | Service account | Subject | Used by |
 |---|---|---|

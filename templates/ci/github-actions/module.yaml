@@ -1,6 +1,6 @@
 id: github-actions
 kind: ci
-version: 0.15.0
+version: 0.16.0
 title: GitHub Actions
 files:
   - path: ".github/workflows/{{command}}-ci.yml"
@@ -27,4 +27,7 @@ oidc:
   # trust one environment of the repository.
   environment_subject: "repo:{{ci.repository}}:environment:{{environment}}"
   repository_key: repository
+  # GitHub repositories created since July 2026 get immutable subjects
+  # (repo:owner@owner_id/name@repo_id:...); ci.repository_ids holds the IDs.
+  immutable_ids_key: repository_ids
   repository_hint: "GitHub repository (owner/name)"
