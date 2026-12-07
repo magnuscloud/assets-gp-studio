@@ -1,0 +1,25 @@
+# Python (uv) service on GitHub Actions to Google Cloud Run, a multi-container
+# service (container app), project number from a CI variable, four environments.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: quotes-api
+ci:
+  system: github-actions
+  repository: example-org/quotes-api
+language:
+  id: python-uv
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  kms_key: projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/2
+registry:
+  type: artifact-registry
+  location: us-central1
+deploy:
+  target: cloud-run
+  container: app
+  environments:
+    - {name: dev, approval: false}
+    - {name: qa, approval: false}
+    - {name: uat, approval: true}
+    - {name: prod, approval: true}

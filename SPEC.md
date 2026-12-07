@@ -563,6 +563,11 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Assess learns Azure federated logins (the token request, `--username "$AZURE_CLIENT_ID"`, identities exported to later steps).
 - Azure is refused with GitLab CI, Azure DevOps and Jenkins, and for other deploy targets, until they are built. Golden cases `gha-go-aks-argocd`, `gha-java-azure-acr`. **To verify on a real tenant:** Cosign reading the federated token for Key Vault, and ACR ABAC conditions.
 
+### 2026-12-07: Google Cloud Run on GitHub Actions (template set 0.34.0)
+
+- New deploy module `cloud-run` (Google Cloud only, needs `artifact-registry` and signing; GitHub Actions first). Per environment `GPSTUDIO_CLOUD_RUN_SERVICE` holds the service's resource name (`projects/<project>/locations/<region>/services/<name>`). The deploy runs `gcloud run deploy --image <digest> --no-traffic` (optionally `--container` for multi-container services, `deploy.container`), checks the new revision is ready and runs that image, then `update-traffic --to-revisions <rev>=100` and checks all traffic is on it; then the smoke test. The previous revision stays for a rollback by moving traffic back.
+- Deploy accounts: Cloud Run Developer on their one service and Service Account User on its runtime account; later ones also read the release repository, to verify. The Cloud Run service agent pulls images (Artifact Registry Reader across projects, documented). Golden cases `gha-node-cloud-run`, `gha-python-uv-cloud-run`. **To verify on a real project:** the revision's Ready condition and image as `gcloud` prints them, and the deploy with an impersonated account.
+
 ### 2026-12-07: Google Cloud, part 1 on GitHub Actions (template set 0.33.0)
 
 - **Owner decision (2026-12-07), option A of `docs/design/gcp.md`:** Workload Identity Federation with one service account per role (each lets exactly one subject impersonate it), Artifact Registry with a candidate and a release registry repository, Cloud KMS signing, targets in order GKE with GitOps, Cloud Run, Cloud Run functions as images, managed instance groups; each on all four CI systems.

@@ -130,6 +130,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		}
 	} else {
 		cd.Container = orDefault(str("deploy.container"), p.Project)
+		if sel.Deploy.ID == "cloud-run" {
+			cd.Container = str("deploy.container") // blank: a single-container service
+		}
 		cd.Slot = str("deploy.slot")
 		if sel.Deploy.ID == "lambda-image" {
 			cd.Alias = str("deploy.alias")
@@ -138,6 +141,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		cd.ToolRefs = map[string]string{"awscli": img("awscli"), "jq": img("jq")}
 		if azure {
 			cd.ToolRefs = map[string]string{"azcli": img("azcli")}
+		}
+		if gcp {
+			cd.ToolRefs = map[string]string{"gcloud": img("gcloud")}
 		}
 	}
 	cd.Input, cd.Noun, cd.Example, cd.RefVar, cd.What = "image", "release image", "<registry>/"+p.Repository+"@sha256:<digest>", ev("IMAGE_REF"), "image"
@@ -231,6 +237,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	needsRole := func(verify bool) bool { return !gitops || verify }
 	lambdaVar := ev("LAMBDA_FUNCTION")
 	appVar := ev("CONTAINER_APP")
+	runVar := ev("CLOUD_RUN_SERVICE")
 	vmssVar := ev("VMSS")
 	funcVar := ev("FUNCTION_APP")
 	webVar := ev("WEB_APP")
@@ -315,6 +322,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Env = append(j.Env, EnvVar{Name: siteBucketVar, Var: siteBucketVar}, EnvVar{Name: cdnVar, Var: cdnVar})
 		case sel.Deploy.ID == "container-apps":
 			j.Env = append(j.Env, EnvVar{Name: appVar, Var: appVar})
+		case sel.Deploy.ID == "cloud-run":
+			j.Env = append(j.Env, EnvVar{Name: runVar, Var: runVar})
 		case sel.Deploy.ID == "functions":
 			j.Env = append(j.Env, EnvVar{Name: funcVar, Var: funcVar})
 		case sel.Deploy.ID == "app-service" || sel.Deploy.ID == "app-service-zip":
@@ -459,6 +468,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		} else if sel.Deploy.ID == "functions" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure Functions (" + cd.Slot + " slot, then swap)", Kind: StepRun, Tool: "azcli",
 				Run: `sh ` + script("functionapp-deploy.sh") + ` "$` + cd.RefVar + `"`})
+		} else if sel.Deploy.ID == "cloud-run" {
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Google Cloud Run (new revision, image by digest, then traffic)", Kind: StepRun, Tool: "gcloud",
+				Run: `sh ` + script("cloudrun-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
 		} else if sel.Deploy.ID == "container-apps" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure Container Apps (new revision, image by digest)", Kind: StepRun, Tool: "azcli",
 				Run: `sh ` + script("containerapp-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
@@ -681,6 +693,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			vars = append(vars, Variable{webVar, "Resource ID of the " + e.title + " web app (it must already exist, with the slot " + cd.Slot + "), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>."})
 		} else if sel.Deploy.ID == "functions" {
 			vars = append(vars, Variable{funcVar, "Resource ID of the " + e.title + " Function App (it must already exist, with the slot " + cd.Slot + "), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>."})
+		} else if sel.Deploy.ID == "cloud-run" {
+			vars = append(vars, Variable{runVar, "Resource name of the " + e.title + " Cloud Run service (it must already exist), projects/<project>/locations/<region>/services/<name>."})
 		} else if sel.Deploy.ID == "container-apps" {
 			vars = append(vars, Variable{appVar, "Resource ID of the " + e.title + " Container App (it must already exist, in single revision mode), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.App/containerApps/<name>."})
 		} else if sel.Deploy.ID == "ec2" {
@@ -702,6 +716,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				what = "service (its load balancer)"
 			} else if sel.Deploy.ID == "static-site" {
 				what = "site (its CloudFront or S3 website address)"
+			} else if sel.Deploy.ID == "cloud-run" {
+				what = "service (its run.app URL or custom domain)"
 			} else if sel.Deploy.ID == "container-apps" {
 				what = "app (its ingress or custom domain)"
 			} else if sel.Deploy.ID == "functions" {
@@ -803,6 +819,19 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			perms = []string{
 				"Website Contributor on the " + e.title + " " + kind + " only (scope: the app's resource ID), to deploy to its " + cd.Slot + " slot and swap it into production",
 				"Storage Blob Data Reader on the container " + container + " of " + cd.accountText() + " only",
+			}
+		} else if sel.Deploy.ID == "cloud-run" {
+			repo := strings.SplitN(p.CandidateRepository, "/", 2)[0]
+			if verify {
+				repo = strings.SplitN(p.Repository, "/", 2)[0]
+			}
+			perms = []string{
+				"Cloud Run Developer (roles/run.developer) on the " + e.title + " service only, to deploy revisions and move traffic",
+				"Service Account User (roles/iam.serviceAccountUser) on that service's runtime service account only, which new revisions run as",
+				"no role on the registry for deploying: the Cloud Run service agent pulls from " + repo + " (see below)",
+			}
+			if verify {
+				perms = append(perms, "Artifact Registry Reader (roles/artifactregistry.reader) on the registry repository "+repo+" only, to verify the signature")
 			}
 		} else if sel.Deploy.ID == "container-apps" {
 			repo := p.CandidateRepository

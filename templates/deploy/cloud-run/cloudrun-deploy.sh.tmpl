@@ -1,0 +1,57 @@
+#
+# Deploys one image, by digest, to an existing Google Cloud Run service:
+#   sh [[ .Brand.Dir ]]/deploy/cloudrun-deploy.sh <location>-docker.pkg.dev/<project>/<repository>/<image>@sha256:<digest>
+#
+# Reads [[ .Brand.VarPrefix ]]_CLOUD_RUN_SERVICE (variable of the deploy environment: the
+# service's resource name) and the credential configuration from the cloud
+# login step. Only the image changes, which makes a new revision; every other
+# setting stays as the infrastructure code that owns the service set it. The
+# revision gets no traffic until it is ready; then all traffic moves to it.
+# The previous revision stays, so moving traffic back rolls back. The Google
+# Cloud CLI runs as a pinned container.
+set -eu
+
+image="${1:?usage: cloudrun-deploy.sh <image>@sha256:<digest>}"
+case "$image" in
+  *@sha256:*) ;;
+  *) echo "Refusing to deploy $image: deploy by digest only." >&2; exit 1 ;;
+esac
+service_id="${[[ .Brand.VarPrefix ]]_CLOUD_RUN_SERVICE:?set [[ .Brand.VarPrefix ]]_CLOUD_RUN_SERVICE on the deploy environment}"
+if ! printf '%s\n' "$service_id" | grep -Eqx 'projects/[a-z][a-z0-9-]{4,28}[a-z0-9]/locations/[a-z0-9-]+/services/[a-z]([a-z0-9-]{0,47}[a-z0-9])?'; then
+  echo "[[ .Brand.VarPrefix ]]_CLOUD_RUN_SERVICE must be the service's resource name (projects/<project>/locations/<region>/services/<name>)." >&2
+  exit 1
+fi
+project=$(printf '%s\n' "$service_id" | cut -d/ -f2)
+region=$(printf '%s\n' "$service_id" | cut -d/ -f4)
+name=$(printf '%s\n' "$service_id" | cut -d/ -f6)
+[[- if .P.CD.Container ]]
+container=[[ shq .P.CD.Container ]]
+[[- end ]]
+
+gcloud() {
+  docker run --rm -i -e CLOUDSDK_CORE_DISABLE_PROMPTS=1 [[ cloudFlags ]] \
+    [[ toolRef "gcloud" ]] gcloud "$@"
+}
+run() { gcloud run "$@" --project "$project" --region "$region"; }
+
+before=$(run services describe "$name" --format 'value(status.latestReadyRevisionName)')
+echo "Deploying $image to $name (now serving ${before:-nothing}), without traffic..."
+run deploy "$name" --image "$image"[[ if .P.CD.Container ]] --container "$container"[[ end ]] --no-traffic --quiet
+revision=$(run services describe "$name" --format 'value(status.latestCreatedRevisionName)')
+
+# gcloud waits until the revision is ready; check it, and that it runs this image.
+ready=$(run revisions describe "$revision" --format 'value(status.conditions[0].status)')
+images=$(run revisions describe "$revision" --format 'value(spec.containers[].image)')
+if [ "$ready" != True ] || ! printf '%s\n' "$images" | tr ';,' '[\n*]' | grep -qxF "$image"; then
+  echo "Revision $revision is not ready with $image; traffic stays on ${before:-the revision before it}." >&2
+  exit 1
+fi
+
+echo "Moving all traffic to $revision..."
+run services update-traffic "$name" --to-revisions "$revision=100" --quiet
+served=$(run services describe "$name" --format 'value(status.traffic[0].revisionName,status.traffic[0].percent)')
+case "$served" in
+  "$revision"*100) ;;
+  *) echo "Deployment failed: $name sends traffic to $served, not all to $revision." >&2; exit 1 ;;
+esac
+echo "Deployed $image to $name ($revision). Roll back with: gcloud run services update-traffic $name --region $region --project $project --to-revisions ${before:-<previous revision>}=100"

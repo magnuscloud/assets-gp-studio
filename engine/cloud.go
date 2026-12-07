@@ -115,12 +115,16 @@ func acrHost(name string) string { return strings.ToLower(name) + ".azurecr.io" 
 // azureTargets are the deploy targets that work on Azure; azureOnlyTargets
 // work nowhere else.
 var azureTargets = map[string]bool{NoModule: true, "kubernetes": true, "container-apps": true, "functions": true, "app-service": true, "app-service-zip": true, "vmss": true}
+var gcpOnlyTargets = map[string]bool{"cloud-run": true}
 var azureOnlyTargets = map[string]bool{"container-apps": true, "functions": true, "app-service": true, "app-service-zip": true, "vmss": true}
 
 // awsOnly reports Azure deploy targets chosen with another cloud.
 func awsOnly(sel Selection) error {
 	if sel.Deploy != nil && azureOnlyTargets[sel.Deploy.ID] {
 		return &ConfigError{[]Problem{{"deploy.target", sel.Deploy.Title + " needs cloud provider azure"}}}
+	}
+	if sel.Deploy != nil && gcpOnlyTargets[sel.Deploy.ID] {
+		return &ConfigError{[]Problem{{"deploy.target", sel.Deploy.Title + " needs cloud provider gcp"}}}
 	}
 	return nil
 }
@@ -166,7 +170,7 @@ func garHost(location string) string { return location + "-docker.pkg.dev" }
 
 // gcpTargets are the deploy targets built for Google Cloud so far
 // (docs/design/gcp.md, option A, in build order).
-var gcpTargets = map[string]bool{NoModule: true, "kubernetes": true}
+var gcpTargets = map[string]bool{NoModule: true, "kubernetes": true, "cloud-run": true}
 
 // gcpOnly reports settings Google Cloud does not support yet.
 func gcpOnly(sel Selection) error {
@@ -175,7 +179,7 @@ func gcpOnly(sel Selection) error {
 		probs = append(probs, Problem{"ci.system", "Google Cloud works with GitHub Actions so far; " + sel.CI.Title + " comes next"})
 	}
 	if sel.Deploy != nil && !gcpTargets[sel.Deploy.ID] {
-		probs = append(probs, Problem{"deploy.target", "on Google Cloud, deploy to GKE with GitOps (kubernetes) so far; " + sel.Deploy.Title + " is not built for Google Cloud yet"})
+		probs = append(probs, Problem{"deploy.target", "on Google Cloud, deploy to GKE with GitOps (kubernetes) or Cloud Run so far; " + sel.Deploy.Title + " is not built for Google Cloud yet"})
 	}
 	if len(probs) > 0 {
 		return &ConfigError{probs}

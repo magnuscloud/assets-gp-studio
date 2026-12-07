@@ -1,5 +1,6 @@
 [[- $gar := eq .P.RegistryLogin "gar" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
+[[- $run := and .P.CD (eq .P.CD.Target.ID "cloud-run") -]]
 [[- $num := or (index .Cloud "project_number") "<PROJECT_NUMBER>" -]]
 [[- $pool := index .Cloud "workload_pool" -]]
 [[- $prov := index .Cloud "workload_provider" -]]
@@ -33,7 +34,11 @@ service account key exists anywhere.
 [[- end ]]
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
+[[- if $run ]]
+| [[ .Title ]]: existing Cloud Run service; service account `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- else ]]
 | [[ .Title ]]: existing GKE cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; service account `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- end ]]
 [[- end ]]
 [[- end ]]
 
@@ -119,4 +124,30 @@ service account here has cluster access. Give each cluster's **node service
 account** Artifact Registry Reader on the repository it runs
 ([[ .P.CD.First.Title ]]: `[[ index (splitRepo .P.CandidateRepository) 0 ]]`; [[ .P.CD.LaterTitles "and" ]]: `[[ index (splitRepo .P.Repository) 0 ]]`).
 See `[[ .Brand.Dir ]]/kubernetes-setup.md` for the Git side.
+[[- end ]]
+[[- if $run ]]
+
+## Cloud Run services
+
+Each environment's service exists already, made by your IaC, with:
+
+- A **runtime service account** of its own (not the Compute Engine default
+  account), holding only what the application needs.
+- Ingress and authentication as the service needs them; the smoke test calls
+  the URL in `[[ .Brand.VarPrefix ]]_BASE_URL`, so the runner must be able to reach it.
+- A startup probe (and a liveness probe if the app has one), so "ready"
+  means the app answers, not only that the container started.
+[[- if .P.CD.Container ]]
+- A container named `[[ .P.CD.Container ]]`; deploys change only its image.
+[[- end ]]
+
+Each deploy creates a revision with the new image and no traffic, waits
+until it is ready, then moves all traffic to it. Tell the IaC to ignore the
+image and the traffic split, or its next run rolls the release back.
+
+**Image pulls.** The project's Cloud Run service agent
+(`service-<PROJECT_NUMBER>@serverless-robot-prod.iam.gserviceaccount.com`) pulls the
+image. In the registry's own project it may already read it; for services in
+other projects, give each project's service agent Artifact Registry Reader on
+the repository it runs ([[ .P.CD.First.Title ]]: `[[ index (splitRepo .P.CandidateRepository) 0 ]]`; [[ .P.CD.LaterTitles "and" ]]: `[[ index (splitRepo .P.Repository) 0 ]]`).
 [[- end ]]

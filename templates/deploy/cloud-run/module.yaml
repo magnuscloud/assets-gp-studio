@@ -1,0 +1,28 @@
+id: cloud-run
+kind: deploy
+version: 0.1.0
+title: Google Cloud Run (new revision)
+# Images come from Artifact Registry; CD verifies the signature before every
+# environment after the first. The services already exist; deploys only
+# change the image (docs/design/gcp.md, section 5).
+requires_registry: artifact-registry
+requires_sign: true
+files:
+  - path: "{{dir}}/deploy/cloudrun-deploy.sh"
+    template: cloudrun-deploy.sh.tmpl
+    comment: "#"
+  - path: "{{dir}}/deploy/smoke-test.sh"
+    template: ../common/smoke-test.sh.tmpl
+    comment: "#"
+
+features:
+  - {card: Deployment, text: "Google Cloud Run: new revision with the image by digest and no traffic, wait until it is ready, then move all traffic to it; the previous revision stays for a rollback", tool: gcloud}
+
+tips:
+  - title: Let your IaC own the Cloud Run service, not its image or traffic.
+    text: >-
+      Each deploy creates a revision with a new image and moves traffic to
+      it. Tell the infrastructure code to ignore the container image and the
+      traffic split (for Terraform, ignore_changes on
+      template[0].containers[0].image and traffic), or its next run rolls the
+      release back.
