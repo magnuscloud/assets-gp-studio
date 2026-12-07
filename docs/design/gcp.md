@@ -1,6 +1,6 @@
 # Design: Google Cloud (milestone E, part 2)
 
-Status: **approved** (2026-12-07, owner chose option A as recommended).
+Status: **approved** (2026-12-07, owner chose option A as recommended); **built** in template sets 0.33.0 to 0.39.0 (see SPEC.md).
 Part 1 (Workload Identity Federation, Artifact Registry, Cloud KMS, GKE with
 GitOps) is built on GitHub Actions in template set 0.33.0.
 

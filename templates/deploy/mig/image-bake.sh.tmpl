@@ -1,0 +1,130 @@
+#
+# Bakes one candidate zip package into a Compute Engine image:
+#   sh [[ .Brand.Dir ]]/deploy/image-bake.sh gs://<bucket>/[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip
+#
+# Creates one temporary VM from [[ .P.CD.BaseImage ]]
+# in the project of [[ .Brand.VarPrefix ]]_IMAGE_FAMILY, zone [[ .Brand.VarPrefix ]]_BAKE_ZONE, on the subnet
+# [[ .Brand.VarPrefix ]]_BAKE_SUBNET, with no external IP, OS Login only and the service account
+# [[ .Brand.VarPrefix ]]_BAKE_SERVICE_ACCOUNT (which may only read the candidate bucket), with a
+# read-only Cloud Storage scope. Its startup script runs [[ .Brand.Dir ]]/deploy/vm-install.sh
+# (the VM downloads the package with its service account and checks its
+# SHA-256), enables [[ .P.CD.Service ]] and reports through a guest attribute: nothing
+# connects to the VM. Then the VM is stopped, its disk becomes an image of the
+# family, and the VM is deleted with its disk, whatever happens. A package
+# baked before is not baked again. Writes image-id.txt.
+set -eu
+
+ref="${1:?usage: image-bake.sh gs://<bucket>/<project>/<sha256>/package.zip}"
+zone="${[[ .Brand.VarPrefix ]]_BAKE_ZONE:?set [[ .Brand.VarPrefix ]]_BAKE_ZONE (zone of the bake VM)}"
+subnet="${[[ .Brand.VarPrefix ]]_BAKE_SUBNET:?set [[ .Brand.VarPrefix ]]_BAKE_SUBNET (projects/<project>/regions/<region>/subnetworks/<name>)}"
+bake_sa="${[[ .Brand.VarPrefix ]]_BAKE_SERVICE_ACCOUNT:?set [[ .Brand.VarPrefix ]]_BAKE_SERVICE_ACCOUNT (email of the service account of the bake VM)}"
+family_path="${[[ .Brand.VarPrefix ]]_IMAGE_FAMILY:?set [[ .Brand.VarPrefix ]]_IMAGE_FAMILY (projects/<project>/global/images/family/<family>)}"
+commit="${[[ .Brand.VarPrefix ]]_COMMIT:-unknown}"
+base='[[ .P.CD.BaseImage ]]' # schema pattern: no quotes or spaces
+here=$(dirname "$0")
+
+sha=$(printf '%s\n' "$ref" | sed -n 's#^gs://[a-z0-9][a-z0-9._-]\{1,61\}[a-z0-9]/[[ .P.CD.PackagePrefix ]]/\([0-9a-f]\{64\}\)/package\.zip$#\1#p')
+[ -n "$sha" ] || { echo "Refusing $ref: not gs://<bucket>/[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip." >&2; exit 1; }
+printf '%s\n' "$zone" | grep -Eqx '[a-z]+-[a-z]+[0-9]+-[a-z]' || { echo "[[ .Brand.VarPrefix ]]_BAKE_ZONE is not a zone: $zone" >&2; exit 1; }
+printf '%s\n' "$subnet" | grep -Eqx 'projects/[a-z][a-z0-9-]{4,28}[a-z0-9]/regions/[a-z]+-[a-z]+[0-9]+/subnetworks/[a-z]([-a-z0-9]{0,61}[a-z0-9])?' || { echo "[[ .Brand.VarPrefix ]]_BAKE_SUBNET is not projects/<project>/regions/<region>/subnetworks/<name>: $subnet" >&2; exit 1; }
+region=$(printf '%s\n' "$subnet" | cut -d/ -f4)
+case "$zone" in
+  "$region"-?) ;;
+  *) echo "[[ .Brand.VarPrefix ]]_BAKE_ZONE $zone is not in the subnet's region." >&2; exit 1 ;;
+esac
+printf '%s\n' "$bake_sa" | grep -Eqx '[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com' || { echo "[[ .Brand.VarPrefix ]]_BAKE_SERVICE_ACCOUNT is not a service account email: $bake_sa" >&2; exit 1; }
+printf '%s\n' "$family_path" | grep -Eqx 'projects/[a-z][a-z0-9-]{4,28}[a-z0-9]/global/images/family/[a-z]([-a-z0-9]{0,61}[a-z0-9])?' || { echo "[[ .Brand.VarPrefix ]]_IMAGE_FAMILY is not projects/<project>/global/images/family/<family>: $family_path" >&2; exit 1; }
+printf '%s\n' "$commit" | grep -Eqx '[a-z0-9_-]{1,63}' || commit=unknown
+project=$(printf '%s\n' "$family_path" | cut -d/ -f2)
+family=$(printf '%s\n' "$family_path" | cut -d/ -f6)
+base_project=$(printf '%s\n' "$base" | cut -d/ -f2)
+case "$base" in
+  */images/family/*) base_flag=--image-family ;;
+  *) base_flag=--image ;;
+esac
+base_name=${base##*/}
+
+work=$(mktemp -d "$PWD/.[[ .Brand.Command ]]-bake.XXXXXX")
+gcloud() {
+  docker run --rm -i -e CLOUDSDK_CORE_DISABLE_PROMPTS=1 [[ cloudFlags ]] \
+    -v "$work:/bake:ro" [[ toolRef "gcloud" ]] gcloud "$@"
+}
+# Labels hold at most 63 characters: the SHA-256 is split in two.
+sha_a=$(printf '%.32s' "$sha")
+sha_b=${sha#"$sha_a"}
+labels="[[ .Brand.Command ]]-sha256-a=$sha_a,[[ .Brand.Command ]]-sha256-b=$sha_b,[[ .Brand.Command ]]-commit=$commit"
+
+# Baked before (a re-run, or the same package from another commit): reuse it.
+image=$(gcloud compute images list --project "$project" --no-standard-images \
+  --filter "labels.[[ .Brand.Command ]]-sha256-a=$sha_a AND labels.[[ .Brand.Command ]]-sha256-b=$sha_b AND status=READY" \
+  --format 'value(name)' --limit 1)
+if [ -n "$image" ]; then
+  echo "Package $sha is already baked into projects/$project/global/images/$image."
+  printf 'projects/%s/global/images/%s\n' "$project" "$image" > image-id.txt
+  rm -rf "$work"
+  exit 0
+fi
+
+stamp=$(date -u +%Y%m%d-%H%M%S)
+name_prefix=$(printf '%.30s' [[ shq .P.Project ]] | sed 's/-*$//')
+vm="$name_prefix-bake-$(printf '%.8s' "$sha")-$(date -u +%H%M%S)"
+image="$name_prefix-$stamp-$(printf '%.8s' "$sha")"
+bakevm() { gcloud compute instances "$@" --project "$project" --zone "$zone"; }
+created=""
+cleanup() {
+  if [ -n "$created" ]; then
+    bakevm delete "$vm" --delete-disks all --quiet ||
+      echo "Could not delete the bake VM $vm in $project ($zone): delete it by hand." >&2
+  fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+# The startup script: the values it needs (all checked above, so safe in
+# single quotes), then the install script; the result goes to a guest
+# attribute, which only callers with access to the VM can read.
+{
+  echo '#!/bin/sh'
+  echo "cat > /run/[[ .Brand.Command ]]-install.sh << '[[ .Brand.Command ]]_INSTALL'"
+  printf "ref='%s'\nsha='%s'\nbake=1\n" "$ref" "$sha"
+  cat "$here/vm-install.sh"
+  echo '[[ .Brand.Command ]]_INSTALL'
+  echo 'if sh /run/[[ .Brand.Command ]]-install.sh; then result=ok; else result=failed; fi'
+  echo 'sync'
+  # shellcheck disable=SC2016 # expanded on the VM
+  echo 'curl -sS -X PUT --data "$result" -H Metadata-Flavor:Google http://metadata.google.internal/computeMetadata/v1/instance/guest-attributes/[[ .Brand.Command ]]/bake'
+} > "$work/startup.sh"
+
+echo "Baking package $sha on $base ([[ .P.CD.BakeInstanceType ]]) as $vm ..."
+created=1
+bakevm create "$vm" --machine-type [[ shq .P.CD.BakeInstanceType ]] \
+  "$base_flag" "$base_name" --image-project "$base_project" \
+  --subnet "https://www.googleapis.com/compute/v1/$subnet" --no-address \
+  --service-account "$bake_sa" --scopes https://www.googleapis.com/auth/devstorage.read_only \
+  --metadata enable-guest-attributes=TRUE,enable-oslogin=TRUE,block-project-ssh-keys=TRUE \
+  --metadata-from-file startup-script=/bake/startup.sh \
+  --labels "[[ .Brand.Command ]]-bake=true,$labels" --quiet
+
+echo "Waiting for the install (up to 30 minutes) ..."
+deadline=$(($(date +%s) + 1800))
+result=""
+while [ -z "$result" ]; do
+  sleep 20
+  result=$(bakevm get-guest-attributes "$vm" --query-path [[ .Brand.Command ]]/bake --format 'value(value)' 2> /dev/null || true)
+  if [ -z "$result" ] && [ "$(date +%s)" -ge "$deadline" ]; then
+    result=timeout
+  fi
+done
+if [ "$result" != ok ]; then
+  echo "Installing the package on the bake VM failed ($result). Its serial console:" >&2
+  bakevm get-serial-port-output "$vm" 2> /dev/null | tail -n 60 >&2 || true
+  exit 1
+fi
+
+bakevm stop "$vm" --quiet
+echo "Imaging $vm into $family_path as $image ..."
+gcloud compute images create "$image" --project "$project" --family "$family" \
+  --source-disk "$vm" --source-disk-zone "$zone" --labels "$labels" \
+  --description "[[ .P.Project ]] package $sha, commit $commit" --quiet
+printf 'projects/%s/global/images/%s\n' "$project" "$image" > image-id.txt
+echo "Baked package $sha into $(cat image-id.txt)."

@@ -1,0 +1,125 @@
+GP Studio architecture: catalog-api                                        template set 0.39.0
+────────────────────────────────────────────────────────────────────────────
+CI   Azure DevOps Pipelines · Node.js (npm) · node 24
+     runs on: pull requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Set up Node.js 24
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build package  (after build)
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Set up Node.js 24
+   • Build package files
+   │
+ 4 Zip and scan package  (after package, code-scan)
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Zip package (reproducible)            python 3.13-slim-trixie
+   • Package scan (Trivy)                  trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 5 Upload candidate  (after package-scan)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to Google Cloud (OIDC, Worklo…
+   • Upload candidate package              gcloud 594.0.1-slim
+   │
+ 6 Bake image  (after upload-candidate)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to Google Cloud (OIDC, Worklo…
+   • Bake image (temporary VM, startup sc… gcloud 594.0.1-slim
+   │
+ 7 Deploy to DEV  (after upload-candidate, bake)  [main only]  [environment dev]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-dev
+   • Log in to Google Cloud as the DEV de…
+   • Deploy the image (new instance templ… gcloud 594.0.1-slim
+   • Smoke test DEV                                          gate: GET /health not 200 = FAIL
+   │
+ 8 Promote, sign and release  (after upload-candidate, deploy-dev, bake)  [main only]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes ci-push
+   • Log in to Google Cloud (OIDC, Worklo…
+   • Check it is the package that was dep…
+   • Renew the Google Cloud token (OIDC)
+   • Sign package (Cosign sign-blob, Clou… cosign v3.1.1
+   • Attest SBOM (Cosign attest-blob)      cosign v3.1.1
+   • Upload to the release bucket (the sa… gcloud 594.0.1-slim
+   • Write image.json (image, package SHA…
+   • Sign image.json (Cosign sign-blob, C… cosign v3.1.1
+   • Put image.json and its signature bes… gcloud 594.0.1-slim
+
+CD   GP Studio CD, the later stages of the same pipeline: after promote on a push to main, or in a run started by hand with an earlier release
+     deploys the released package to INT, then PROD; never builds
+
+ 1 Release to deploy
+   permissions: pipeline job access token (scoped to this project), no cloud access
+   • Release reference
+   │
+ 2 Deploy to INT  (after release)  [environment int, approval]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-int
+   • Log in to Google Cloud as the INT de…
+   • Check the package comes from the rel…
+   • Download the package and its signatu… gcloud 594.0.1-slim
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: package not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Download image.json and its signature gcloud 594.0.1-slim
+   • Verify image.json signature (Cosign)  cosign v3.1.1     gate: image.json not signed with the release key, or names another package = FAIL
+   • Check image.json names this package   jq 1.8.2
+   • Deploy the image (new instance templ… gcloud 594.0.1-slim
+   • Smoke test INT                                          gate: GET /health not 200 = FAIL
+   │
+ 3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
+   permissions: pipeline job access token (scoped to this project), ID token, assumes deploy-prod
+   • Log in to Google Cloud as the PROD d…
+   • Check the package comes from the rel…
+   • Download the package and its signatu… gcloud 594.0.1-slim
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: package not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Download image.json and its signature gcloud 594.0.1-slim
+   • Verify image.json signature (Cosign)  cosign v3.1.1     gate: image.json not signed with the release key, or names another package = FAIL
+   • Check image.json names this package   jq 1.8.2
+   • Deploy the image (new instance templ… gcloud 594.0.1-slim
+   • Smoke test PROD                                         gate: GET /health not 200 = FAIL
+
+Output
+   Candidate package gs://example-delivery-candidate/catalog-api/<sha256>/package.zip, deployed to DEV; not signed
+   Release package  the same bytes in gs://example-delivery-release/catalog-api/<sha256>/, with signature and SBOM attestation beside it; deployed to INT and PROD by CD
+   SBOM             SPDX JSON; build artifact, and a signed attestation beside the released package
+   Signature        Cosign, key in Cloud KMS key projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1, no public transparency log
+
+Identities
+   ci-push (Google Cloud service account), used by: upload-candidate, bake, promote
+     trust: OIDC: example-org/catalog-api, service connection gpstudio-gcp-ci only (branch control: main)
+     can:   Storage Object User (roles/storage.objectUser) on the buckets example-delivery-candidate and example-delivery-release only; Cloud KMS CryptoKey Signer and Public Key Viewer (roles/cloudkms.signer, roles/cloudkms.publicKeyViewer) on the key projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign only; Compute Instance Admin (v1) and Compute Storage Admin (roles/compute.instanceAdmin.v1, roles/compute.storageAdmin) in the image project (of GPSTUDIO_IMAGE_FAMILY), to run the bake VM and make images; Compute Network User (roles/compute.networkUser) on the subnet in GPSTUDIO_BAKE_SUBNET only; Service Account User (roles/iam.serviceAccountUser) on the bake service account in GPSTUDIO_BAKE_SERVICE_ACCOUNT only, to attach it to the bake VM
+   deploy-dev (Google Cloud service account (DEV)), used by: deploy-dev
+     trust: OIDC: example-org/catalog-api, service connection gpstudio-gcp-deploy-dev only
+     can:   Compute Instance Admin (v1) (roles/compute.instanceAdmin.v1) in the DEV group's project, to make instance templates and update the group (no narrower predefined role covers both); Service Account User (roles/iam.serviceAccountUser) on the group's runtime service account only, which the new template names; Compute Image User (roles/compute.imageUser) on the image project (of GPSTUDIO_IMAGE_FAMILY), so the template may use its images
+   deploy-int (Google Cloud service account (INT)), used by: deploy-int
+     trust: OIDC: example-org/catalog-api, service connection gpstudio-gcp-deploy-int only
+     can:   Compute Instance Admin (v1) (roles/compute.instanceAdmin.v1) in the INT group's project, to make instance templates and update the group (no narrower predefined role covers both); Service Account User (roles/iam.serviceAccountUser) on the group's runtime service account only, which the new template names; Compute Image User (roles/compute.imageUser) on the image project (of GPSTUDIO_IMAGE_FAMILY), so the template may use its images; Storage Object Viewer (roles/storage.objectViewer) on the bucket example-delivery-release only (release, to verify the signatures)
+   deploy-prod (Google Cloud service account (PROD)), used by: deploy-prod
+     trust: OIDC: example-org/catalog-api, service connection gpstudio-gcp-deploy-prod only
+     can:   Compute Instance Admin (v1) (roles/compute.instanceAdmin.v1) in the PROD group's project, to make instance templates and update the group (no narrower predefined role covers both); Service Account User (roles/iam.serviceAccountUser) on the group's runtime service account only, which the new template names; Compute Image User (roles/compute.imageUser) on the image project (of GPSTUDIO_IMAGE_FAMILY), so the template may use its images; Storage Object Viewer (roles/storage.objectViewer) on the bucket example-delivery-release only (release, to verify the signatures)
+
+CI variables to set (not secrets)
+   GPSTUDIO_GCP_CI_SERVICE_ACCOUNT
+   GPSTUDIO_BAKE_ZONE
+   GPSTUDIO_BAKE_SUBNET
+   GPSTUDIO_BAKE_SERVICE_ACCOUNT
+   GPSTUDIO_IMAGE_FAMILY
+
+Deploy environments (variables are set on each, not in the repository)
+   dev   CI, no approval, role deploy-dev
+         GPSTUDIO_GCP_SERVICE_ACCOUNT, GPSTUDIO_MIG, GPSTUDIO_BASE_URL
+   int   CD, approval check on the environment, role deploy-int
+         GPSTUDIO_GCP_SERVICE_ACCOUNT, GPSTUDIO_MIG, GPSTUDIO_BASE_URL
+   prod  CD, approval check on the environment, role deploy-prod
+         GPSTUDIO_GCP_SERVICE_ACCOUNT, GPSTUDIO_MIG, GPSTUDIO_BASE_URL
+────────────────────────────────────────────────────────────────────────────
+Files: 11 generated, 2 user-owned (created once, never overwritten)

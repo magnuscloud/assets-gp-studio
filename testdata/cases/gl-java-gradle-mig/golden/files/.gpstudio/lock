@@ -1,0 +1,24 @@
+{
+  "config_sha256": "1f9272cec90ecf7c26ae17c2f952c5b979aea20731eb012949072e4e09dc00b3",
+  "files": {
+    ".gitlab/gpstudio-ci.yml": "e87a136ea24a97dfe656e259017df2887470c4bebdf77c96865086e4c908e5d7",
+    ".gpstudio/NEXT_STEPS.md": "b1fd70342cf0140227d23a8941eb6e1b3f7a27053456394717e2bf0603d7476e",
+    ".gpstudio/architecture.md": "3dbf63abdcf30e26629054e8e5693c339f60a29fee84414b441e9293cd294270",
+    ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
+    ".gpstudio/deploy/image-bake.sh": "e5963d989d209a1ce33141dc846d1ee4b5aa7cf97deaf86e4f7bfcc0e366c814",
+    ".gpstudio/deploy/mig-deploy.sh": "074bc97d617293c77ecaa474e768cf000f4d8197c55fd44c0185fec033e27011",
+    ".gpstudio/deploy/smoke-test.sh": "4b4c5fcba404f8a5b812ee6799d782f3262a2971b3db56c39391549cec1b69bc",
+    ".gpstudio/deploy/vm-install.sh": "306e1c863a325a71c411f6481e31c5271e1e7bda99a55daadb6f20809a3e6e07",
+    ".gpstudio/gcp-permissions.md": "098336239776d32918184d6ba4ffc5b56d07360ba3d531ae9fc65f9e66f57d2b",
+    ".gpstudio/policy.yaml": "224febefb349d8f095781f9f6ea89aefce6867c778b30261136fe1dbd19f0d91"
+  },
+  "generator": "GP Studio",
+  "modules": {
+    "ci": "gitlab-ci@0.9.0",
+    "cloud": "gcp@0.1.0",
+    "deploy": "mig@0.1.0",
+    "language": "java-gradle@0.3.0",
+    "registry": "ecr@0.2.0"
+  },
+  "template_set": "0.39.0"
+}

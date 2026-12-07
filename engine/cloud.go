@@ -115,7 +115,7 @@ func acrHost(name string) string { return strings.ToLower(name) + ".azurecr.io" 
 // azureTargets are the deploy targets that work on Azure; azureOnlyTargets
 // work nowhere else.
 var azureTargets = map[string]bool{NoModule: true, "kubernetes": true, "container-apps": true, "functions": true, "app-service": true, "app-service-zip": true, "vmss": true}
-var gcpOnlyTargets = map[string]bool{"cloud-run": true}
+var gcpOnlyTargets = map[string]bool{"cloud-run": true, "mig": true}
 var azureOnlyTargets = map[string]bool{"container-apps": true, "functions": true, "app-service": true, "app-service-zip": true, "vmss": true}
 
 // awsOnly reports Azure deploy targets chosen with another cloud.
@@ -170,7 +170,7 @@ func garHost(location string) string { return location + "-docker.pkg.dev" }
 
 // gcpTargets are the deploy targets built for Google Cloud so far
 // (docs/design/gcp.md, option A, in build order).
-var gcpTargets = map[string]bool{NoModule: true, "kubernetes": true, "cloud-run": true}
+var gcpTargets = map[string]bool{NoModule: true, "kubernetes": true, "cloud-run": true, "mig": true}
 
 // gcpOnly reports settings Google Cloud does not support yet.
 func gcpOnly(sel Selection) error {

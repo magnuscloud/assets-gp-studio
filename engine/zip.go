@@ -59,7 +59,7 @@ type zipTools struct {
 // planPackage returns the package and package-scan jobs.
 func planPackage(p *Pipeline, cfg map[string]any, sel Selection, t zipTools) ([]Job, error) {
 	cmds := sel.Language.PackageCmds[sel.Deploy.ID]
-	if cmds == nil && (sel.Deploy.ID == "ec2-asg" || sel.Deploy.ID == "vmss") {
+	if cmds == nil && (sel.Deploy.ID == "ec2-asg" || sel.Deploy.ID == "vmss" || sel.Deploy.ID == "mig") {
 		cmds = sel.Language.PackageCmds["ec2"] // the same files, baked into an image
 	}
 	if sel.Deploy.ID == "app-service-zip" {
@@ -153,15 +153,80 @@ func zipBuckets(p *Pipeline, cd *CD, cfg map[string]any) {
 		}
 		return
 	}
+	store := "S3"
+	if p.GCP {
+		cd.GCS, store = true, "Cloud Storage"
+	}
 	cd.CandidateBucket, cd.ReleaseBucket = str("deploy.candidate_bucket"), str("deploy.release_bucket")
 	if cd.CandidateBucket == "" {
 		cd.CandidateBucketVar = ev("CANDIDATE_BUCKET")
-		p.Variables = append(p.Variables, Variable{cd.CandidateBucketVar, "S3 bucket for candidate packages (left blank in the settings)."})
+		p.Variables = append(p.Variables, Variable{cd.CandidateBucketVar, store + " bucket for candidate packages (left blank in the settings)."})
 	}
 	if cd.ReleaseBucket == "" {
 		cd.ReleaseBucketVar = ev("RELEASE_BUCKET")
-		p.Variables = append(p.Variables, Variable{cd.ReleaseBucketVar, "S3 bucket for released packages (left blank in the settings)."})
+		p.Variables = append(p.Variables, Variable{cd.ReleaseBucketVar, store + " bucket for released packages (left blank in the settings)."})
 	}
+}
+
+// ObjStore: the packages live in Blob Storage or Cloud Storage and are
+// moved by name (KEY=<prefix>/<sha256>) with that cloud's CLI.
+func (cd *CD) ObjStore() bool { return cd.Blob || cd.GCS }
+
+// storeTool is the CLI that moves the packages of an objStore.
+func (cd *CD) storeTool() string {
+	if cd.GCS {
+		return "gcloud"
+	}
+	return "azcli"
+}
+
+// storeEnv is the candidate's or the release's bucket (container) of a job.
+func (cd *CD) storeEnv(release bool) []EnvVar {
+	if cd.GCS {
+		if release {
+			return []EnvVar{s3Env(ev("BUCKET"), cd.ReleaseBucket, cd.ReleaseBucketVar)}
+		}
+		return []EnvVar{s3Env(ev("BUCKET"), cd.CandidateBucket, cd.CandidateBucketVar)}
+	}
+	if release {
+		return cd.blobEnv(cd.ReleaseBucket)
+	}
+	return cd.blobEnv(cd.CandidateBucket)
+}
+
+// storeBase is the shell text of the job's bucket (container) address.
+func (cd *CD) storeBase() string {
+	if cd.GCS {
+		return "gs://$" + ev("BUCKET")
+	}
+	return cd.blobBase("$" + ev("CONTAINER"))
+}
+
+// storeFiles moves files of the package folder $KEY to or from the job's
+// bucket (container); verb is upload or download.
+func storeFiles(cd *CD, img func(string) string, verb, files string) string {
+	if cd.GCS {
+		return gcsFiles(img, verb, files)
+	}
+	return blobFiles(img, verb, files)
+}
+
+// gcsFiles runs gcloud storage cp once per file of the package folder $KEY
+// in the job's bucket, signed in as the job's service account.
+func gcsFiles(img func(string) string, verb, files string) string {
+	env := []string{ev("BUCKET"), "KEY"}
+	cp := `gcloud storage cp "gs://$` + ev("BUCKET") + `/$KEY/$f" "$f"`
+	if verb == "upload" {
+		cp = `gcloud storage cp "$f" "gs://$` + ev("BUCKET") + `/$KEY/$f" --custom-metadata "commit=$` + ev("COMMIT") + `"`
+		env = append(env, ev("COMMIT"))
+	}
+	flags := ""
+	for _, e := range env {
+		flags += " -e " + e
+	}
+	return `docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CLOUDSDK_CORE_DISABLE_PROMPTS=1 -v "$PWD:/work" -w /work \` + "\n" +
+		"  " + cloudEnvFlags("gcp") + flags + ` --entrypoint sh \` + "\n" +
+		"  " + img("gcloud") + ` -c 'for f in ` + files + `; do ` + cp + ` --quiet || exit 1; done'`
 }
 
 // blobBase is the shell text of a container's address:
@@ -212,12 +277,12 @@ func blobFiles(img func(string) string, verb, files string, extra ...string) str
 }
 
 // blobDownload fetches files of the package ref names (in the job's
-// container) and checks package.zip has the SHA-256 the ref names.
+// bucket or container) and checks package.zip has the SHA-256 the ref names.
 func blobDownload(cd *CD, ref, files string, img func(string) string) Step {
-	return Step{ID: "download", Name: "Download the package" + map[bool]string{true: " and its signature", false: ""}[strings.Contains(files, "sig")], Kind: StepRun, Tool: "azcli", Run: strings.Join([]string{
+	return Step{ID: "download", Name: "Download the package" + map[bool]string{true: " and its signature", false: ""}[strings.Contains(files, "sig")], Kind: StepRun, Tool: cd.storeTool(), Run: strings.Join([]string{
 		`sha=$(printf '%s\n' "$` + ref + `" | sed -E 's#^.*/([0-9a-f]{64})/package\.zip$#\1#')`,
 		`export KEY="` + cd.PackagePrefix + `/$sha"`,
-		blobFiles(img, "download", files),
+		storeFiles(cd, img, "download", files),
 		`case "$(sha256sum package.zip | cut -d' ' -f1)" in`,
 		`  "$sha") ;;`,
 		`  *) echo "Downloaded package does not have the SHA-256 its name says ($sha)." >&2; exit 1 ;;`,
@@ -242,23 +307,23 @@ func awsRun(img func(string) string, args string) string {
 // zipUploadCandidate uploads the scanned package to the candidate bucket.
 func zipUploadCandidate(cd *CD, publish Job, region string, img func(string) string, sbom bool) Job {
 	files := `for f in package.zip.sha256` + map[bool]string{true: " sbom.spdx.json", false: ""}[sbom] + `; do`
-	if cd.Blob {
+	if cd.ObjStore() {
 		return Job{
-			ID: "upload-candidate", Name: "Upload candidate", Purpose: "Upload the scanned package to the candidate container",
+			ID: "upload-candidate", Name: "Upload candidate", Purpose: "Upload the scanned package to the candidate " + map[bool]string{true: "bucket", false: "container"}[cd.GCS],
 			Needs: []string{"package-scan"}, PublishOnly: true,
 			Permissions: []string{"id-token:write"}, Identity: publish.Identity,
-			Env:     cd.blobEnv(cd.CandidateBucket),
+			Env:     cd.storeEnv(false),
 			Outputs: []JobOutput{{Name: "ref", Step: "upload"}},
 			Steps: []Step{
 				{ID: "download", Name: "Get scanned package", Kind: StepDownload, Artifact: "scanned-package"},
 				stepByID(publish, "cloud-login"),
-				{ID: "upload", Name: "Upload candidate package", Kind: StepRun, Tool: "azcli", Output: "candidate-ref.txt", OutputName: "ref",
+				{ID: "upload", Name: "Upload candidate package", Kind: StepRun, Tool: cd.storeTool(), Output: "candidate-ref.txt", OutputName: "ref",
 					Run: strings.Join([]string{
 						`# The name holds the content's SHA-256: the same bytes always get the same name.`,
 						`KEY="` + cd.PackagePrefix + `/$(cat package.zip.sha256)"`,
 						`export KEY`,
-						blobFiles(img, "upload", "package.zip package.zip.sha256"+map[bool]string{true: " sbom.spdx.json", false: ""}[sbom]),
-						`echo "` + cd.blobBase("$"+ev("CONTAINER")) + `/$KEY/package.zip" > candidate-ref.txt`,
+						storeFiles(cd, img, "upload", "package.zip package.zip.sha256"+map[bool]string{true: " sbom.spdx.json", false: ""}[sbom]),
+						`echo "` + cd.storeBase() + `/$KEY/package.zip" > candidate-ref.txt`,
 						`echo "Candidate $(cat candidate-ref.txt)"`,
 					}, "\n")},
 			},
@@ -323,9 +388,9 @@ func zipPromote(cd *CD, publish Job, deployFirst string, region string, img func
 	if sbom {
 		files += " package.zip.att.json sbom.spdx.json"
 	}
-	if cd.Blob {
-		j.Purpose = "Upload the tested package to the release container, sign it, attest the SBOM"
-		j.Env = append(cd.blobEnv(cd.ReleaseBucket), EnvVar{Name: ev("CANDIDATE"), Output: "upload-candidate.ref"})
+	if cd.ObjStore() {
+		j.Purpose = "Upload the tested package to the release " + map[bool]string{true: "bucket", false: "container"}[cd.GCS] + ", sign it, attest the SBOM"
+		j.Env = append(cd.storeEnv(true), EnvVar{Name: ev("CANDIDATE"), Output: "upload-candidate.ref"})
 		for i, st := range j.Steps {
 			if st.ID == "sign" {
 				j.Steps = append(j.Steps[:i:i], append([]Step{refreshLogin(stepByID(publish, "cloud-login"))}, j.Steps[i:]...)...)
@@ -333,12 +398,12 @@ func zipPromote(cd *CD, publish Job, deployFirst string, region string, img func
 			}
 		}
 		j.Steps = append(j.Steps,
-			Step{ID: "copy", Name: "Upload to the release container (the same bytes)", Kind: StepRun, Tool: "azcli", Run: strings.Join([]string{
+			Step{ID: "copy", Name: "Upload to the release " + map[bool]string{true: "bucket", false: "container"}[cd.GCS] + " (the same bytes)", Kind: StepRun, Tool: cd.storeTool(), Run: strings.Join([]string{
 				`# The checked package, then the signature files beside it.`,
 				`KEY="` + cd.PackagePrefix + `/$(cat package.zip.sha256)"`,
 				`export KEY`,
-				blobFiles(img, "upload", "package.zip "+files),
-				`echo "` + cd.blobBase("$"+ev("CONTAINER")) + `/$KEY/package.zip" > package-ref.txt`,
+				storeFiles(cd, img, "upload", "package.zip "+files),
+				`echo "` + cd.storeBase() + `/$KEY/package.zip" > package-ref.txt`,
 				`echo "Released $(cat package-ref.txt)"`,
 			}, "\n")},
 			Step{ID: "upload-release", Name: "Hand the release to CD", Kind: StepUpload,
@@ -377,18 +442,32 @@ func zipVerifySteps(cd *CD, first, title string, img func(string) string, sbom b
 			`  /work/package.zip`,
 		}, "\n")
 	}
-	if cd.Blob {
-		steps := []Step{
-			{ID: "check-ref", Name: "Check the package comes from the release container", Kind: StepRun, Run: strings.Join([]string{
+	if cd.ObjStore() {
+		check := Step{ID: "check-ref", Name: "Check the package comes from the release container", Kind: StepRun, Run: strings.Join([]string{
+			`# Only released packages (promoted by CI after ` + first + ` passed) may go further.`,
+			`case "$` + ev("STORAGE_ACCOUNT") + `" in *[!a-z0-9]*|"") echo "Storage account name: lowercase letters and digits only." >&2; exit 1 ;; esac`,
+			`release_re="^https://$` + ev("STORAGE_ACCOUNT") + `\.blob\.core\.windows\.net/` + regexp.QuoteMeta(cd.ReleaseBucket) + `/` + packageKeyPattern(cd.PackagePrefix) + `$"`,
+			`if [ "$(printf '%s\n' "$` + ref + `" | grep -Ex "$release_re")" != "$` + ref + `" ]; then`,
+			`  echo "Refusing $` + ref + `: not a release package of ` + cd.PackagePrefix + ` in container ` + cd.ReleaseBucket + ` of $` + ev("STORAGE_ACCOUNT") + `." >&2`,
+			`  exit 1`,
+			`fi`,
+			`test -s ` + brand.Dir + `/cosign.pub || { echo "` + brand.Dir + `/cosign.pub is missing: see ` + brand.Dir + `/NEXT_STEPS.md." >&2; exit 1; }`,
+		}, "\n")}
+		if cd.GCS {
+			check = Step{ID: "check-ref", Name: "Check the package comes from the release bucket", Kind: StepRun, Run: strings.Join([]string{
 				`# Only released packages (promoted by CI after ` + first + ` passed) may go further.`,
-				`case "$` + ev("STORAGE_ACCOUNT") + `" in *[!a-z0-9]*|"") echo "Storage account name: lowercase letters and digits only." >&2; exit 1 ;; esac`,
-				`release_re="^https://$` + ev("STORAGE_ACCOUNT") + `\.blob\.core\.windows\.net/` + regexp.QuoteMeta(cd.ReleaseBucket) + `/` + packageKeyPattern(cd.PackagePrefix) + `$"`,
+				`case "$` + ev("BUCKET") + `" in *[!a-z0-9._-]*|"") echo "Bucket name: lowercase letters, digits, dots, hyphens and underscores only." >&2; exit 1 ;; esac`,
+				`bucket_re=$(printf '%s' "$` + ev("BUCKET") + `" | sed 's/[.]/\\./g')`,
+				`release_re="^gs://$bucket_re/` + packageKeyPattern(cd.PackagePrefix) + `$"`,
 				`if [ "$(printf '%s\n' "$` + ref + `" | grep -Ex "$release_re")" != "$` + ref + `" ]; then`,
-				`  echo "Refusing $` + ref + `: not a release package of ` + cd.PackagePrefix + ` in container ` + cd.ReleaseBucket + ` of $` + ev("STORAGE_ACCOUNT") + `." >&2`,
+				`  echo "Refusing $` + ref + `: not a release package of ` + cd.PackagePrefix + ` in gs://$` + ev("BUCKET") + `." >&2`,
 				`  exit 1`,
 				`fi`,
 				`test -s ` + brand.Dir + `/cosign.pub || { echo "` + brand.Dir + `/cosign.pub is missing: see ` + brand.Dir + `/NEXT_STEPS.md." >&2; exit 1; }`,
-			}, "\n")},
+			}, "\n")}
+		}
+		steps := []Step{
+			check,
 			blobDownload(cd, ref, "package.zip package.zip.sig.json"+map[bool]string{true: " package.zip.att.json", false: ""}[sbom], img),
 		}
 		steps = append(steps, Step{ID: "verify", Name: "Verify signature (Cosign, public key in " + brand.Dir + "/cosign.pub)", Kind: StepRun, Tool: "cosign",

@@ -150,6 +150,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	zip := p.Zip
 	asg := sel.Deploy.ID == "ec2-asg"
 	vmss := sel.Deploy.ID == "vmss"
+	mig := sel.Deploy.ID == "mig"
 	if zip {
 		zipBuckets(p, cd, cfg)
 		cd.Input, cd.Noun, cd.RefVar = "package", "release package", ev("PACKAGE_REF")
@@ -157,6 +158,9 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		if cd.Blob {
 			cd.Example = "https://" + orDefault(cd.StorageAccount, "<account>") + ".blob.core.windows.net/" + cd.ReleaseBucket + "/" + cd.PackagePrefix + "/<sha256>/package.zip"
 			cd.Slot = str("deploy.slot")
+		}
+		if cd.GCS {
+			cd.Example = "gs://" + orDefault(cd.ReleaseBucket, "<release bucket>") + "/" + cd.PackagePrefix + "/<sha256>/package.zip"
 		}
 		cd.Alias = str("deploy.alias")
 		cd.CacheControl = str("deploy.cache_control")
@@ -169,7 +173,16 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				Variable{ev("BAKE_IDENTITY"), "Resource ID of the bake VM's user-assigned managed identity: Storage Blob Data Reader on the candidate container only."},
 				Variable{ev("GALLERY_IMAGE"), "Resource ID of the Azure Compute Gallery image definition the bake adds versions to (generalized Linux)."})
 		}
-		if sel.Deploy.ID == "ec2" || asg || vmss {
+		if mig {
+			cd.BaseImage = str("deploy.base_image")
+			cd.BakeInstanceType = str("deploy.machine_type")
+			p.Variables = append(p.Variables,
+				Variable{ev("BAKE_ZONE"), "Zone of the temporary bake VM (CI project, in the subnet's region), e.g. europe-west1-b; the CI service account may create and delete VMs there."},
+				Variable{ev("BAKE_SUBNET"), "Resource name of the bake VM's subnet, projects/<project>/regions/<region>/subnetworks/<name>: Private Google Access on (the VM has no external IP), no inbound firewall rules needed."},
+				Variable{ev("BAKE_SERVICE_ACCOUNT"), "Email of the bake VM's service account: Storage Object Viewer on the candidate bucket only."},
+				Variable{ev("IMAGE_FAMILY"), "Image family the bake adds images to, projects/<project>/global/images/family/<family>; the bake VM runs in that project."})
+		}
+		if sel.Deploy.ID == "ec2" || asg || vmss || mig {
 			cd.Service = orDefault(str("deploy.service"), p.Project)
 			cd.InstallDir = orDefault(str("deploy.install_dir"), "/opt/"+p.Project)
 		}
@@ -187,12 +200,17 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		if azure {
 			cd.ToolRefs = map[string]string{"azcli": img("azcli")}
 		}
+		if gcp {
+			cd.ToolRefs = map[string]string{"gcloud": img("gcloud"), "jq": img("jq")}
+		}
 	}
 	cd.InputHelp = "a " + cd.Noun + " pinned by digest, " + cd.Example
 	if zip {
 		cd.InputHelp = "a " + cd.Noun + " in S3, " + cd.Example
 		if cd.Blob {
 			cd.InputHelp = "a " + cd.Noun + " in Blob Storage, " + cd.Example
+		} else if cd.GCS {
+			cd.InputHelp = "a " + cd.Noun + " in Cloud Storage, " + cd.Example
 		}
 	}
 	p.CD = cd
@@ -239,6 +257,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	appVar := ev("CONTAINER_APP")
 	runVar := ev("CLOUD_RUN_SERVICE")
 	vmssVar := ev("VMSS")
+	migVar := ev("MIG")
 	funcVar := ev("FUNCTION_APP")
 	webVar := ev("WEB_APP")
 	ec2Var := ev("EC2_TARGET_TAG")
@@ -328,8 +347,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Env = append(j.Env, EnvVar{Name: funcVar, Var: funcVar})
 		case sel.Deploy.ID == "app-service" || sel.Deploy.ID == "app-service-zip":
 			j.Env = append(j.Env, EnvVar{Name: webVar, Var: webVar})
-		case vmss:
-			j.Env = append(j.Env, EnvVar{Name: vmssVar, Var: vmssVar})
+		case vmss || mig:
+			j.Env = append(j.Env, map[bool]EnvVar{true: {Name: migVar, Var: migVar}, false: {Name: vmssVar, Var: vmssVar}}[mig])
 			if !verify {
 				j.Env = append(j.Env, EnvVar{Name: ev("IMAGE_ID"), Output: "bake.image"})
 			}
@@ -339,15 +358,15 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		if cd.SmokePath != "" {
 			j.Env = append(j.Env, EnvVar{Name: urlVar, Var: urlVar})
 		}
-		if verify && cd.Blob {
-			j.Env = append(j.Env, cd.blobEnv(cd.ReleaseBucket)...)
+		if verify && cd.ObjStore() {
+			j.Env = append(j.Env, cd.storeEnv(true)...)
 			j.Steps = append(j.Steps, zipVerifySteps(cd, first.title, title, img, sbom)...)
-			if vmss {
+			if vmss || mig {
 				j.Steps = append(j.Steps, imageVerifySteps(cd, title, img)...)
 			}
-		} else if cd.Blob && !vmss {
+		} else if cd.ObjStore() && !vmss && !mig {
 			// The first environment deploys the candidate: fetch it to push it.
-			j.Env = append(j.Env, cd.blobEnv(cd.CandidateBucket)...)
+			j.Env = append(j.Env, cd.storeEnv(false)...)
 			j.Steps = append(j.Steps, blobDownload(cd, cd.RefVar, "package.zip", img))
 		} else if verify && zip {
 			j.Env = append(j.Env, s3Env(ev("RELEASE_BUCKET"), cd.ReleaseBucket, cd.ReleaseBucketVar))
@@ -459,6 +478,15 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			j.Timeout = 150 // the rolling upgrade may take up to two hours
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy the image (scale set model, rolling upgrade)", Kind: StepRun, Tool: "azcli",
 				Run: `sh ` + script("vmss-deploy.sh") + " " + image})
+		} else if mig {
+			image := `"$` + ev("IMAGE_ID") + `"`
+			if verify {
+				image = `"$(cat image-id.txt)"`
+			}
+			j.Purpose = "Roll the image out to " + title + "'s managed instance group and smoke test it"
+			j.Timeout = 150 // the rolling update may take up to two hours
+			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy the image (new instance template, rolling update)", Kind: StepRun, Tool: "gcloud",
+				Run: `sh ` + script("mig-deploy.sh") + " " + image})
 		} else if sel.Deploy.ID == "app-service" {
 			j.Steps = append(j.Steps, Step{ID: "deploy", Name: "Deploy to Azure App Service (" + cd.Slot + " slot, then swap)", Kind: StepRun, Tool: "azcli",
 				Run: `sh ` + script("webapp-deploy.sh") + ` "$` + ev("IMAGE_REF") + `"`})
@@ -504,7 +532,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 
 	// 2. The first environment, from CI, with the candidate (and its AMI).
 	firstNeeds := []string{candidateJob}
-	if asg || vmss {
+	if asg || vmss || mig {
 		firstNeeds = append(firstNeeds, "bake")
 	}
 	deployFirst := deployJob(first, false, firstNeeds, candidateJob+".ref")
@@ -571,7 +599,7 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		promote.Steps = append(append(promote.Steps[:len(promote.Steps)-1:len(promote.Steps)-1],
 			amiPromoteSteps(stepByID(promote, "sign"), img)...), last)
 	}
-	if vmss {
+	if vmss || mig {
 		promote.Needs = append(promote.Needs, "bake")
 		promote.Env = append(promote.Env, EnvVar{Name: ev("IMAGE_ID"), Output: "bake.image"})
 		last := promote.Steps[len(promote.Steps)-1] // hand the release to CD
@@ -581,8 +609,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 	jobs := []Job{pushCandidate, deployFirst, promote}
 	if asg {
 		jobs = []Job{pushCandidate, amiBake(publish, region, script), deployFirst, promote}
-	} else if vmss {
-		jobs = []Job{pushCandidate, imageBake(publish, script), deployFirst, promote}
+	} else if vmss || mig {
+		jobs = []Job{pushCandidate, imageBake(cd, publish, script), deployFirst, promote}
 	}
 	for i, j := range p.Jobs {
 		if j.ID == publish.ID {
@@ -596,6 +624,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 		refFile, refCase = "package-ref.txt", `  s3://*/`+cd.PackagePrefix+`/*/package.zip) ;;`+"\n"+`  *) echo "Not a package in S3 (s3://<bucket>/`+cd.PackagePrefix+`/<sha256>/package.zip): $ref" >&2; exit 1 ;;`
 		if cd.Blob {
 			refCase = `  https://*.blob.core.windows.net/*/` + cd.PackagePrefix + `/*/package.zip) ;;` + "\n" + `  *) echo "Not a package in Blob Storage (https://<account>.blob.core.windows.net/<container>/` + cd.PackagePrefix + `/<sha256>/package.zip): $ref" >&2; exit 1 ;;`
+		} else if cd.GCS {
+			refCase = `  gs://*/` + cd.PackagePrefix + `/*/package.zip) ;;` + "\n" + `  *) echo "Not a package in Cloud Storage (gs://<bucket>/` + cd.PackagePrefix + `/<sha256>/package.zip): $ref" >&2; exit 1 ;;`
 		}
 	}
 	release := Job{
@@ -687,6 +717,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			vars = append(vars,
 				Variable{ltVar, "Name of the " + e.title + " launch template; each deploy adds a version with the new AMI."},
 				Variable{asgVar, "Name of the " + e.title + " Auto Scaling group (it must already exist); each deploy refreshes its instances."})
+		} else if mig {
+			vars = append(vars, Variable{migVar, "Resource name of the " + e.title + " managed instance group (it must already exist, with autohealing), projects/<project>/zones/<zone>/instanceGroupManagers/<name> or projects/<project>/regions/<region>/instanceGroupManagers/<name>."})
 		} else if vmss {
 			vars = append(vars, Variable{vmssVar, "Resource ID of the " + e.title + " VM scale set (it must already exist, with a Rolling upgrade policy), /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Compute/virtualMachineScaleSets/<name>."})
 		} else if sel.Deploy.ID == "app-service" || sel.Deploy.ID == "app-service-zip" {
@@ -726,6 +758,8 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				what = "web app (its production host name)"
 			} else if vmss {
 				what = "service (the load balancer or Application Gateway in front of the scale set)"
+			} else if mig {
+				what = "service (the load balancer in front of the instance group)"
 			}
 			vars = append(vars, Variable{urlVar, "Base URL of the " + e.title + " " + what + ", e.g. https://" + host + "; the runner must be able to reach it."})
 		}
@@ -789,6 +823,15 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 			}
 			if verify {
 				perms = append(perms, "S3 read of "+cd.PackagePrefix+"/* in "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+" (release, to verify the signature; cross-account if needed)")
+			}
+		} else if mig {
+			perms = []string{
+				"Compute Instance Admin (v1) (roles/compute.instanceAdmin.v1) in the " + e.title + " group's project, to make instance templates and update the group (no narrower predefined role covers both)",
+				"Service Account User (roles/iam.serviceAccountUser) on the group's runtime service account only, which the new template names",
+				"Compute Image User (roles/compute.imageUser) on the image project (of " + ev("IMAGE_FAMILY") + "), so the template may use its images",
+			}
+			if verify {
+				perms = append(perms, "Storage Object Viewer (roles/storage.objectViewer) on the bucket "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+" only (release, to verify the signatures)")
 			}
 		} else if vmss {
 			perms = []string{

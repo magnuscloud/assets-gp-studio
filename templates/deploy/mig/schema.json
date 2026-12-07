@@ -1,0 +1,101 @@
+{
+  "properties": {
+    "environments": {
+      "title": "Environments",
+      "description": "In deploy order. The first gets every package that passes CI, from CI, before it is signed and released; CD then deploys the release to each later one in turn, verifying its signature first. Each name is a GitHub environment (with its own variables and reviewers). Names use lowercase letters, digits and hyphens (qa, uat, preprod). Required reviewers: a person approves each deploy (set up on the GitHub environment); usually off for the first. Default: dev, int, prod.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "default": [
+        {
+          "name": "dev",
+          "approval": false
+        },
+        {
+          "name": "int",
+          "approval": true
+        },
+        {
+          "name": "prod",
+          "approval": true
+        }
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "title": "Name",
+            "description": "Lowercase letters, digits and hyphens, e.g. qa, uat, preprod.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,19}$"
+          },
+          "approval": {
+            "title": "Required reviewers",
+            "description": "Set up required reviewers on this GitHub environment, so a person approves each deploy. Usually off for the first environment, which every push to the default branch deploys.",
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
+    "service": {
+      "title": "Service",
+      "description": "The systemd unit the package runs as. The bake enables it in the image; the base image must have it. Default: the project name.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([A-Za-z0-9][A-Za-z0-9_.@-]{0,99})?$"
+    },
+    "install_dir": {
+      "title": "Install folder",
+      "description": "Absolute folder in the image for releases/<sha256> and the current link the service runs from. Default: /opt/<project>.",
+      "type": "string",
+      "default": "",
+      "pattern": "^(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "base_image": {
+      "title": "Base image",
+      "description": "The image each bake starts from, as projects/<project>/global/images/<name> or projects/<project>/global/images/family/<family>. It needs python3, curl, the Google guest environment, your runtime and the systemd unit; the bake only adds the release and enables the unit. Default: Ubuntu 24.04 LTS (x86-64).",
+      "type": "string",
+      "default": "projects/ubuntu-os-cloud/global/images/family/ubuntu-2404-lts-amd64",
+      "pattern": "^projects/[a-z][a-z0-9-]{4,28}[a-z0-9]/global/images/(family/)?[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
+    },
+    "machine_type": {
+      "title": "Bake machine type",
+      "description": "Machine type of the temporary bake VM; match the base image's architecture.",
+      "type": "string",
+      "default": "e2-standard-2",
+      "pattern": "^[a-z0-9]+-[a-z0-9-]+$"
+    },
+    "candidate_bucket": {
+      "title": "Candidate bucket",
+      "description": "Cloud Storage bucket for candidate packages (every build of the default branch, baked and deployed to the first environment). Leave blank to set it as the CI variable GPSTUDIO_CANDIDATE_BUCKET.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9][a-z0-9._-]{1,61}[a-z0-9])?$"
+    },
+    "release_bucket": {
+      "title": "Release bucket",
+      "description": "Cloud Storage bucket for released packages (signed, with image.json beside them; deployed by CD). Leave blank to set it as the CI variable GPSTUDIO_RELEASE_BUCKET.",
+      "type": "string",
+      "default": "",
+      "pattern": "^([a-z0-9][a-z0-9._-]{1,61}[a-z0-9])?$"
+    },
+    "smoke_path": {
+      "title": "Smoke test path",
+      "description": "Checked after each deploy at the environment's base URL (CI variable GPSTUDIO_BASE_URL: the load balancer in front of the instance group); must return HTTP 200. Leave blank to skip the HTTP check (not recommended).",
+      "type": "string",
+      "default": "/health",
+      "pattern": "^(/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?$"
+    },
+    "smoke_command": {
+      "title": "Extra smoke test command",
+      "description": "Optional shell command run after the HTTP check, from the repository root, with GPSTUDIO_BASE_URL and GPSTUDIO_ENVIRONMENT set. A non-zero exit fails the deploy.",
+      "type": "string",
+      "default": ""
+    }
+  }
+}

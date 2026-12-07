@@ -1,0 +1,18 @@
+# Java (Gradle) service on gitlab-ci to managed instance groups; buckets from
+# CI/CD variables.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: billing-svc
+ci:
+  system: gitlab-ci
+  repository: example-group/billing-svc
+language:
+  id: java-gradle
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  workload_provider: gitlab
+  kms_key: projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+deploy:
+  target: mig
+  machine_type: e2-standard-4

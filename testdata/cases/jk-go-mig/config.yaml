@@ -1,0 +1,21 @@
+# Go service on jenkins to managed instance groups, from a custom base image
+# family.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: ledger-svc
+ci:
+  system: jenkins
+  repository: example-org/ledger-svc
+  jenkins_url: https://jenkins.example.com
+language:
+  id: go
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  workload_provider: jenkins
+  kms_key: projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+deploy:
+  target: mig
+  base_image: projects/example-images/global/images/family/ledger-base
+  candidate_bucket: example-delivery-candidate
+  release_bucket: example-delivery-release

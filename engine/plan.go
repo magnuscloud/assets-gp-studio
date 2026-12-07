@@ -52,6 +52,9 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		if err := gcpOnly(sel); err != nil {
 			return nil, err
 		}
+		if p.Zip {
+			p.Registry = "Google Cloud Storage"
+		}
 	} else if azure {
 		if err := azureOnly(sel); err != nil {
 			return nil, err
@@ -534,6 +537,9 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 	if p.Zip && p.CD.Blob {
 		cd := p.CD
 		perms = append(perms, "Storage Blob Data Contributor on the containers "+cd.CandidateBucket+" and "+cd.ReleaseBucket+" of "+cd.accountText()+" only")
+	} else if p.Zip && p.CD.GCS {
+		cd := p.CD
+		perms = append(perms, "Storage Object User (roles/storage.objectUser) on the buckets "+bucketText(cd.CandidateBucket, cd.CandidateBucketVar)+" and "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+" only")
 	} else if p.Zip {
 		cd := p.CD
 		perms = append(perms, "S3 write of "+cd.PackagePrefix+"/* in "+bucketText(cd.CandidateBucket, cd.CandidateBucketVar)+" and "+bucketText(cd.ReleaseBucket, cd.ReleaseBucketVar)+
@@ -566,6 +572,12 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			"Managed Identity Operator on the bake identity in "+ev("BAKE_IDENTITY")+" only, to attach it to the bake VM",
 			"Contributor on the gallery image definition in "+ev("GALLERY_IMAGE")+" only, to add image versions")
 	}
+	if sel.Deploy != nil && sel.Deploy.ID == "mig" {
+		perms = append(perms,
+			"Compute Instance Admin (v1) and Compute Storage Admin (roles/compute.instanceAdmin.v1, roles/compute.storageAdmin) in the image project (of "+ev("IMAGE_FAMILY")+"), to run the bake VM and make images",
+			"Compute Network User (roles/compute.networkUser) on the subnet in "+ev("BAKE_SUBNET")+" only",
+			"Service Account User (roles/iam.serviceAccountUser) on the bake service account in "+ev("BAKE_SERVICE_ACCOUNT")+" only, to attach it to the bake VM")
+	}
 	if sel.Deploy != nil && sel.Deploy.ID == "ec2-asg" {
 		perms = append(perms,
 			"EC2 bake: run one tagged instance in the bake subnet, stop, image and terminate it; tag and share the AMIs it makes",
@@ -584,7 +596,7 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		}}
 		if deploying {
 			p.Identities[0].UsedBy = map[bool]string{true: "upload-candidate", false: "push-candidate"}[p.Zip] + ", promote"
-			if sel.Deploy.ID == "ec2-asg" || sel.Deploy.ID == "vmss" {
+			if sel.Deploy.ID == "ec2-asg" || sel.Deploy.ID == "vmss" || sel.Deploy.ID == "mig" {
 				p.Identities[0].UsedBy = "upload-candidate, bake, promote"
 			}
 		}
@@ -621,9 +633,10 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		}, p.Artifacts...)
 	} else if p.Zip {
 		cd := p.CD
+		scheme := map[bool]string{true: "gs", false: "s3"}[cd.GCS]
 		p.Artifacts = append([]Artifact{
-			{"Candidate package", fmt.Sprintf("s3://%s/%s/<sha256>/package.zip, deployed to %s; not signed", orDefault(cd.CandidateBucket, "$"+cd.CandidateBucketVar), cd.PackagePrefix, cd.First().Title)},
-			{"Release package", fmt.Sprintf("the same bytes in s3://%s/%s/<sha256>/, with signature and SBOM attestation beside it; deployed to %s by CD", orDefault(cd.ReleaseBucket, "$"+cd.ReleaseBucketVar), cd.PackagePrefix, cd.LaterTitles("and"))},
+			{"Candidate package", fmt.Sprintf(scheme+"://%s/%s/<sha256>/package.zip, deployed to %s; not signed", orDefault(cd.CandidateBucket, "$"+cd.CandidateBucketVar), cd.PackagePrefix, cd.First().Title)},
+			{"Release package", fmt.Sprintf("the same bytes in "+scheme+"://%s/%s/<sha256>/, with signature and SBOM attestation beside it; deployed to %s by CD", orDefault(cd.ReleaseBucket, "$"+cd.ReleaseBucketVar), cd.PackagePrefix, cd.LaterTitles("and"))},
 		}, p.Artifacts...)
 	} else if deploying {
 		candidateText := repo + "-candidate"

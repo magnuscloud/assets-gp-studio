@@ -1,6 +1,6 @@
 # Template set catalog. Bump template_set when any template output changes;
 # generated files record it so `upgrade` can show what changed.
-template_set: 0.38.0
+template_set: 0.39.0
 
 # Modules are composed: one per section (ci, language, cloud, registry, deploy).
 modules:
@@ -45,6 +45,7 @@ modules:
     vmss: deploy/vmss
     app-service-zip: deploy/app-service-zip
     cloud-run: deploy/cloud-run
+    mig: deploy/mig
 
 # Files every pipeline gets, independent of the chosen modules.
 files:

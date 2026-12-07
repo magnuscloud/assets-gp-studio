@@ -1,5 +1,11 @@
 #
-[[- if .P.CD.Blob ]]
+[[- if .P.CD.GCS ]]
+# Runs on the bake VM as root, from its startup script (image-bake.sh puts
+# ref=, sha= and bake=1 in front). Downloads the package with the VM's
+# service account, checks its SHA-256, unpacks it to releases/<sha256>,
+# switches the current link and enables [[ .P.CD.Service ]]; VMs made from the image
+# start it at boot.
+[[- else if .P.CD.Blob ]]
 # Runs on the bake VM as root, through Run Command (image-bake.sh sends it
 # with ref=, sha=, client= and bake=1 in front). Downloads the package with
 # the VM's managed identity, checks its SHA-256, unpacks it to
@@ -18,15 +24,22 @@ set -eu
 dir=[[ shq .P.CD.InstallDir ]]
 service=[[ shq .P.CD.Service ]]
 release="$dir/releases/$sha"
-for tool in [[ if .P.CD.Blob ]]curl[[ else ]]aws[[ end ]] python3 sha256sum systemctl; do
-  command -v "$tool" > /dev/null || { echo "$tool is missing on $(hostname): see [[ .Brand.Dir ]]/[[ if .P.CD.Blob ]]azure-permissions.md[[ else ]]ec2-setup.md[[ end ]]." >&2; exit 1; }
+for tool in [[ if .P.CD.ObjStore ]]curl[[ else ]]aws[[ end ]] python3 sha256sum systemctl; do
+  command -v "$tool" > /dev/null || { echo "$tool is missing on $(hostname): see [[ .Brand.Dir ]]/[[ if .P.CD.GCS ]]gcp-permissions.md[[ else if .P.CD.Blob ]]azure-permissions.md[[ else ]]ec2-setup.md[[ end ]]." >&2; exit 1; }
 done
 
 if [ ! -d "$release" ]; then
   mkdir -p "$dir/releases"
   incoming=$(mktemp -d "$dir/releases/.incoming.XXXXXX")
   trap 'rm -rf "$incoming"' EXIT
-[[- if .P.CD.Blob ]]
+[[- if .P.CD.GCS ]]
+  # A token for Cloud Storage from the metadata server, for the VM's service
+  # account; it never leaves the VM.
+  token=$(curl -sSf -H Metadata-Flavor:Google \
+    http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])')
+  curl -sSf -H "Authorization: Bearer $token" -o "$incoming/package.zip" "https://storage.googleapis.com/${ref#gs://}"
+[[- else if .P.CD.Blob ]]
   # A token for Azure Storage from the instance metadata service, for the
   # VM's managed identity; it never leaves the VM.
   # shellcheck disable=SC2154 # client is set in front of this script
@@ -38,7 +51,7 @@ if [ ! -d "$release" ]; then
   aws s3 cp "$ref" "$incoming/package.zip" --region [[ shq (index .Cloud "region") ]] --only-show-errors
 [[- end ]]
   if ! echo "$sha  $incoming/package.zip" | sha256sum -c --status -; then
-    echo "Refusing the package in [[ if .P.CD.Blob ]]Blob Storage[[ else ]]S3[[ end ]]: its SHA-256 is not $sha." >&2
+    echo "Refusing the package in [[ if .P.CD.GCS ]]Cloud Storage[[ else if .P.CD.Blob ]]Blob Storage[[ else ]]S3[[ end ]]: its SHA-256 is not $sha." >&2
     exit 1
   fi
   python3 - "$incoming/package.zip" "$incoming/files" << 'UNZIP'
@@ -63,7 +76,7 @@ switch() {
   mv -Tf "$dir/current.next" "$dir/current"
 }
 if [ "${bake:-}" = 1 ]; then
-[[- if .P.CD.Blob ]]
+[[- if .P.CD.ObjStore ]]
   # Image bake (image-bake.sh): install and enable only; VMs made from the
   # image start the service at boot.
 [[- else ]]

@@ -1,0 +1,20 @@
+# Node.js service on azure-devops to managed instance groups.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: catalog-api
+ci:
+  system: azure-devops
+  repository: example-org/catalog-api
+  organization_id: 0a1b2c3d-0000-4000-8000-0000000000aa
+language:
+  id: node
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  project_number: "100000001"
+  workload_provider: azure-devops
+  kms_key: projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+deploy:
+  target: mig
+  candidate_bucket: example-delivery-candidate
+  release_bucket: example-delivery-release

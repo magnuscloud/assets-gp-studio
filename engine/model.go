@@ -224,7 +224,10 @@ type CD struct {
 	CandidateBucketVar, ReleaseBucketVar string
 	// Blob: packages live in Azure Blob Storage, in the containers
 	// CandidateBucket and ReleaseBucket of one storage account.
-	Blob                              bool
+	Blob bool
+	// GCS: packages live in Google Cloud Storage, in the buckets
+	// CandidateBucket and ReleaseBucket (as on S3, moved with gcloud).
+	GCS                               bool
 	StorageAccount, StorageAccountVar string // blank account: from the variable
 	Slot                              string // Azure Functions: the slot deployed, then swapped
 	PackagePrefix                     string // key prefix: <project>

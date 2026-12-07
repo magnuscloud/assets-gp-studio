@@ -4,6 +4,7 @@
 [[- $jk := eq .P.CI.ID "jenkins" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $run := and .P.CD (eq .P.CD.Target.ID "cloud-run") -]]
+[[- $mig := and .P.CD (eq .P.CD.Target.ID "mig") -]]
 [[- $claim := "repository" -]]
 [[- if eq .P.CI.ID "gitlab-ci" ]][[ $claim = "project_path" ]][[ end -]]
 [[- $mapping := printf "google.subject=assertion.sub,attribute.%s=assertion.%s" $claim $claim -]]
@@ -40,7 +41,7 @@ service account key exists anywhere.
 | Resource | Needed for | Value the pipeline uses |
 |---|---|---|
 | Workload identity pool `[[ $pool ]]`[[ if not (index .Cloud "project_number") ]] (project number in `[[ .Brand.VarPrefix ]]_GCP_PROJECT_NUMBER`)[[ end ]], provider `[[ $prov ]]` | trusting tokens from [[ .P.CI.Title ]] | the IDs, written into the workflow |
-| Service account for CI (`ci-push`) | [[ if $gar ]]push to Artifact Registry[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Cloud KMS[[ end ]] | [[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else if $az ]]pipeline variable[[ else ]]repository variable[[ end ]] `[[ .Brand.VarPrefix ]]_GCP_CI_SERVICE_ACCOUNT` (email)[[ if $az ]]; service connection `[[ cloudConnection "" ]]`[[ else if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]] |
+| Service account for CI (`ci-push`) | [[ if $mig ]]upload packages to Cloud Storage, bake images[[ if .Security.sign ]], [[ end ]][[ end ]][[ if $gar ]]push to Artifact Registry[[ if .Security.sign ]], [[ end ]][[ end ]][[ if .Security.sign ]]sign with Cloud KMS[[ end ]] | [[ if $gl ]]CI/CD variable[[ else if $jk ]]global variable[[ else if $az ]]pipeline variable[[ else ]]repository variable[[ end ]] `[[ .Brand.VarPrefix ]]_GCP_CI_SERVICE_ACCOUNT` (email)[[ if $az ]]; service connection `[[ cloudConnection "" ]]`[[ else if $jk ]]; id token credential `[[ cloudConnection "" ]]`[[ end ]] |
 [[- if $gar ]]
 [[- if .P.CD ]]
 | Artifact Registry repositories `[[ index (splitRepo .P.CandidateRepository) 0 ]]` and `[[ index (splitRepo .P.Repository) 0 ]]` (Docker, in `[[ .P.RegistryHost ]]`) | candidates, deployed to [[ .P.CD.First.Title ]]; released images, deployed to [[ .P.CD.LaterTitles "and" ]] | the names, written into the workflow |
@@ -48,12 +49,18 @@ service account key exists anywhere.
 | Artifact Registry repository `[[ index (splitRepo .P.Repository) 0 ]]` (Docker, in `[[ .P.RegistryHost ]]`) | image storage | the name, written into the workflow |
 [[- end ]]
 [[- end ]]
+[[- if $mig ]]
+| Cloud Storage buckets [[ .P.CD.CandidateText ]] and [[ .P.CD.ReleaseText ]] | candidate packages, baked and deployed to [[ .P.CD.First.Title ]]; released packages with their signatures and image.json, deployed to [[ .P.CD.LaterTitles "and" ]] | [[ if or .P.CD.CandidateBucketVar .P.CD.ReleaseBucketVar ]]CI variables[[ else ]]the names, written into the workflow[[ end ]] |
+| Image family in `[[ .Brand.VarPrefix ]]_IMAGE_FAMILY`; bake zone, subnet and service account | baking images | CI variables `[[ .Brand.VarPrefix ]]_IMAGE_FAMILY`, `[[ .Brand.VarPrefix ]]_BAKE_ZONE`, `[[ .Brand.VarPrefix ]]_BAKE_SUBNET`, `[[ .Brand.VarPrefix ]]_BAKE_SERVICE_ACCOUNT` |
+[[- end ]]
 [[- if .Security.sign ]]
 | Cloud KMS key version `[[ index .Cloud "kms_key" ]]` | Cosign signatures | the name, written into the workflow |
 [[- end ]]
 [[- if .P.CD ]]
 [[- range .P.CD.Environments ]]
-[[- if $run ]]
+[[- if $mig ]]
+| [[ .Title ]]: existing managed instance group; service account `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
+[[- else if $run ]]
 | [[ .Title ]]: existing Cloud Run service; service account `[[ .Identity ]]` (deploys) | deploys to [[ .Title ]] ([[ .Pipeline ]]) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
 [[- else ]]
 | [[ .Title ]]: existing GKE cluster running [[ $.P.CD.GitOpsTitle ]][[ if .Identity ]]; service account `[[ .Identity ]]` (verify only)[[ end ]] | deploys to [[ .Title ]] ([[ .Pipeline ]], branch `[[ .Branch ]]`) | [[ if $az ]][[ if .Identity ]]service connection `[[ cloudConnection .Name ]]`, [[ end ]]variable group `[[ $.Brand.Command ]]-[[ .Name ]]`[[ else if $jk ]][[ if .Variables ]]global variables `[[ jkEnvVar .Name (printf "%s_*" $.Brand.VarPrefix) ]]`[[ end ]][[ if .Identity ]], id token credential `[[ cloudConnection .Name ]]`[[ end ]][[ else if .Variables ]]variables of the [[ $.P.Terms.Environment ]] `[[ .Name ]]`[[ else ]]-[[ end ]] |
@@ -138,6 +145,70 @@ as you may roll back to them.
   deploy accounts need no KMS access. After rotating the key, commit the
   new public key and change the version in the settings.
 [[- end ]]
+[[- end ]]
+[[- if $mig ]]
+
+## Cloud Storage buckets
+
+Two buckets with uniform bucket-level access and public access prevention:
+[[ .P.CD.CandidateText ]] (candidates) and [[ .P.CD.ReleaseText ]] (releases). Packages are named by
+their SHA-256 (`[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip`), so the same name always
+means the same bytes. Give the candidate bucket a lifecycle rule that deletes
+objects older than 30 days; keep releases as long as you may roll back.
+
+- `ci-push`: **Storage Object User** on both buckets.
+- The bake VM's service account (`[[ .Brand.VarPrefix ]]_BAKE_SERVICE_ACCOUNT`): **Storage Object
+  Viewer** on the candidate bucket only, and nothing else.
+- Deploy accounts of [[ .P.CD.LaterTitles "and" ]]: **Storage Object Viewer** on the release
+  bucket only, to verify the signatures.
+
+## Image bake
+
+The bake runs in the project of `[[ .Brand.VarPrefix ]]_IMAGE_FAMILY` (usually a CI or
+images project):
+
+- A subnet (`[[ .Brand.VarPrefix ]]_BAKE_SUBNET`) with **Private Google Access** on: the bake
+  VM has no external IP and reaches Cloud Storage privately. It needs no
+  inbound firewall rule; nothing connects to it, and it reports through a
+  guest attribute.
+- The base image `[[ .P.CD.BaseImage ]]` with python3, curl, the
+  Google guest environment, your runtime and a systemd unit `[[ .P.CD.Service ]]` that
+  runs `[[ .P.CD.InstallDir ]]/current`. The bake only adds the release and enables
+  the unit.
+- `ci-push` gets **Compute Instance Admin (v1)** and **Compute Storage Admin**
+  in that project, **Compute Network User** on the subnet and **Service
+  Account User** on the bake service account. An organization policy that
+  restricts VM external IPs is a good backstop.
+- Later environments in other projects: give their deploy accounts and their
+  groups' Compute Engine service agents **Compute Image User** on the image
+  project.
+
+Images are labelled `[[ .Brand.Command ]]-sha256-a` and `[[ .Brand.Command ]]-sha256-b` (the package's
+SHA-256 in two halves), so a re-run reuses an image. The pipeline never
+deletes one: deprecate and delete old images of the family with a scheduled
+job.
+
+## Managed instance groups
+
+Each environment's group exists already, made by your IaC, with:
+
+- An instance template whose boot disk is made from an image, and a
+  **runtime service account** of its own, holding only what the application
+  needs.
+- **Autohealing** with a health check, so a rolling update replaces
+  instances only as fast as new ones become healthy, and an update policy
+  (max surge, max unavailable) that fits the service.
+- One version: finish any canary before a deploy.
+
+Each deploy copies the group's current template into a new one that changes
+only the boot image, then starts a rolling update. If the group does not
+reach the new template and become stable within two hours, the deploy rolls
+it back to the previous template. Tell the IaC to ignore the group's version
+and instance template, or its next run rolls the release back. The deploy
+accounts need **Compute Instance Admin (v1)** in the group's project (no
+narrower predefined role covers templates and group updates; a custom role
+with `compute.instanceTemplates.*`, `compute.instanceGroupManagers.update`
+and `.get` works too) and **Service Account User** on the runtime account.
 [[- end ]]
 [[- if $gitops ]]
 

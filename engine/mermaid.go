@@ -202,6 +202,9 @@ func (p *Pipeline) cdSummary() []string {
 	if p.CD.Target.ID == "vmss" {
 		how = "verifies the package and image.json, then rolls the scale set to that image"
 	}
+	if p.CD.Target.ID == "mig" {
+		how = "verifies the package and image.json, then rolls the instance group to that image"
+	}
 	return []string{
 		"CD: " + strings.Join(envs, " → "),
 		how,

@@ -1,0 +1,20 @@
+# Python service on GitHub Actions to Compute Engine managed instance groups:
+# zip package in Cloud Storage, baked into an image, signed with a Cloud KMS
+# key, rolled out with a new instance template.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: orders-api
+ci:
+  system: github-actions
+  repository: example-org/orders-api
+language:
+  id: python-uv
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  project_number: "100000001"
+  kms_key: projects/example-delivery/locations/europe-west1/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+deploy:
+  target: mig
+  candidate_bucket: example-delivery-candidate
+  release_bucket: example-delivery-release
