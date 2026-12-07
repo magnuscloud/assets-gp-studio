@@ -17,7 +17,8 @@ import (
 )
 
 // projectFolder resolves the project folder that upgrade and validate work
-// on: --dir, a project name under the output folder, or the current folder
+// on: --dir, a project name under the output folder (or a path to a project
+// folder), or the current folder
 // when it holds a project.
 func projectFolder(dir string, args []string) (string, error) {
 	switch {
@@ -25,6 +26,9 @@ func projectFolder(dir string, args []string) (string, error) {
 		return "", errors.New("pass a project name or --dir, not both")
 	case dir != "":
 		return dir, nil
+	case len(args) > 0 && strings.ContainsAny(args[0], `/\`) && engine.HoldsProject(args[0]):
+		// A path to a project folder, as people often type it: same as --dir.
+		return args[0], nil
 	case len(args) > 0:
 		d, err := engine.ProjectDirFor(brand.OutputDir, args[0])
 		if err != nil {

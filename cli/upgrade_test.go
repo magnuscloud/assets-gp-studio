@@ -32,6 +32,15 @@ func TestValidateFreshProjectPasses(t *testing.T) {
 	}
 }
 
+// A path to the project folder works like --dir.
+func TestValidateTakesAPath(t *testing.T) {
+	dir := project(t)
+	out, err := run(t, "", "validate", dir)
+	if err != nil || !strings.Contains(out, "OK: ") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
 func TestValidateFindsWeakenedGatesAndUnpinnedActions(t *testing.T) {
 	dir := project(t)
 	wf := filepath.Join(dir, ".github", "workflows", "gpstudio-ci.yml")
