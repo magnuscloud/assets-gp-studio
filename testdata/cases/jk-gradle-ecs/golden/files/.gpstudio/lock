@@ -1,15 +1,15 @@
 {
   "config_sha256": "b5524e6e219336316fe645621281b2eb9b0188fb98d3ab5ff20963a183e32ab6",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "ff28ad8aaa9d7b007af1eca35ab1fdc2f4bdae13eec371f6efe08a217fd620d3",
-    ".gpstudio/architecture.md": "1887b98fe8de393f9623cda09ea450668e7ad7082057924ef6d5c5cf7b32b86f",
-    ".gpstudio/aws-permissions.md": "5597fe5058e83d56626aa0fcb77297f6ddfaa9e50358d45219f23bbeb5d2944a",
+    ".gpstudio/NEXT_STEPS.md": "35d8bafaeeba515a80e753512abd254cccdf29da539ebd1733e96d4ed9080721",
+    ".gpstudio/architecture.md": "42611e103e0722ce899383e84d27c209c3ba955bb3b08d1293a71612655b7882",
+    ".gpstudio/aws-permissions.md": "9af3a17c87a5899d908161c109f62c9ef8a95883f7611694ac497c53e213729d",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "7aa18f688da89f76f4fe698ee8574f5bad4c2debf2d91f979f33944c899341f0",
-    ".gpstudio/deploy/smoke-test.sh": "ea369f1363f1d2706fbade608691a07fac02e237316e486d7ac3a99e3d459eda",
-    ".gpstudio/policy.yaml": "d90eb9124c4235c3557e33ea0b9183e99ee9867b2cd5d4b1b1aebdf7440abd82",
-    ".jenkins/gpstudio.Jenkinsfile": "ba61cd1b311dfa89384c11567213be6fe02e3304400c3d5a9ec6b4f219513209",
-    "Dockerfile": "7fa0583b3cb59665b9ddf1b0195b7423224569580c7ac83656fca8e63cc609a3"
+    ".gpstudio/deploy/ecs-deploy.sh": "f1cabcf290d6662e3849d882f92b033e2182e5b5cdafdb7f66b75b4461c2bd5b",
+    ".gpstudio/deploy/smoke-test.sh": "bc65b9620a876fb568835c57c5fbf4f88419158a35f297af80107620784dc2c2",
+    ".gpstudio/policy.yaml": "124d77a8ae2af731b7cc0d59100a0877390f5d0e991e2471e35ee017852b700c",
+    ".jenkins/gpstudio.Jenkinsfile": "02cff009a35ed5c6d900507ac3ee7c8e55cb271c1c9e77ccdc9a5e615e09ceec",
+    "Dockerfile": "b73853ff3f342e51e162a1dad31621b24e88d1a9a729bd0ac50a37e16745ff1b"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "java-gradle@0.3.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.39.0"
+  "template_set": "0.39.1"
 }

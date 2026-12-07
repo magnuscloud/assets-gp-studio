@@ -1,16 +1,16 @@
 {
   "config_sha256": "faa1285b1494ecb490c5393b9169faa2b5a53efe607613f4d503f79ff9cfbf53",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "bc1808277af31469321304e07b21cbedf33e9f21419cc28035835b2591ff780b",
-    ".gpstudio/architecture.md": "0bf31fe5ba35ebe064a62db48ae2724c974e847bf135a25fdebca4163a99d9cb",
-    ".gpstudio/aws-permissions.md": "e59568ce0f6063f0be78ccaf2c412803f18534b485414fd450c7248304a2746c",
+    ".gpstudio/NEXT_STEPS.md": "ba951f670cf9e701747a8972cc390a24c443147b2db802a3938fa3e255038be1",
+    ".gpstudio/architecture.md": "a53e239c72d5bebf1ca55751a57475b82b4b237e6ccea330620c56199c6050d9",
+    ".gpstudio/aws-permissions.md": "8b0631fdb98e9fbf6dbdd6a0e453022a2df2609a564f21479bbd31a408362080",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ec2-deploy.sh": "e8c13eb737c1327d0557bcda48ce1e94ca145f83bd9432cf296026f22e7e02d4",
-    ".gpstudio/deploy/ec2-install.sh": "3804855669022dd98ae01619ab70602c59242148161ba8394f85b125ec14cf39",
-    ".gpstudio/deploy/smoke-test.sh": "8a66ff237775a617923ac741fecacea5cae2936e5fb4bbb937ed60ab4d1e1618",
+    ".gpstudio/deploy/ec2-deploy.sh": "7307b10b51fc82c0aca9842376847675dab6d17f10831d20048ed1d8918d536d",
+    ".gpstudio/deploy/ec2-install.sh": "c705ef323a8b179a27c7f85e7273c9a8ad442ad50607cd261a053a80e02ae691",
+    ".gpstudio/deploy/smoke-test.sh": "8d9ee432857f6076d4e7f74205f8e16447124dd7be1cd3a736688e6a4b4d0f0c",
     ".gpstudio/ec2-setup.md": "ace2520dd3b2c12077a07db16e93d52f2e3f37861d2bc65e0e63919beb91d67b",
-    ".gpstudio/policy.yaml": "aa75886e068c2f90a78b4d585b1af1308fecd4412c7db478ea0f9dd3bd697860",
-    ".jenkins/gpstudio.Jenkinsfile": "5ac78bf161d506d0462734aad7cbece4ec6c72fde88fe68582e4056dbcb319ca"
+    ".gpstudio/policy.yaml": "163539b172b1ac030ea34340141025085a5ec7aef0db258b0922e6955270d9b2",
+    ".jenkins/gpstudio.Jenkinsfile": "fc8371e310e6f3556a1f0b65991f52bbe9a285f218494f72d9dd67b53e8fe75e"
   },
   "generator": "GP Studio",
   "modules": {
@@ -20,5 +20,5 @@
     "language": "python-poetry@0.2.0",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.39.0"
+  "template_set": "0.39.1"
 }
