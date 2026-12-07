@@ -1,0 +1,20 @@
+# Node.js service on gitlab-ci to Google Cloud Run; project number from a
+# CI/CD variable.
+# Fake example data only: no real organisation, project or repository.
+project:
+  name: shop-api
+ci:
+  system: gitlab-ci
+  repository: example-group/shop-api
+language:
+  id: node
+cloud:
+  provider: gcp
+  project_id: example-delivery
+  workload_provider: gitlab
+  kms_key: projects/example-delivery/locations/global/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1
+registry:
+  type: artifact-registry
+  location: us-central1
+deploy:
+  target: cloud-run

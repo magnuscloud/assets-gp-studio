@@ -270,6 +270,10 @@ func (c *Catalog) context(cfg map[string]any, sel Selection, p *Pipeline) *tmplC
 		ctx.OIDC.Subject = expandConfigRefs(sel.CI.OIDC.Subject, sub)
 	}
 	ctx.OIDC.Audience = sel.Cloud.OIDCAudience
+	if sel.Cloud.ID == "gcp" {
+		// The provider's own URL; a blank project number is a CI variable.
+		ctx.OIDC.Audience = "https://iam.googleapis.com/" + strings.ReplaceAll(gcpProviderPath(cfg), "$PROJECT_NUMBER", "${"+ev("GCP_PROJECT_NUMBER")+"}")
+	}
 	if sel.CI.OIDC != nil && sel.CI.OIDC.Audience != "" {
 		ctx.OIDC.Audience = sel.CI.OIDC.Audience
 	}

@@ -1,6 +1,8 @@
 [[- $gar := eq .P.RegistryLogin "gar" -]]
 [[- $gitops := and .P.CD .P.CD.IsGitOps -]]
 [[- $run := and .P.CD (eq .P.CD.Target.ID "cloud-run") -]]
+[[- $claim := "repository" -]]
+[[- if eq .P.CI.ID "gitlab-ci" ]][[ $claim = "project_path" ]][[ end -]]
 [[- $num := or (index .Cloud "project_number") "<PROJECT_NUMBER>" -]]
 [[- $pool := index .Cloud "workload_pool" -]]
 [[- $prov := index .Cloud "workload_provider" -]]
@@ -49,16 +51,16 @@ One pool for the pipelines, with an OIDC provider for [[ .P.CI.Title ]]:
 - Issuer `[[ .OIDC.Issuer ]]`; allowed audience: the default (the provider's
   own URL, `https://iam.googleapis.com/[[ $poolPath ]]/providers/[[ $prov ]]`).
 - Attribute mapping `google.subject=assertion.sub`, plus
-  `attribute.repository=assertion.repository`.
-- **Attribute condition** `assertion.repository == '[[ or .CI.repository "<owner>/<name>" ]]'`, so tokens
-  from any other repository are refused before any binding is read.
+  `attribute.[[ $claim ]]=assertion.[[ $claim ]]`.
+- **Attribute condition** `assertion.[[ $claim ]] == '[[ or .CI.repository .RepoPlaceholder ]]'`, so tokens
+  from any other [[ .P.Terms.Platform ]] [[ if eq .P.CI.ID "gitlab-ci" ]]project[[ else ]]repository[[ end ]] are refused before any binding is read.
 
 ```sh
 gcloud iam workload-identity-pools providers create-oidc [[ $prov ]] \
   --location=global --workload-identity-pool=[[ $pool ]] \
   --issuer-uri=[[ .OIDC.Issuer ]] \
-  --attribute-mapping='google.subject=assertion.sub,attribute.repository=assertion.repository' \
-  --attribute-condition="assertion.repository == '[[ or .CI.repository "<owner>/<name>" ]]'"
+  --attribute-mapping='google.subject=assertion.sub,attribute.[[ $claim ]]=assertion.[[ $claim ]]' \
+  --attribute-condition="assertion.[[ $claim ]] == '[[ or .CI.repository .RepoPlaceholder ]]'"
 ```
 
 ## Service accounts and who may use them

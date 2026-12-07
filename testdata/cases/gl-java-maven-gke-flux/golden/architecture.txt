@@ -1,0 +1,107 @@
+GP Studio architecture: ledger-svc                                         template set 0.35.0
+────────────────────────────────────────────────────────────────────────────
+CI   GitLab CI · Java (Maven) · java 21
+     runs on: merge requests and pushes to main; publishes only from main
+
+ 1 Build and test
+   permissions: project CI/CD job token, no cloud access
+   • Set up Java 21
+   • Build and unit test
+   │
+ 2 Code security scans
+   permissions: project CI/CD job token, no cloud access
+   • Secret scan (Gitleaks)                gitleaks v8.30.1  gate: any finding = FAIL
+   • SAST (Semgrep)                        semgrep 1.188.0   gate: ERROR findings = FAIL
+   • Dependency scan (Trivy)               trivy 0.77.0      gate: HIGH or above with a fix available = FAIL
+   • IaC and Dockerfile scan (Checkov)     checkov 3.4.14    gate: any failed check = WARN
+   │
+ 3 Build and scan image  (after build, code-scan)
+   permissions: project CI/CD job token, no cloud access
+   • Build image
+   • Image scan (Trivy)                    trivy 0.77.0      gate: vulnerabilities HIGH or above with a fix available; any embedded secret = FAIL
+   • Generate SBOM (Syft, SPDX)            syft v1.57.2
+   │
+ 4 Push candidate  (after image)  [main only]
+   permissions: project CI/CD job token, ID token, assumes ci-push
+   • Log in to Google Cloud (OIDC, Worklo…
+   • Log in to Artifact Registry (token f… gcloud 594.0.1-slim
+   • Push candidate image
+   │
+ 5 Deploy to DEV  (after push-candidate)  [main only]  [environment dev]
+   permissions: project CI/CD job token, no cloud access
+   • Render manifests and commit them to … kustomize v5.8.3
+   • Smoke test DEV                                          gate: GET /health not 200 = FAIL
+   │
+ 6 Promote, sign and release  (after push-candidate, deploy-dev)  [main only]
+   permissions: project CI/CD job token, ID token, assumes ci-push
+   • Log in to Google Cloud (OIDC, Worklo…
+   • Log in to Artifact Registry (token f… gcloud 594.0.1-slim
+   • Copy candidate to release (same dige… crane v0.22.1
+   • Renew the Google Cloud token (OIDC)
+   • Sign image (Cosign, Cloud KMS key)    cosign v3.1.1
+   • Attest SBOM (Cosign)                  cosign v3.1.1
+
+CD   GP Studio CD, the later jobs of the same pipeline: after promote on a push to main, or in a pipeline run by hand with an earlier release
+     deploys the released digest to INT, then PROD; never builds
+     GitOps: commits rendered manifests to gpstudio-deploy/<env>; Flux applies them. No cluster credentials in CI or CD.
+
+ 1 Release to deploy
+   permissions: project CI/CD job token, no cloud access
+   • Release reference
+   • Commit whose manifests are deployed
+   │
+ 2 Deploy to INT  (after release)  [environment int, approval]
+   permissions: project CI/CD job token, ID token, assumes deploy-int
+   • Log in to Google Cloud as the INT de…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… gcloud 594.0.1-slim
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Render manifests and commit them to … kustomize v5.8.3
+   • Smoke test INT                                          gate: GET /health not 200 = FAIL
+   │
+ 3 Deploy to PROD  (after release, deploy-int)  [environment prod, approval]
+   permissions: project CI/CD job token, ID token, assumes deploy-prod
+   • Log in to Google Cloud as the PROD d…
+   • Check the image comes from the relea…
+   • Log in to the release registry (pull… gcloud 594.0.1-slim
+   • Verify signature (Cosign, public key… cosign v3.1.1     gate: image not signed with the release key = FAIL
+   • Verify SBOM attestation (Cosign)      cosign v3.1.1     gate: no signed SPDX SBOM = FAIL
+   • Render manifests and commit them to … kustomize v5.8.3
+   • Smoke test PROD                                         gate: GET /health not 200 = FAIL
+
+Output
+   Candidate image  ledger-svc-candidate/ledger-svc in Google Artifact Registry (europe-west1-docker.pkg.dev/example-delivery), deployed to DEV by digest; not signed
+   Release image    ledger-svc/ledger-svc in Google Artifact Registry (europe-west1-docker.pkg.dev/example-delivery): the same digest, copied after DEV passed; deployed to INT and PROD by CD
+   SBOM             SPDX JSON; build artifact, and attached to the image as a signed attestation
+   Deploy branches  gpstudio-deploy/dev, gpstudio-deploy/int, gpstudio-deploy/prod in this repository: the rendered manifests of each deploy, one commit each; Flux applies them
+   Signature        Cosign, key in Cloud KMS key projects/example-delivery/locations/europe-west1/keyRings/release/cryptoKeys/cosign/cryptoKeyVersions/1, no public transparency log
+
+Identities
+   ci-push (Google Cloud service account), used by: push-candidate, promote
+     trust: OIDC: example-group/ledger-svc, branch main only
+     can:   Artifact Registry Writer (roles/artifactregistry.writer) on the registry repositories ledger-svc-candidate and ledger-svc only, in europe-west1-docker.pkg.dev/example-delivery; Cloud KMS CryptoKey Signer and Public Key Viewer (roles/cloudkms.signer, roles/cloudkms.publicKeyViewer) on the key projects/example-delivery/locations/europe-west1/keyRings/release/cryptoKeys/cosign only
+   deploy-int (Google Cloud service account (INT)), used by: deploy-int
+     trust: OIDC: example-group/ledger-svc, branch main only (GitLab ID tokens cannot name the environment)
+     can:   Artifact Registry Reader (roles/artifactregistry.reader) on the registry repository ledger-svc only, in europe-west1-docker.pkg.dev/example-delivery, to verify the signature; no cluster access: Flux deploys
+   deploy-prod (Google Cloud service account (PROD)), used by: deploy-prod
+     trust: OIDC: example-group/ledger-svc, branch main only (GitLab ID tokens cannot name the environment)
+     can:   Artifact Registry Reader (roles/artifactregistry.reader) on the registry repository ledger-svc only, in europe-west1-docker.pkg.dev/example-delivery, to verify the signature; no cluster access: Flux deploys
+
+CI variables to set (not secrets)
+   GPSTUDIO_GCP_CI_SERVICE_ACCOUNT
+
+Deploy environments (variables are set on each, not in the repository)
+   dev   CI, no approval, no cloud role, branch gpstudio-deploy/dev
+         GPSTUDIO_BASE_URL
+   int   CD, manual job, protected environment, role deploy-int, branch gpstudio-deploy/int
+         GPSTUDIO_GCP_SERVICE_ACCOUNT, GPSTUDIO_BASE_URL
+   prod  CD, manual job, protected environment, role deploy-prod, branch gpstudio-deploy/prod
+         GPSTUDIO_GCP_SERVICE_ACCOUNT, GPSTUDIO_BASE_URL
+
+! deploy.sync_status: waiting for Flux to report healthy needs GitHub commit statuses; with GitLab CI the deploy jobs go straight to the smoke test, so give it time to sync (see .gpstudio/kubernetes-setup.md).
+! GitLab ID tokens cannot name the deploy environment, so every deploy role trusts any job on main: the separation between environments rests on protected environments, environment-scoped protected variables and who can change the pipeline on main. Protect main and require Code Owner approval for .gitlab/.
+! deploy.lock_branches is off: anyone with write access to the repository can push a deploy branch and skip the approvals.
+! deploy.sync_status is off: the pipeline does not wait for Flux to apply a release, so the smoke test may test the previous one and a failed rollout still promotes.
+────────────────────────────────────────────────────────────────────────────
+Files: 12 generated, 10 user-owned (created once, never overwritten)

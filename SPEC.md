@@ -563,6 +563,11 @@ F. CLI wizard + dry-run, validate/upgrade, local UI. Then tier-2 languages. (`va
 - Assess learns Azure federated logins (the token request, `--username "$AZURE_CLIENT_ID"`, identities exported to later steps).
 - Azure is refused with GitLab CI, Azure DevOps and Jenkins, and for other deploy targets, until they are built. Golden cases `gha-go-aks-argocd`, `gha-java-azure-acr`. **To verify on a real tenant:** Cosign reading the federated token for Key Vault, and ACR ABAC conditions.
 
+### 2026-12-07: Google Cloud on GitLab CI (template set 0.35.0)
+
+- GitLab jobs that use Google Cloud get an `id_tokens` token whose audience is the provider's URL (with `${GPSTUDIO_GCP_PROJECT_NUMBER}` when the number is a CI/CD variable). The job writes it and the `external_account` configuration to `$HOME/gcp` (umask 077), as on GitHub Actions; no refresh step (the token lives as long as the job). Artifact Registry login, GKE GitOps and Cloud Run work as on GitHub Actions.
+- `gcp-permissions.md` maps and conditions on `project_path` for GitLab (on `repository` for GitHub). Golden cases `gl-java-maven-gke-flux`, `gl-node-cloud-run`. **To verify on a real GitLab:** a CI/CD variable inside `id_tokens: aud`, and the subject GitLab sends for environment jobs.
+
 ### 2026-12-07: Google Cloud Run on GitHub Actions (template set 0.34.0)
 
 - New deploy module `cloud-run` (Google Cloud only, needs `artifact-registry` and signing; GitHub Actions first). Per environment `GPSTUDIO_CLOUD_RUN_SERVICE` holds the service's resource name (`projects/<project>/locations/<region>/services/<name>`). The deploy runs `gcloud run deploy --image <digest> --no-traffic` (optionally `--container` for multi-container services, `deploy.container`), checks the new revision is ready and runs that image, then `update-traffic --to-revisions <rev>=100` and checks all traffic is on it; then the smoke test. The previous revision stays for a rollback by moving traffic back.

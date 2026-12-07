@@ -145,7 +145,11 @@ variables:
 [[- end ]]
 [[- end ]]
 [[- if .Identity ]]
-[[- if $root.P.Azure ]]
+[[- if $root.P.GCP ]]
+  # An ID token for Google Cloud only in this job; the provider admits this project
+  # only, and each service account trusts one subject: this project and [[ $br ]]
+  # (see [[ $root.Brand.Dir ]]/gcp-permissions.md).
+[[- else if $root.P.Azure ]]
   # An ID token for Azure only in this job; the federated credential names the
   # audience, this project and [[ $br ]] (see [[ $root.Brand.Dir ]]/azure-permissions.md).
 [[- else ]]
@@ -185,6 +189,33 @@ variables:
 [[- range $root.P.Runtime.Check ]]
       [[ . ]]
 [[- end ]]
+[[- else if and (eq .Kind "cloud-login") (eq (index .With "cloud") "gcp") ]]
+[[- if not (index .With "refresh") ]]
+    - |
+      # [[ .Name ]]
+      # This job's GitLab ID token, in a file only this job's tools read, and a credential
+      # configuration that exchanges it for the service account's short-lived token. The
+      # service account trusts this project's [[ $br ]] branch only (see [[ $root.Brand.Dir ]]/gcp-permissions.md).
+      # No key is stored.
+[[- if index .With "environment" ]]
+      # The service account is a variable scoped to the [[ index .With "environment" ]] environment.
+[[- end ]]
+      printf '%s\n' "$[[ index .With "account_var" ]]" | grep -Eqx '[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com' \
+        || { echo "Set the CI/CD variable [[ index .With "account_var" ]] to a service account email (see [[ $root.Brand.Dir ]]/gcp-permissions.md)." >&2; exit 1; }
+[[- if index .With "project_number_var" ]]
+      PROJECT_NUMBER="$[[ index .With "project_number_var" ]]"
+      printf '%s\n' "$PROJECT_NUMBER" | grep -Eqx '[0-9]{6,20}' \
+        || { echo "Set the CI/CD variable [[ index .With "project_number_var" ]] to the project number (see [[ $root.Brand.Dir ]]/gcp-permissions.md)." >&2; exit 1; }
+[[- end ]]
+      (
+        umask 077
+        mkdir -p "$HOME/gcp"
+        printf '{"type":"external_account","audience":"//iam.googleapis.com/%s","subject_token_type":"urn:ietf:params:oauth:token-type:jwt","token_url":"https://sts.googleapis.com/v1/token","service_account_impersonation_url":"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/%s:generateAccessToken","credential_source":{"file":"[[ gcpTokenPath ]]"}}\n' \
+          "[[ index .With "provider" ]]" "$[[ index .With "account_var" ]]" > "$HOME/gcp/credentials.json"
+        printf '%s' "$[[ $vp ]]_ID_TOKEN" > "$HOME/gcp/token"
+      )
+      export [[ index .With "dir_var" ]]="$HOME/gcp"
+[[- end ]]
 [[- else if and (eq .Kind "cloud-login") (eq (index .With "cloud") "azure") ]]
 [[- if not (index .With "refresh") ]]
     - |
@@ -217,7 +248,7 @@ variables:
       set -- $creds
       if [ "$#" -ne 3 ]; then echo "AWS sign-in failed: check [[ index .With "role_var" ]] and the role's trust policy." >&2; exit 1; fi
       export AWS_ACCESS_KEY_ID="$1" AWS_SECRET_ACCESS_KEY="$2" AWS_SESSION_TOKEN="$3"
-[[- else if and (eq .Kind "registry-login") (eq (index .With "login") "acr") ]]
+[[- else if and (eq .Kind "registry-login") (or (eq (index .With "login") "acr") (eq (index .With "login") "gar")) ]]
     - |
       # [[ .Name ]]
 [[ indent 6 .Run ]]
