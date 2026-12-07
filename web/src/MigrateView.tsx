@@ -140,7 +140,7 @@ export default function MigrateView({ repoId, name, dir, from, available, onAsse
                 hideUnchanged
                 intro={(plan.notes?.length ?? 0) > 0 && <div className="warnings">{plan.notes!.map((n, i) => <p key={i}>{n}</p>)}</div>}
                 writable={plan.writable}
-                readOnly={<>This folder was named on the command line, so the UI only shows the plan. To apply it, run <code>gpstudio migrate --dir {dir ?? "<folder>"} --to {plan.to} --apply</code>, or put the repository inside the output folder.</>}
+                readOnly={<>This folder was added read-only (with + Add repository or on the command line), so the UI only shows the plan. To apply it, run <code>gpstudio migrate --dir {dir ?? "<folder>"} --to {plan.to} --apply</code>, or put the repository inside the output folder.</>}
                 overwrite={{ value: overwrite, onChange: setOverwrite }}
                 confirm="I reviewed the plan and every file"
                 applyLabel={`Write the ${title(plan.to)} pipeline`}

@@ -150,7 +150,7 @@ export default function ModernizeView({ repoId, name, dir, onAssess, onAdopt }: 
                   }))}
                   intro={(cs.notes?.length ?? 0) > 0 && <div className="warnings">{cs.notes!.map((n, i) => <p key={i}>{n}</p>)}</div>}
                   writable={cs.writable}
-                  readOnly={<>This folder was named on the command line, so the UI only shows the changes. To apply them, run <code>gpstudio modernize --dir {dir ?? "<folder>"} --apply</code>, or put the repository inside the output folder.</>}
+                  readOnly={<>This folder was added read-only (with + Add repository or on the command line), so the UI only shows the changes. To apply them, run <code>gpstudio modernize --dir {dir ?? "<folder>"} --apply</code>, or put the repository inside the output folder.</>}
                   applyLabel={`Apply ${cs.files.length} file${cs.files.length === 1 ? "" : "s"}`}
                   busy={busy}
                   onApply={apply}
