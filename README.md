@@ -74,6 +74,21 @@ cd assets-gp-studio
 The same two commands work in PowerShell. Run everything below from this
 folder.
 
+**Set up on a new laptop, quickest path to the UI:**
+
+1. Install Git, [Go](https://go.dev/dl/) 1.24 or later and Node.js 18 or later
+   (`go version`, `node --version` to check).
+2. Clone and enter the folder (the two commands above).
+3. Start the UI: `node gpstudio.cjs ui`
+
+The first run compiles the Go code to WebAssembly into `dist-node/` (about a
+minute; Go downloads its modules once), then opens `http://127.0.0.1:8000`
+with a one-time key. Later runs rebuild in seconds from Go's cache;
+`--no-build` reuses the last build.
+No `npm install` is needed: the built UI (`web/dist`) is in the repository.
+Without Node.js, `go build -o gpstudio ./cmd/gpstudio` and `./gpstudio ui` do
+the same.
+
 **Already have a clone from before the rename** (the repository used to be
 `magnuscloud/SecureFlow`)? GitHub redirects the old address for now, but point
 your clone at the new one:
