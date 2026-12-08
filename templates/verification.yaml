@@ -1,0 +1,319 @@
+# End-to-end verification of generated pipelines: which CI system and deploy
+# target ran green on a real CI system and cloud, on which template set.
+# Written by `gpstudio verification record` after a passing run; read by the UI
+# (badges on the starter samples) and `gpstudio verification`.
+# config is the run's settings with fake names; fingerprint hashes the files
+# they generated (versions left out), so a later template change that alters
+# those files shows "verified on an older version" until the run is repeated.
+# module: generate (default); modernize and migrate runs will name their sample.
+pipelines:
+  - id: github-actions-ci
+    ci: github-actions
+    target: none
+    registry: oci
+    level: ci
+    template_set: 0.40.1
+    date: "2026-12-07"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47889452925
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47890151630
+    tested: Node.js image built, tested, scanned, pushed to GHCR and signed; signature and SBOM attestation verified, image smoke-tested
+    notes:
+      - Signed with keyless cosign (GitHub OIDC), not a KMS key
+      - "Registry: GitHub Container Registry (OCI)"
+    fingerprint: f66ac4e51e99fab9e9c9d618c888f115a518ccd20a09ad894f94f4c594bace91
+    config:
+      ci:
+        default_branch: main
+        dependabot: true
+        repository: example-org/e2e-app
+        runner: ubuntu-24.04
+        system: github-actions
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        target: none
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        host: ghcr.io
+        repository: example-org/e2e-app
+        type: oci
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: jenkins-ci
+    ci: jenkins
+    target: none
+    registry: oci
+    level: ci
+    template_set: 0.40.1
+    date: "2026-12-07"
+    where: Jenkins LTS in Docker (multibranch job), registry:2 with a robot account
+    tested: Node.js image built, tested, scanned, pushed to an OCI registry and signed; signature and SBOM attestation verified
+    notes:
+      - Signed with a local cosign key, not a KMS key
+    gaps:
+      - Jenkins OIDC id token to AWS
+    fingerprint: e79e4ea18faeb08a0742e6b8dad3a535c198aef7b51a7d7a018fc4b5b8837479
+    config:
+      ci:
+        default_branch: main
+        repository: e2e/e2e-app
+        system: jenkins
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+      deploy:
+        target: none
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      project:
+        name: e2e-app
+      registry:
+        host: registry.example.com
+        repository: e2e/e2e-app
+        type: oci
+      security:
+        fail_on: high
+        ignore_unfixed: true
+        mode: enforce
+        sign: true
+  - id: github-actions-lambda
+    ci: github-actions
+    cloud: aws
+    target: lambda
+    level: ci-cd
+    template_set: 0.41.1
+    date: "2026-12-07"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47913374270
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47914088203
+    tested: Node.js zip built, scanned, uploaded to S3 and deployed to DEV, then signed and released to INT and PROD (version + alias), smoke-tested
+    notes:
+      - Signed with keyless cosign (GitHub OIDC), not a KMS key
+    fingerprint: 566c485397cc2fe18c33dc4ff23a69396029bc2851e16447b524464774a108ac
+    config:
+      ci:
+        default_branch: main
+        dependabot: true
+        repository: example-org/e2e-app
+        repository_ids: 1000/2000
+        runner: ubuntu-24.04
+        system: github-actions
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        alias: live
+        candidate_bucket: ""
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        release_bucket: ""
+        smoke_command: ""
+        smoke_path: /healthz
+        target: lambda
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: ""
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: github-actions-lambda-image
+    ci: github-actions
+    cloud: aws
+    target: lambda-image
+    level: ci-cd
+    template_set: 0.41.2
+    date: "2026-12-07"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47916292733
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47917736590
+    tested: Node.js Lambda image built, scanned, pushed to Amazon ECR and deployed to DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with keyless cosign (GitHub OIDC), not a KMS key
+    fingerprint: 318e1035502277eeb78312ac2c96ecaad5642aed320ce067259dd6ebc0fa2885
+    config:
+      ci:
+        default_branch: main
+        dependabot: true
+        repository: example-org/e2e-app
+        repository_ids: 1000/2000
+        runner: ubuntu-24.04
+        system: github-actions
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        alias: live
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        handler: index.handler
+        smoke_command: ""
+        smoke_path: /healthz
+        target: lambda-image
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: e2e-app
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: github-actions-static-site
+    ci: github-actions
+    cloud: aws
+    target: static-site
+    level: ci-cd
+    template_set: 0.41.1
+    date: "2026-12-07"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47918445594
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47919134684
+    tested: Static site built, uploaded to S3 and published to DEV, INT and PROD buckets
+    notes:
+      - Signed with keyless cosign (GitHub OIDC), not a KMS key
+    gaps:
+      - CloudFront (the test account could not create a distribution yet)
+    fingerprint: 79eb8f45e75a5bef8dfbc41a82cd815dfa62aa2905ff4d3cc9b34ca5697acc34
+    config:
+      ci:
+        default_branch: main
+        dependabot: true
+        repository: example-org/e2e-app
+        repository_ids: 1000/2000
+        runner: ubuntu-24.04
+        system: github-actions
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        build_dir: public
+        cache_control: public, max-age=300
+        candidate_bucket: ""
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        release_bucket: ""
+        smoke_command: ""
+        smoke_path: ""
+        target: static-site
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: ""
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true

@@ -239,6 +239,9 @@ samples:
   - id: jenkins-java-ecs
     title: Jenkins to Amazon ECS
     text: "The same golden path on Jenkins: OIDC id tokens for AWS, DEV from CI, then INT and PROD behind input steps for their approvers."
+  - id: jenkins-node-registry
+    title: Jenkins to a private registry
+    text: "CI only on Jenkins: Node.js image built, tested, scanned, pushed with a robot account and signed. No deployment."
   - id: python-uv-ecs
     title: Python service to Amazon ECS
     text: "A uv project on distroless Python: locked dependencies with hashes, every scan, signed image, DEV from CI, then INT and PROD."
@@ -257,6 +260,12 @@ samples:
   - id: python-lambda
     title: Python function on AWS Lambda
     text: "A reproducible zip in S3: scanned, deployed to DEV, then the same bytes signed with a KMS key and released to INT and PROD."
+  - id: node-lambda-image
+    title: Node.js function as a Lambda image
+    text: "An image on the AWS Lambda base image: scanned, pushed to Amazon ECR, deployed to DEV, then signed and released to INT and PROD."
+  - id: static-site-s3
+    title: Static site on S3 and CloudFront
+    text: "Built once, published to the DEV bucket, then the same files released to INT and PROD behind approvals."
   - id: java-ec2
     title: Java service on Amazon EC2
     text: "A signed zip in S3, installed in place through SSM Run Command one instance at a time, with automatic switch-back on a failed start."

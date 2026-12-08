@@ -1,0 +1,17 @@
+# Starter sample: a static site built with Node.js, published to an S3 bucket
+# and CloudFront per environment: DEV from CI, then the same files released
+# to INT and PROD behind approvals. Fake data only.
+project:
+  name: docs-portal
+ci:
+  system: github-actions
+  repository: example-org/docs-portal
+language:
+  id: node
+cloud:
+  provider: aws
+  region: eu-west-1
+deploy:
+  target: static-site
+  candidate_bucket: example-sites-candidate
+  release_bucket: example-sites-release

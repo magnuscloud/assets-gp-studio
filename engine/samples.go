@@ -19,17 +19,22 @@ type Sample struct {
 	SampleInfo
 	Summary string         `json:"summary"` // e.g. "GitHub Actions · Java (Maven) · AWS · Amazon ECR"
 	Config  map[string]any `json:"config"`
+	Badge   Badge          `json:"badge"` // end-to-end verification of its CI system and deploy target
 }
 
 // Samples loads every starter sample (samples/<id>.yaml), in catalog order.
 func (c *Catalog) Samples() ([]Sample, error) {
+	runs, err := c.Verifications()
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Sample, 0, len(c.SampleList))
 	for _, s := range c.SampleList {
 		cfg, err := c.SampleConfig(s.ID)
 		if err != nil {
 			return nil, err
 		}
-		_, sel, err := c.Resolve(cfg)
+		resolved, sel, err := c.Resolve(cfg)
 		if err != nil {
 			return nil, fmt.Errorf("sample %s: %w", s.ID, err)
 		}
@@ -39,7 +44,7 @@ func (c *Catalog) Samples() ([]Sample, error) {
 				parts = append(parts, m.Title)
 			}
 		}
-		out = append(out, Sample{SampleInfo: s, Summary: strings.Join(parts, " · "), Config: cfg})
+		out = append(out, Sample{SampleInfo: s, Summary: strings.Join(parts, " · "), Config: cfg, Badge: BadgeFor(resolved, runs)})
 	}
 	return out, nil
 }

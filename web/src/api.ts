@@ -89,7 +89,12 @@ export interface Info { name: string; tagline?: string; version: string; templat
 export interface AssessSummary { level: number; level_title: string; score: number; coverage: number; at: string }
 export interface Repo { id: string; name: string; dir: string; added: boolean; kept?: boolean; demo?: boolean; title?: string; about?: string; last_assess?: AssessSummary; project?: boolean; ci?: string; language?: string; repository?: string; pipelines: string[]; has_dockerfile: boolean; suggested: Config }
 
-export interface Sample { id: string; title: string; text: string; summary: string; config: Config }
+/** One end-to-end run on a real CI system and cloud, from templates/verification.yaml. */
+export interface VerificationRun { id: string; module?: string; sample?: string; ci: string; cloud?: string; target: string; registry?: string; level: "ci" | "ci-cd"; template_set: string; date: string; runs?: string[]; where?: string; tested: string; notes?: string[]; gaps?: string[]; current: boolean }
+/** A sample's badge: level "" is "Not yet run"; current false means verified on an older version whose files have changed. */
+export interface Badge { level: "" | "ci" | "ci-cd"; current: boolean; run?: VerificationRun }
+
+export interface Sample { id: string; title: string; text: string; summary: string; config: Config; badge?: Badge }
 
 export interface Gate { Stage: string; Tool: string; Rule: string; Enforce: boolean }
 export interface Step { ID: string; Name: string; Kind: string; Tool: string; ToolVersion: string; Gate: Gate | null; PublishOnly: boolean }

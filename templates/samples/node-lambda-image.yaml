@@ -1,0 +1,19 @@
+# Starter sample: a Node.js function on AWS Lambda as a container image. The
+# image is built on the AWS Lambda base image, scanned and pushed to Amazon
+# ECR, deployed to DEV, then signed with a KMS key and released to INT and
+# PROD behind approvals. Fake data only.
+project:
+  name: notify-fn
+ci:
+  system: github-actions
+  repository: example-org/notify-fn
+language:
+  id: node
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: ecr
+  repository: notify/notify-fn
+deploy:
+  target: lambda-image

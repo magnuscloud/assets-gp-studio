@@ -1,0 +1,18 @@
+# Starter sample: Jenkins, CI only. A Node.js image is built, tested, scanned,
+# pushed to a private OCI registry with a robot account and signed. No
+# deployment. Fake data only.
+project:
+  name: basket-web
+ci:
+  system: jenkins
+  repository: example-org/basket-web
+  jenkins_url: https://jenkins.example.com
+language:
+  id: node
+cloud:
+  provider: aws
+  region: eu-west-1
+registry:
+  type: oci
+  host: registry.example.com
+  repository: shop/basket-web

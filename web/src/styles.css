@@ -451,3 +451,16 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .history-table details ul { margin: 0.3rem 0 0; }
 .history-table .chip { margin: 0 0.25rem 0.25rem 0; }
 .history-table td:nth-child(4) { white-space: nowrap; }
+
+/* End-to-end verification badges (starter samples) */
+.vbadge { position: relative; display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); background: #f3f4f6; color: var(--muted); cursor: default; }
+.vbadge.vb-cicd { background: var(--add); border-color: #9fd6b4; color: #0a4f39; font-weight: 600; }
+.vbadge.vb-ci { background: var(--cloud); border-color: #c9d8f5; color: #1e3a8a; font-weight: 600; }
+.vbadge.vb-stale { background: var(--warn-bg); border-color: #f0d29b; color: var(--warn); font-weight: 600; }
+.vbadge .vb-sub { font-weight: 400; }
+.vbadge:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vb-pop { display: none; position: absolute; z-index: 20; left: 0; top: calc(100% + 6px); width: 300px; flex-direction: column; gap: 4px; padding: 10px 12px; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(20, 33, 61, 0.15); font-weight: 400; font-size: 12px; line-height: 1.4; white-space: normal; }
+.vbadge:hover .vb-pop, .vbadge:focus-within .vb-pop { display: flex; }
+.vb-pop .vb-warn { color: var(--warn); }
+.vb-pop a { color: #1d4ed8; }
+.vb-pop::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }

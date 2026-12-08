@@ -130,6 +130,16 @@ identities and what each may do, environments, settings to create, pinned
 images and generated files, with an Assess summary of the project folder
 (`--no-assess` leaves it out). The page loads nothing from the network.
 
+`gpstudio verification` lists which CI systems and deploy targets were run end
+to end on a real CI system and cloud, and the badge each starter sample gets:
+**CI + CD verified**, **CI verified** or **Not yet run**. The runs live in
+`templates/verification.yaml` with fake-name settings and a fingerprint of the
+files they generated (version numbers left out). When a template change alters
+those files, the badge shows "older version" until the run is repeated. After
+a passing run, record it from a checkout at the tested template set:
+`gpstudio verification record --id <id> --config <fake-name settings> --level ci|ci-cd --tested "<what ran>" --run <link>`
+(`--note`, `--gap` and `--where` add detail; the same id is replaced).
+
 ### Assess a pipeline GP Studio did not generate
 
 ```bash

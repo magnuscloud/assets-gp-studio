@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { AvailableSection, Sample } from "./api";
 import { SELECTORS } from "./settings";
+import VerifyBadge from "./VerifyBadge";
 
 interface Props {
   samples: Sample[];
@@ -39,8 +40,12 @@ export default function NewPipeline({ samples, available, busy, onBlank, onSampl
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [samples, available],
   );
-  const shown = samples.filter((s) => FILTERS.every((f) => !filter[f.section] || pick(s, f.section) === filter[f.section]));
-  const filtered = Object.values(filter).some(Boolean);
+  const [verified, setVerified] = useState("");
+  const verifiedOK = (s: Sample) =>
+    !verified || (verified === "none" ? !s.badge?.level : verified === "ci-cd" ? s.badge?.level === "ci-cd" : !!s.badge?.level);
+  const shown = samples.filter((s) => FILTERS.every((f) => !filter[f.section] || pick(s, f.section) === filter[f.section]) && verifiedOK(s));
+  const filtered = Object.values(filter).some(Boolean) || !!verified;
+  const nVerified = samples.filter((s) => s.badge?.level).length;
 
   return (
     <section className="new-pipeline" aria-label="New pipeline">
@@ -75,9 +80,18 @@ export default function NewPipeline({ samples, available, busy, onBlank, onSampl
                 </select>
               </label>
             ))}
-            {filtered && <button className="link" onClick={() => setFilter({})}>Clear</button>}
+            <label>
+              Tested end to end{" "}
+              <select value={verified} onChange={(e) => setVerified(e.target.value)}>
+                <option value="">All</option>
+                <option value="any">CI or CI + CD verified</option>
+                <option value="ci-cd">CI + CD verified</option>
+                <option value="none">Not yet run</option>
+              </select>
+            </label>
+            {filtered && <button className="link" onClick={() => { setFilter({}); setVerified(""); }}>Clear</button>}
           </div>
-          <p className="muted small" role="status">Showing {shown.length} of {samples.length} samples</p>
+          <p className="muted small" role="status">Showing {shown.length} of {samples.length} samples · {nVerified} with a pipeline tested end to end on real CI{nVerified ? " (hover a badge for the run)" : ""}</p>
           {shown.length === 0 ? (
             <p className="muted">No sample matches these filters. Start blank, or clear a filter.</p>
           ) : (
@@ -86,6 +100,7 @@ export default function NewPipeline({ samples, available, busy, onBlank, onSampl
                 <div key={s.id} className="sample">
                   <h4>{s.title}</h4>
                   <p className="sample-setup">{s.summary}</p>
+                  <div><VerifyBadge badge={s.badge} /></div>
                   <p>{s.text}</p>
                   <button onClick={() => onSample(s)} disabled={busy}>Open sample</button>
                 </div>
