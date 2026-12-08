@@ -640,11 +640,12 @@ func (m *modernizer) azureCheckouts() {
 // Jobs that use needs: and publish get the scans added to their needs.
 func (m *modernizer) gitlabScanJobs() {
 	type scan struct{ control, job, name, image, run string }
+	// Checkov warns only, as in a generated pipeline (see modernize.go).
 	all := []scan{
 		{"GP-CS-01", "gpstudio-secret-scan", "Secret scan (Gitleaks)", "gitleaks", "gitleaks git --redact --no-banner --exit-code 1 ."},
 		{"GP-CS-02", "gpstudio-sast", "SAST (Semgrep)", "semgrep", "semgrep scan --config p/default --metrics=off --disable-version-check --severity ERROR --error ."},
 		{"GP-CS-03", "gpstudio-dependency-scan", "Dependency scan (Trivy)", "trivy", "trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress ."},
-		{"GP-CS-04", "gpstudio-iac-scan", "IaC and Dockerfile scan (Checkov)", "checkov", "checkov -d . --framework terraform,kubernetes,dockerfile,gitlab_ci --skip-download --compact --quiet"},
+		{"GP-CS-04", "gpstudio-iac-scan", "IaC and Dockerfile scan (Checkov)", "checkov", "checkov -d . --framework terraform,kubernetes,dockerfile,gitlab_ci --skip-download --compact --quiet --soft-fail"},
 	}
 	var add []scan
 	for _, s := range all {

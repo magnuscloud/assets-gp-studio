@@ -196,7 +196,9 @@ func TestGoldenToolsRecognised(t *testing.T) {
 		t.Fatal(err)
 	}
 	for k, a := range tools.Actions {
-		if !ts.Known(a.Repo + "@x") {
+		// Plumbing actions are known; scanner actions (trivy-action, which
+		// Modernize pins) are recognised as their tool.
+		if !ts.Known(a.Repo+"@x") && !ts.Recognise(&assess.Step{Uses: a.Repo + "@x"}) {
 			t.Errorf("action %s (%s) would be reported as opaque", k, a.Repo)
 		}
 	}

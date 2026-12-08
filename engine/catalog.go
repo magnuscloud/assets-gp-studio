@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/magnuscloud/assets-gp-studio/internal/brand"
 
@@ -36,6 +37,8 @@ type Catalog struct {
 	Roadmap     []RoadmapItem                `yaml:"roadmap"`      // start-page "Coming next"
 	SampleList  []SampleInfo                 `yaml:"samples"`      // start-page starter samples (samples/<id>.yaml)
 	Tools       Tools                        `yaml:"-"`
+
+	demoOut *sync.Map // DemoOutput cache: module|sample|target -> []File
 }
 
 // FeatureCard is one start-page card describing what pipelines get.
@@ -222,7 +225,7 @@ type Tools struct {
 
 // LoadCatalog reads the catalog, tool pins and all module definitions.
 func LoadCatalog(fsys fs.FS) (*Catalog, error) {
-	c := &Catalog{fsys: fsys}
+	c := &Catalog{fsys: fsys, demoOut: &sync.Map{}}
 	if err := readYAML(fsys, "catalog.yaml", c); err != nil {
 		return nil, err
 	}

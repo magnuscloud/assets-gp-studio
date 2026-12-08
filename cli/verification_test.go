@@ -12,7 +12,8 @@ func TestVerificationList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	for _, want := range []string{"GitHub Actions → AWS Lambda (zip package)", "CI + CD verified", "Starter samples", "Not yet run"} {
+	for _, want := range []string{"GitHub Actions → AWS Lambda (zip package)", "CI + CD verified", "Starter samples", "Not yet run",
+		"Sample existing pipelines", "migrate to github-actions"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
@@ -39,5 +40,35 @@ func TestVerificationRecord(t *testing.T) {
 	bad := append(append([]string{}, args[:len(args)-2]...), "--level", "cd")
 	if _, err := run(t, "", bad...); err == nil {
 		t.Error("level cd: want an error")
+	}
+}
+
+// A Modernize or Migrate run names its sample instead of settings.
+func TestVerificationRecordSample(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "verification.yaml")
+	args := []string{"verification", "record", "--file", file, "--id", "mig", "--module", "migrate", "--sample", "jenkins-java", "--to", "github-actions",
+		"--level", "ci", "--tested", "pull-request path", "--run", "https://example.com/runs/2", "--date", "2026-12-08"}
+	if out, err := run(t, "", args...); err != nil || !strings.Contains(out, "Migrate: sample jenkins-java → GitHub Actions") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	b, _ := os.ReadFile(file)
+	s := string(b)
+	for _, want := range []string{"module: migrate", "sample: jenkins-java", "ci: github-actions", "fingerprint: "} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q in:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "config:") || strings.Contains(s, "target:") {
+		t.Errorf("a sample run has no settings or target:\n%s", s)
+	}
+	for name, bad := range map[string][]string{
+		"own CI":    {"--to", "jenkins"},
+		"ci-cd":     {"--level", "ci-cd"},
+		"no sample": {"--sample", ""},
+	} {
+		a := append(append([]string{}, args...), bad...)
+		if _, err := run(t, "", a...); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
 	}
 }

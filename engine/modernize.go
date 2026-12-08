@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/magnuscloud/assets-gp-studio/engine/assess"
@@ -390,6 +391,25 @@ func major(ref string) string {
 	return maj
 }
 
+// hijackedTrivyTag: trivy-action tags 0.0.1 to 0.34.2 were force-pushed to
+// malicious commits in March 2026 (CVE-2026-33634); moving tags (master,
+// main, v0) may have pointed there too.
+func hijackedTrivyTag(ref string) bool {
+	var v [3]int
+	parts := strings.SplitN(strings.TrimPrefix(ref, "v"), ".", 3)
+	if len(parts) != 3 {
+		return true
+	}
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil {
+			return true
+		}
+		v[i] = n
+	}
+	return v[0] == 0 && (v[1] < 34 || v[1] == 34 && v[2] <= 2)
+}
+
 // pinActions: GP-PI-04, actions GP Studio pins itself, at the same major
 // version as the workflow uses.
 func (m *modernizer) pinActions() {
@@ -410,6 +430,10 @@ func (m *modernizer) pinActions() {
 				name, ref, ok := strings.Cut(s.Uses, "@")
 				if !ok || shaRefRE.MatchString(ref) || strings.HasPrefix(s.Uses, "./") || strings.HasPrefix(s.Uses, "docker://") {
 					continue
+				}
+				if strings.EqualFold(name, "aquasecurity/trivy-action") && hijackedTrivyTag(ref) && !seen["cve:"+s.Uses] {
+					seen["cve:"+s.Uses] = true
+					m.note("GP-PI-04: %s: trivy-action tags up to 0.34.2 pointed at malicious commits on 19-20 March 2026 (CVE-2026-33634). If this workflow ran then, treat every secret it could read as exposed and rotate it", s.Uses)
 				}
 				pin, known := pins[strings.ToLower(name)]
 				if !known || major(ref) != major(pin.Tag) {
@@ -739,6 +763,9 @@ func (m *modernizer) scanJob() {
 		p := m.c.Tools.Images[k]
 		return p.Image + ":" + p.Tag + "@" + p.Digest
 	}
+	// Checkov warns only, as in a generated pipeline (security.iac_mode
+	// defaults to warn): without a commercial API key it cannot gate by
+	// severity, and its Dockerfile checks fail most images (HEALTHCHECK).
 	all := []scan{
 		{"GP-CS-01", "Secret scan (Gitleaks)", `docker run --rm -v "$PWD:/work:ro" \
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/work \
@@ -749,7 +776,7 @@ func (m *modernizer) scanJob() {
 		{"GP-CS-03", "Dependency scan (Trivy)", `docker run --rm -v "$PWD:/work:ro" ` + img("trivy") + ` \
   fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress /work`},
 		{"GP-CS-04", "IaC and Dockerfile scan (Checkov)", `docker run --rm -v "$PWD:/work:ro" ` + img("checkov") + ` \
-  -d /work --framework terraform,kubernetes,dockerfile,github_actions --skip-download --compact --quiet`},
+  -d /work --framework terraform,kubernetes,dockerfile,github_actions --skip-download --compact --quiet --soft-fail`},
 	}
 	var add []scan
 	for _, s := range all {

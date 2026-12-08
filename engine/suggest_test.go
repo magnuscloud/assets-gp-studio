@@ -1,7 +1,9 @@
 package engine_test
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/magnuscloud/assets-gp-studio/engine"
@@ -58,5 +60,40 @@ func TestSuggestedSettingsGenerate(t *testing.T) {
 				t.Fatalf("suggested settings do not generate: %v\n%v", err, cfg)
 			}
 		})
+	}
+}
+
+// A team Dockerfile stays only when the golden pipeline can build it from a
+// fresh checkout and pass its own gates with it.
+func TestDockerfileProblem(t *testing.T) {
+	ac, err := assess.LoadCatalogue(templates.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, err := assess.LoadTools(templates.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, dockerfile, want string
+	}{
+		{"prebuilt jar", "FROM eclipse-temurin:21-jre\nUSER app\nCOPY target/app.jar /app.jar\n", "target/app.jar"},
+		{"prebuilt dist", "FROM node:22\nCOPY --chown=node dist/ /app/\nUSER node\n", "dist/"},
+		{"root", "FROM node:22\nCOPY . .\nRUN npm ci\nCMD [\"node\", \"server.js\"]\n", "runs as root"},
+		{"root by name", "FROM node:22\nCOPY . .\nUSER root\n", "runs as root"},
+		{"multi-stage", "FROM maven:3 AS build\nCOPY . .\nRUN mvn -B package\nFROM eclipse-temurin:21-jre\nCOPY --from=build /src/target/app.jar /app.jar\nUSER 10001\n", ""},
+		{"built in stage", "FROM node:22\nCOPY . .\nRUN npm ci && \\\n  npm run build\nCOPY dist/ /srv/\nUSER node\n", ""},
+	} {
+		dir := t.TempDir()
+		os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte(tc.dockerfile), 0o644)
+		os.WriteFile(filepath.Join(dir, "Jenkinsfile"), []byte("pipeline { agent any; stages { stage('Build') { steps { sh 'docker build .' } } } }\n"), 0o644)
+		r, err := assess.Assess(dir, ac, ts, assess.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := engine.DockerfileProblem(dir, r.Observed)
+		if (tc.want == "") != (got == "") || !strings.Contains(got, tc.want) {
+			t.Errorf("%s: got %q, want it to mention %q", tc.name, got, tc.want)
+		}
 	}
 }

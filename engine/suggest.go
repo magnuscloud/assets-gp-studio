@@ -62,6 +62,12 @@ func SuggestSettings(dir string, r *assess.Report) (map[string]any, error) {
 		sub(cfg, "registry")["type"] = "oci"
 	}
 
+	// The team's Dockerfile stays only when the new pipeline can build it
+	// and pass its own gates with it; otherwise generate the hardened one.
+	if DockerfileProblem(dir, o) != "" {
+		sub(cfg, "container")["generate_dockerfile"] = true
+	}
+
 	// Deploy target and environments.
 	target := ""
 	switch {
@@ -130,6 +136,98 @@ func mapValues(m map[string]string) []string {
 	var out []string
 	for _, v := range m {
 		out = append(out, v)
+	}
+	return out
+}
+
+// buildOutputRE matches a COPY or ADD source that a build on the host
+// produces: Maven, Gradle, .NET and JavaScript output folders, archives.
+var buildOutputRE = regexp.MustCompile(`^(\./)?(target|build|dist|out|bin|publish)/|\.(jar|war|ear)$`)
+
+// buildRunRE matches a RUN that builds inside the image.
+var buildRunRE = regexp.MustCompile(`\b(mvn|mvnw|gradle|gradlew|npm|pnpm|yarn|go\s+build|dotnet\s+(build|publish)|make)\b`)
+
+// DockerfileProblem says why the repository's own Dockerfile (container
+// path "Dockerfile") cannot stay in a golden-path pipeline, or "" when it
+// can. The image job builds it from a fresh checkout, so it must not copy
+// build output that only a host build makes; and the code scans fail images
+// that run as root (Semgrep, Checkov), so it must end with a non-root USER.
+func DockerfileProblem(dir string, o *assess.Observed) string {
+	if o == nil {
+		return ""
+	}
+	var df *assess.Dockerfile
+	for i := range o.Repo.Dockerfiles {
+		if o.Repo.Dockerfiles[i].Path == "Dockerfile" {
+			df = &o.Repo.Dockerfiles[i]
+		}
+	}
+	if df == nil {
+		return ""
+	}
+	b, err := readUnder(dir, df.Path)
+	if err != nil {
+		return ""
+	}
+	built := false
+	for _, l := range dockerInstructions(string(b)) {
+		f := strings.Fields(l)
+		switch strings.ToUpper(f[0]) {
+		case "FROM":
+			built = false
+		case "RUN":
+			built = built || buildRunRE.MatchString(l)
+		case "COPY", "ADD":
+			if built {
+				continue
+			}
+			var args []string
+			from := false
+			for _, a := range f[1:] {
+				if strings.HasPrefix(a, "--") {
+					from = from || strings.HasPrefix(a, "--from")
+					continue
+				}
+				args = append(args, a)
+			}
+			if from || len(args) < 2 {
+				continue
+			}
+			for _, src := range args[:len(args)-1] {
+				if buildOutputRE.MatchString(src) {
+					return "it copies " + src + ", which only a build outside the image makes, and the new pipeline builds the image from a fresh checkout"
+				}
+			}
+		}
+	}
+	if u := strings.ToLower(strings.SplitN(df.User, ":", 2)[0]); u == "" || u == "root" || u == "0" {
+		return "its image runs as root, which the new pipeline's code scans fail"
+	}
+	return ""
+}
+
+// dockerInstructions splits a Dockerfile into instructions, joining
+// continued lines and dropping comments.
+func dockerInstructions(s string) []string {
+	var out []string
+	cur := ""
+	for _, l := range strings.Split(s, "\n") {
+		t := strings.TrimSpace(l)
+		if cur == "" && (t == "" || strings.HasPrefix(t, "#")) {
+			continue
+		}
+		if strings.HasSuffix(t, "\\") {
+			cur += strings.TrimSuffix(t, "\\") + " "
+			continue
+		}
+		cur += t
+		if strings.TrimSpace(cur) != "" {
+			out = append(out, cur)
+		}
+		cur = ""
+	}
+	if strings.TrimSpace(cur) != "" {
+		out = append(out, cur)
 	}
 	return out
 }

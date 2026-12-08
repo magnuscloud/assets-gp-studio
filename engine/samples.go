@@ -24,7 +24,7 @@ type Sample struct {
 
 // Samples loads every starter sample (samples/<id>.yaml), in catalog order.
 func (c *Catalog) Samples() ([]Sample, error) {
-	runs, err := c.Verifications()
+	runs, err := c.verifications(false) // starter samples show Generate runs only
 	if err != nil {
 		return nil, err
 	}

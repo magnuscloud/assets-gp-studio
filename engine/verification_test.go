@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/magnuscloud/assets-gp-studio/engine/assess"
 	"github.com/magnuscloud/assets-gp-studio/templates"
 )
 
@@ -38,6 +39,19 @@ func TestVerificationFile(t *testing.T) {
 		ids[r.ID] = true
 		if len(r.Fingerprint) != 64 {
 			t.Errorf("%s: fingerprint missing", r.ID)
+		}
+		if r.Module == ModuleModernize || r.Module == ModuleMigrate {
+			to := ""
+			if r.Module == ModuleMigrate {
+				to = r.CI
+			}
+			if ci, err := c.DemoRun(r.Module, r.Sample, to); err != nil || ci != r.CI {
+				t.Errorf("%s: sample %s runs on %q, recorded %q (%v)", r.ID, r.Sample, ci, r.CI, err)
+			}
+			if !r.Current {
+				t.Errorf("%s: %s no longer writes the files that ran for sample %s: run it again on real CI and record it", r.ID, r.Module, r.Sample)
+			}
+			continue
 		}
 		repo, _ := lookup(r.Config, "ci.repository").(string)
 		if repo != "" && !strings.HasPrefix(repo, "example-org/") && !strings.HasPrefix(repo, "e2e/") {
@@ -133,5 +147,216 @@ func TestVerificationStaleAndBadge(t *testing.T) {
 	modernize.Module = "modernize"
 	if b := BadgeFor(cfg, []VerificationStatus{modernize}); b.Level != "" {
 		t.Errorf("a Modernize run must not badge Generate samples: got %+v", b)
+	}
+}
+
+// Every sample existing pipeline gets a Modernize badge and one Migrate
+// badge per other CI system; recorded runs show, and a changed module
+// output marks the run as on an older version.
+func TestDemoBadges(t *testing.T) {
+	c := loadCat(t)
+	runs, err := c.Verifications()
+	if err != nil {
+		t.Fatal(err)
+	}
+	badges, err := c.BadgesForDemos(runs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	demos, err := c.Demos()
+	if err != nil {
+		t.Fatal(err)
+	}
+	verified := 0
+	for _, d := range demos {
+		b, ok := badges[d.ID]
+		if !ok {
+			t.Fatalf("no badges for sample %s", d.ID)
+		}
+		if len(b.Migrate) != len(CISystems)-1 {
+			t.Errorf("%s: %d migrate targets, want %d", d.ID, len(b.Migrate), len(CISystems)-1)
+		}
+		if _, own := b.Migrate[d.CI]; own {
+			t.Errorf("%s: a badge for migrating to its own CI system", d.ID)
+		}
+		for _, x := range append([]Badge{b.Modernize}, mapValuesBadge(b.Migrate)...) {
+			if x.Level != "" {
+				verified++
+				if x.Level != LevelCI {
+					t.Errorf("%s: sample runs are CI only, got %s", d.ID, x.Level)
+				}
+			}
+		}
+	}
+	if verified == 0 {
+		t.Error("no sample existing pipeline carries a badge")
+	}
+
+	var mig *VerificationStatus
+	for i := range runs {
+		if runs[i].Module == ModuleMigrate {
+			mig = &runs[i]
+			break
+		}
+	}
+	if mig == nil {
+		t.Skip("no migrate run recorded")
+	}
+	stale := *mig
+	stale.Fingerprint = strings.Repeat("0", 64)
+	fp, err := c.DemoFingerprint(stale.Module, stale.Sample, stale.CI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale.Current = fp == stale.Fingerprint
+	if b := demoBadge([]VerificationStatus{stale}, ModuleMigrate, stale.Sample, stale.CI); b.Level != LevelCI || b.Current {
+		t.Errorf("changed output: want an older-version badge, got %+v", b)
+	}
+	if b := demoBadge([]VerificationStatus{stale, *mig}, ModuleMigrate, stale.Sample, stale.CI); !b.Current {
+		t.Errorf("a current run should win: got %+v", b)
+	}
+	if b := demoBadge([]VerificationStatus{*mig}, ModuleModernize, mig.Sample, mig.CI); b.Level != "" {
+		t.Errorf("a Migrate run must not badge Modernize: got %+v", b)
+	}
+	// Starter samples never take a sample run's badge.
+	cfg := map[string]any{"ci": map[string]any{"system": mig.CI}, "deploy": map[string]any{"target": "none"}}
+	if b := BadgeFor(cfg, []VerificationStatus{*mig}); b.Level != "" {
+		t.Errorf("a Migrate run must not badge a starter sample: got %+v", b)
+	}
+}
+
+func mapValuesBadge(m map[string]Badge) []Badge {
+	var out []Badge
+	for _, b := range m {
+		out = append(out, b)
+	}
+	return out
+}
+
+// DemoOutput is what the module writes: the same files every time, and
+// Migrate's include its checklist.
+func TestDemoOutput(t *testing.T) {
+	c := loadCat(t)
+	a, err := c.DemoOutput(ModuleMigrate, "jenkins-java", "github-actions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := map[string]bool{}
+	for _, f := range a {
+		paths[f.Path] = true
+	}
+	for _, want := range []string{".github/workflows/gpstudio-ci.yml", MigrationDoc, "Dockerfile"} {
+		if !paths[want] {
+			t.Errorf("migrate jenkins-java: missing %s", want)
+		}
+	}
+	m, err := c.DemoOutput(ModuleModernize, "github-actions-node", "")
+	if err != nil || len(m) == 0 {
+		t.Fatalf("modernize: %v (%d files)", err, len(m))
+	}
+	fresh, err := LoadCatalog(templates.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f1, _ := c.DemoFingerprint(ModuleModernize, "github-actions-node", "")
+	f2, _ := fresh.DemoFingerprint(ModuleModernize, "github-actions-node", "")
+	if f1 != f2 {
+		t.Error("the same sample and templates must give the same fingerprint")
+	}
+	if _, err := c.DemoRun(ModuleMigrate, "jenkins-java", "jenkins"); err == nil {
+		t.Error("migrating to its own CI system: want an error")
+	}
+	if _, err := c.DemoRun(ModuleModernize, "no-such-sample", ""); err == nil {
+		t.Error("unknown sample: want an error")
+	}
+}
+
+// Sample runs carry no settings, name their sample and are CI only.
+func TestVerificationCheckModules(t *testing.T) {
+	base := Verification{ID: "x", Module: ModuleMigrate, Sample: "jenkins-java", CI: "github-actions", Level: LevelCI,
+		TemplateSet: "0.1.0", Date: "2026-12-08", Tested: "t", Runs: []string{"https://example.com/1"}}
+	if err := base.Check(); err != nil {
+		t.Fatal(err)
+	}
+	for name, mut := range map[string]func(v *Verification){
+		"no sample":  func(v *Verification) { v.Sample = "" },
+		"ci-cd":      func(v *Verification) { v.Level = LevelCICD },
+		"config":     func(v *Verification) { v.Config = map[string]any{} },
+		"target":     func(v *Verification) { v.Target = "ecs" },
+		"bad module": func(v *Verification) { v.Module = "assess" },
+		"generate with sample": func(v *Verification) {
+			v.Module = ""
+			v.Target = NoModule
+		},
+	} {
+		v := base
+		mut(&v)
+		if err := v.Check(); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
+	}
+}
+
+// trivy-action tags up to 0.34.2 were hijacked (CVE-2026-33634).
+func TestHijackedTrivyTag(t *testing.T) {
+	for ref, want := range map[string]bool{"0.28.0": true, "v0.34.2": true, "0.34.3": false, "v0.35.0": false, "master": true, "v0": true, "1.0.0": false} {
+		if got := hijackedTrivyTag(ref); got != want {
+			t.Errorf("%s: got %v, want %v", ref, got, want)
+		}
+	}
+}
+
+// The samples' own Dockerfiles cannot pass a golden-path pipeline (prebuilt
+// jar, root user): Migrate generates the hardened one and says why.
+// Modernize adds Checkov warning only, as the golden path does, and pins
+// the hijacked trivy-action tag to a safe release.
+func TestSampleRunFixes(t *testing.T) {
+	c := loadCat(t)
+	dir, err := c.DemoCopy(t.TempDir(), "jenkins-java", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ac, err := assess.LoadCatalogue(templates.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, err := assess.LoadTools(templates.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := assess.Assess(dir, ac, ts, assess.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl, err := c.Migrate(dir, r, ac, ts, "github-actions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lookup(pl.Settings, "container.generate_dockerfile") != true {
+		t.Error("migrate jenkins-java: want the hardened Dockerfile generated")
+	}
+	found := false
+	for _, m := range pl.Manual {
+		found = found || (m.File == "Dockerfile" && strings.Contains(m.Why, "target/app.jar"))
+	}
+	if !found {
+		t.Errorf("migrate jenkins-java: no manual item for the Dockerfile: %+v", pl.Manual)
+	}
+
+	files, err := c.DemoOutput(ModuleModernize, "github-actions-node", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wf string
+	for _, f := range files {
+		if f.Path == ".github/workflows/build.yml" {
+			wf = string(f.Content)
+		}
+	}
+	if !strings.Contains(wf, "--compact --quiet --soft-fail") {
+		t.Error("modernize: the added Checkov scan should warn only")
+	}
+	if !strings.Contains(wf, "aquasecurity/trivy-action@"+c.Tools.Actions["trivy-action"].SHA) {
+		t.Error("modernize: trivy-action should be pinned to the safe release")
 	}
 }

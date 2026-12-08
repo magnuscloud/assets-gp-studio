@@ -13,12 +13,16 @@ const fmtDate = (d: string) => {
  * End-to-end verification badge: whether this kind of pipeline ran green on
  * a real CI system (and cloud), on which template set and when. Hover or
  * focus shows what the run covered, its notes, what it could not cover and
- * links to the passing runs. Shared by every module's samples.
+ * links to the passing runs. Shared by every module's samples: sample says
+ * the badge is a Modernize or Migrate run of a sample existing pipeline.
  */
-export default function VerifyBadge({ badge }: { badge?: Badge }) {
+export default function VerifyBadge({ badge, sample }: { badge?: Badge; sample?: "modernize" | "migrate" }) {
   const run = badge?.run;
   if (!badge?.level || !run) {
-    return <span className="vbadge vb-none" title="This CI system and target have not been run end to end yet">Not yet run</span>;
+    const what = sample === "modernize" ? "This sample's modernized pipeline has not been run on its CI system yet"
+      : sample === "migrate" ? "This sample's pipeline on that CI system has not been run yet"
+      : "This CI system and target have not been run end to end yet";
+    return <span className="vbadge vb-none" title={what}>Not yet run</span>;
   }
   const stale = !badge.current;
   const cls = stale ? "vb-stale" : badge.level === "ci-cd" ? "vb-cicd" : "vb-ci";
@@ -40,7 +44,9 @@ export default function VerifyBadge({ badge }: { badge?: Badge }) {
             {run.runs.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer noopener">{i === 0 ? "CI" : i === 1 && run.level === "ci-cd" ? "CD" : `run ${i + 1}`}</a>).reduce<ReactNode[]>((acc, el, i) => (i ? [...acc, " · ", el] : [el]), [])}
           </span>
         ) : null}
-        <span className="muted small">Verified for this CI system and target; your language and settings may differ from the run's.</span>
+        <span className="muted small">{sample
+          ? `Verified for this sample after ${sample === "modernize" ? "Modernize" : "Migrate"}; your own pipeline may need other changes.`
+          : "Verified for this CI system and target; your language and settings may differ from the run's."}</span>
       </span>
     </span>
   );

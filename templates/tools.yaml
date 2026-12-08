@@ -93,3 +93,8 @@ actions:
   ecr-login:        {repo: aws-actions/amazon-ecr-login, tag: v2.2.0, sha: "7290e214a610b32bc0eef81748948b6d466a8783"}
   docker-login:     {repo: docker/login-action, tag: v3.7.0, sha: "c94ce9fb468520275223c153574b00df6fe4bcc9"}
   app-token:        {repo: actions/create-github-app-token, tag: v3.4.0, sha: "f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc"}
+  # Not used by generated pipelines (they run the Trivy image): Modernize pins
+  # teams' own trivy-action steps to it. Tags 0.0.1 to 0.34.2 were force-pushed
+  # to malicious commits on 2026-03-19 (CVE-2026-33634); v0.35.0 is an
+  # immutable release published after that.
+  trivy-action:     {repo: aquasecurity/trivy-action, tag: v0.35.0, sha: "57a97c7e7821a5776cebc9bb87c984fa69cba8f1"}

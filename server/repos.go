@@ -74,11 +74,18 @@ func (s *Server) demoRepos() ([]engine.Repo, error) {
 	if err != nil {
 		return nil, err
 	}
+	badges, err := s.cat.DemoBadges()
+	if err != nil {
+		return nil, err
+	}
 	var out []engine.Repo
 	for _, d := range demos {
 		r, err := s.demoRepo(d, false)
 		if err != nil {
 			return nil, err
+		}
+		if b, ok := badges[d.ID]; ok {
+			r.Badges = &b
 		}
 		out = append(out, r)
 	}
@@ -120,6 +127,11 @@ func (s *Server) resetDemo(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				writeErr(w, http.StatusInternalServerError, err.Error())
 				return
+			}
+			if badges, err := s.cat.DemoBadges(); err == nil {
+				if b, ok := badges[d.ID]; ok {
+					repo.Badges = &b
+				}
 			}
 			s.refreshSummary(repo.Dir)
 			repo.LastAssess = s.summaries.lookup(s.summaries.load(), repo.Dir)

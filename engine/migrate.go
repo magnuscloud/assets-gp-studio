@@ -209,6 +209,10 @@ func (c *Catalog) Migrate(dir string, r *assess.Report, ac *assess.Catalogue, ts
 		pl.Manual = append(pl.Manual, MigItem{What: x.Ref, File: x.Pos.File, Line: x.Pos.Line,
 			Why: "outside what GP Studio can read (" + x.Why + "): check what it does and whether the new pipeline needs it"})
 	}
+	if why := DockerfileProblem(dir, o); why != "" && !pl.GPStudio {
+		pl.Manual = append(pl.Manual, MigItem{What: "your Dockerfile", File: "Dockerfile", Line: 1,
+			Why: "kept as it is, it fails the new pipeline: " + why + ". The new pipeline comes with a hardened Dockerfile (multi-stage, non-root, pinned base images) in its place: overwrite yours with it (--overwrite-edited, or \"Also overwrite\" in the review), then carry over anything your image still needs"})
+	}
 	for _, iac := range o.Repo.IaC {
 		if iac == "kubernetes" && res.Pipeline.CD != nil {
 			for _, f := range files {

@@ -31,15 +31,17 @@ const (
 // cloud, where the target needs one), whatever the language or registry.
 //
 // Module says which GP Studio module made the pipeline: "generate" (the
-// default) or, later, "modernize" or "migrate", whose runs name the sample
-// existing pipeline they started from in Sample.
+// default), "modernize" or "migrate". Modernize and Migrate runs start from
+// a sample existing pipeline (templates/demos), named in Sample; CI is the
+// CI system the resulting pipeline ran on (for Migrate, the target), and
+// they have no Config: their fingerprint is of what the module writes.
 type Verification struct {
 	ID          string         `yaml:"id" json:"id"`
 	Module      string         `yaml:"module,omitempty" json:"module,omitempty"` // empty: generate
 	Sample      string         `yaml:"sample,omitempty" json:"sample,omitempty"` // modernize/migrate: the sample pipeline's id
 	CI          string         `yaml:"ci" json:"ci"`
 	Cloud       string         `yaml:"cloud,omitempty" json:"cloud,omitempty"`       // empty: any cloud (CI-only pipelines)
-	Target      string         `yaml:"target" json:"target"`                         // deploy target; "none" for CI only
+	Target      string         `yaml:"target,omitempty" json:"target,omitempty"`     // deploy target; "none" for CI only; empty for sample runs
 	Registry    string         `yaml:"registry,omitempty" json:"registry,omitempty"` // CI only: the registry type pushed to
 	Level       string         `yaml:"level" json:"level"`
 	TemplateSet string         `yaml:"template_set" json:"template_set"`
@@ -49,8 +51,8 @@ type Verification struct {
 	Tested      string         `yaml:"tested" json:"tested"`                   // what the run covered, in a phrase
 	Notes       []string       `yaml:"notes,omitempty" json:"notes,omitempty"`
 	Gaps        []string       `yaml:"gaps,omitempty" json:"gaps,omitempty"` // parts of the pipeline the run could not cover
-	Fingerprint string         `yaml:"fingerprint" json:"-"`                 // OutputFingerprint of Config on the tested template set
-	Config      map[string]any `yaml:"config" json:"-"`                      // the run's settings, with fake names
+	Fingerprint string         `yaml:"fingerprint" json:"-"`                 // OutputFingerprint of what was run, on the tested template set
+	Config      map[string]any `yaml:"config,omitempty" json:"-"`            // the run's settings, with fake names (generate only)
 }
 
 // VerificationStatus is a run plus whether it still holds for this template set.
@@ -100,19 +102,31 @@ func (c *Catalog) LoadVerifications() ([]Verification, error) {
 // current templates: a run is current while the files its settings generate
 // today match, line for line, the files that were tested.
 func (c *Catalog) Verifications() ([]VerificationStatus, error) {
+	return c.verifications(true)
+}
+
+// verifications checks the recorded runs; withDemos false leaves out the
+// Modernize and Migrate runs, which need the Assess readers registered
+// (front ends import engine/assess/readers) and run the module per sample.
+func (c *Catalog) verifications(withDemos bool) ([]VerificationStatus, error) {
 	runs, err := c.LoadVerifications()
 	if err != nil {
 		return nil, err
 	}
 	out := make([]VerificationStatus, 0, len(runs))
 	for _, v := range runs {
-		if v.Module != "" && v.Module != ModuleGenerate {
-			// Modernize and Migrate runs have no settings to regenerate yet;
-			// their staleness check comes with their badges.
-			out = append(out, VerificationStatus{Verification: v, Current: true})
+		demo := v.Module == ModuleModernize || v.Module == ModuleMigrate
+		if demo && !withDemos {
 			continue
 		}
-		fp, err := c.Fingerprint(v.Config)
+		var fp string
+		if demo {
+			// Run the module on the shipped sample again: the run holds while
+			// it would still write the files that were tested.
+			fp, err = c.DemoFingerprint(v.Module, v.Sample, v.CI)
+		} else {
+			fp, err = c.Fingerprint(v.Config)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %s: %w", VerificationFile, v.ID, err)
 		}
@@ -204,6 +218,23 @@ func (v *Verification) Check() error {
 		return fmt.Errorf("%s: template_set, date and tested are required", v.ID)
 	case len(v.Runs) == 0 && v.Where == "":
 		return fmt.Errorf("%s: give a link to the passing run, or say where it ran", v.ID)
+	}
+	switch v.Module {
+	case "", ModuleGenerate:
+		if v.Sample != "" {
+			return fmt.Errorf("%s: sample is only for %s and %s runs", v.ID, ModuleModernize, ModuleMigrate)
+		}
+	case ModuleModernize, ModuleMigrate:
+		switch {
+		case v.Sample == "" || v.CI == "":
+			return fmt.Errorf("%s: a %s run names its sample and CI system", v.ID, v.Module)
+		case v.Config != nil || v.Target != "":
+			return fmt.Errorf("%s: a %s run has no settings or deploy target", v.ID, v.Module)
+		case v.Level != LevelCI:
+			return fmt.Errorf("%s: sample pipelines deploy to fake places: only level %q can be recorded", v.ID, LevelCI)
+		}
+	default:
+		return fmt.Errorf("%s: module must be %s, %s or %s", v.ID, ModuleGenerate, ModuleModernize, ModuleMigrate)
 	}
 	return nil
 }

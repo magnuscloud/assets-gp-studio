@@ -5,7 +5,9 @@
 # config is the run's settings with fake names; fingerprint hashes the files
 # they generated (versions left out), so a later template change that alters
 # those files shows "verified on an older version" until the run is repeated.
-# module: generate (default); modernize and migrate runs will name their sample.
+# module: generate (default), or modernize / migrate: those runs start from a
+# sample existing pipeline (sample), ci is where the result ran, and the
+# fingerprint is of what the module writes for that sample.
 pipelines:
   - id: github-actions-ci
     ci: github-actions
@@ -455,3 +457,99 @@ pipelines:
         secrets_scan: true
         semgrep_config: p/default
         sign: true
+  - id: modernize-github-actions-node
+    module: modernize
+    sample: github-actions-node
+    ci: github-actions
+    level: ci
+    template_set: 0.41.3
+    date: "2026-12-08"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47964701519
+    tested: "Modernized workflow on a pull request: pinned actions, npm build and tests, image built and gated by the pinned Trivy action, the added Gitleaks and Checkov job"
+    notes:
+      - "The sample's Dockerfile got the fixes Modernize lists for a person (digest pin, non-root user) and a current base image: node:20 has 76 critical CVEs, which the modernized Trivy gate failed"
+      - Sample app code in place of the sample's stub
+    gaps:
+      - The sample's CodeQL and Snyk steps (need GitHub Advanced Security and a Snyk token)
+      - Push and ECS deploy on main (the sample's registry and cluster are fake)
+    fingerprint: c5775c1ca1e53fdbdb84dcee52515b569f5ea201df7d4a51b278077902b35c82
+  - id: modernize-jenkins-java
+    module: modernize
+    sample: jenkins-java
+    ci: jenkins
+    level: ci
+    template_set: 0.41.3
+    date: "2026-12-08"
+    where: Jenkins LTS in Docker (multibranch job), branch e2e-modernize-jenkins-java of magnuscloud/gpstudio-e2e-ci
+    tested: "Modernized Jenkinsfile on a branch build: shared library loaded, maven image pinned by digest, OpenID Connect id-token credential bound, Maven build and tests"
+    notes:
+      - A stub of the sample's shared library (shared-pipeline@v3) was set up in Jenkins
+      - Sample app code in place of the sample's stub
+    gaps:
+      - The sample's OWASP Dependency-Check step (needs the plugin and an NVD feed)
+      - AWS login with the id token, image push and kubectl deploys on main (fake registry and clusters)
+    fingerprint: 007732818904378bfd0bc80a686eb027bfa6bbd15017a408a545634f81d667cf
+  - id: migrate-jenkins-java-to-github-actions
+    module: migrate
+    sample: jenkins-java
+    ci: github-actions
+    level: ci
+    template_set: 0.41.3
+    date: "2026-12-08"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47963941828
+    tested: "Migrated pipeline on a pull request: Java build and tests, Gitleaks, Semgrep, Trivy and Checkov gates, hardened image built, scanned and its SBOM made"
+    notes:
+      - Applied with --overwrite-edited, as the migration checklist says, so the hardened Dockerfile replaced the sample's
+      - Sample app code in place of the sample's stub
+    gaps:
+      - Push, deploy, signing and release on main (need the AWS account)
+    fingerprint: 395c11bbaff8ea48a495126a4f22a31e0303e6b20b8c114a84aceb22e42e7fc1
+  - id: migrate-gitlab-ci-java-to-github-actions
+    module: migrate
+    sample: gitlab-ci-java
+    ci: github-actions
+    level: ci
+    template_set: 0.41.3
+    date: "2026-12-08"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47963947247
+    tested: "Migrated pipeline on a pull request: Java build and tests, Gitleaks, Semgrep, Trivy and Checkov gates, hardened image built, scanned and its SBOM made"
+    notes:
+      - Applied with --overwrite-edited, as the migration checklist says, so the hardened Dockerfile replaced the sample's
+      - Sample app code in place of the sample's stub
+    gaps:
+      - Push, deploy, signing and release on main (need the AWS account)
+    fingerprint: 3e6fa7c794ce2186122df29019ceecd44eda2fb17fd2bcf56bda250bdcb109b3
+  - id: migrate-azure-devops-java-to-github-actions
+    module: migrate
+    sample: azure-devops-java
+    ci: github-actions
+    level: ci
+    template_set: 0.41.3
+    date: "2026-12-08"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47963950302
+    tested: "Migrated pipeline on a pull request: Java build and tests, Gitleaks, Semgrep, Trivy and Checkov gates, hardened image built, scanned and its SBOM made"
+    notes:
+      - Applied with --overwrite-edited, as the migration checklist says, so the hardened Dockerfile replaced the sample's
+      - Sample app code in place of the sample's stub
+    gaps:
+      - Push, deploy, signing and release on main (need the AWS account)
+    fingerprint: 401499a7867a4286de9884656e5906e19841e9b2299837e2f566d096b784a00a
+  - id: migrate-github-actions-node-to-jenkins
+    module: migrate
+    sample: github-actions-node
+    ci: jenkins
+    level: ci
+    template_set: 0.41.3
+    date: "2026-12-08"
+    where: Jenkins LTS in Docker (multibranch job), branch e2e-migrate-github-actions-node-to-jenkins of magnuscloud/gpstudio-e2e-ci
+    tested: "Migrated Jenkinsfile on a branch build: Node.js build and tests, Gitleaks, Semgrep, Trivy and Checkov gates, hardened image built, scanned and its SBOM made"
+    notes:
+      - Applied with --overwrite-edited, as the migration checklist says, so the hardened Dockerfile replaced the sample's
+      - Sample app code in place of the sample's stub
+    gaps:
+      - Push, deploy, signing and release on main (need the AWS account)
+    fingerprint: 7d3032d2ec86a61cd7e81a267f96443269e7612be7ca3178d3e52e9a97b77a2c
