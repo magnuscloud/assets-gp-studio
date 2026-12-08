@@ -610,3 +610,62 @@ pipelines:
     gaps:
       - Push, deploy, signing and release on main (need the AWS account)
     fingerprint: 7d3032d2ec86a61cd7e81a267f96443269e7612be7ca3178d3e52e9a97b77a2c
+  - id: azure-devops-ci
+    ci: azure-devops
+    target: none
+    registry: oci
+    level: ci
+    template_set: 0.41.5
+    date: "2026-12-08"
+    where: Azure DevOps Microsoft-hosted agents (ubuntu-24.04), private throwaway project
+    tested: Node.js image built, tested, scanned, pushed to an OCI registry and signed; signature and SBOM attestation verified, image smoke-tested
+    notes:
+      - Signed with a local cosign key, not a KMS key
+      - "Registry: registry:2 on the agent (localhost:5000), no robot account login"
+    gaps:
+      - AWS service connection (OIDC) and KMS signing
+      - Robot-account registry login
+    fingerprint: 3556e41ae279c5aa535103e5d8ead2a94394cdbcbc5342ddb394b0356ef79ec3
+    config:
+      ci:
+        default_branch: main
+        renovate: true
+        repository: example-org/e2e-app
+        system: azure-devops
+        vm_image: ubuntu-24.04
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        target: none
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        host: registry.example.com
+        repository: e2e/e2e-app
+        type: oci
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
