@@ -1,22 +1,22 @@
 {
   "config_sha256": "ed332157716a0f82c33721b6f0929a59c0523cbe0a88afd13961277c8d223596",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "6ba64068b1ced7fc205f934539239a8c5f543956ed80dbf5a099a7139188a3ac",
-    ".gpstudio/NEXT_STEPS.md": "d3f0732f02888c86dcb33da6e5a9889c468b3808710b382a2672dcccf54d2790",
-    ".gpstudio/architecture.md": "f0de324af772a50df5d26128e6c291119b470947d2d5a15f61ba74db5fd29d07",
-    ".gpstudio/aws-permissions.md": "e7275f70533ef089904d9aa1bc7d119f1410727d6f9a33bec72d1171570e337d",
+    ".gitlab/gpstudio-ci.yml": "ce339eaf66f4180a01cf8ce83b7b830e6261e23b266f1bfd5a0ea73c9998fd17",
+    ".gpstudio/NEXT_STEPS.md": "29edd981f2967d0847c96a08b32eb0092764c05c9751fdd28586b4a7890c8b3f",
+    ".gpstudio/architecture.md": "daa67c1ae964a139bebfed7949733dd019bae0793c4e8c4fbd6e48a1446c5009",
+    ".gpstudio/aws-permissions.md": "eccf8f355c31a883602456351548ecda4fe00eb429f4c5cd25f62755732adfd4",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/site-deploy.sh": "389864260ecfaee74cfee4b617e0c3f9f1059b4d0cc6dafc0c8951baf1280f62",
-    ".gpstudio/deploy/smoke-test.sh": "14563aa0061cb9663e20ee1129505adac82b33f0bf5f009cd11548bdb5f11ed5",
-    ".gpstudio/policy.yaml": "3930be857e0f1ef94d1292e2c65d346b58df0db1ea5c3300536570ba680acec4"
+    ".gpstudio/deploy/site-deploy.sh": "85aef123a365786566bd086cf300f9e5d52b5a05a0fe04b9a7b14111173a988e",
+    ".gpstudio/deploy/smoke-test.sh": "1951b6f8be9bad69de87987fa4fae80748ed660e2225bb9a0bcbbef4d617843b",
+    ".gpstudio/policy.yaml": "aba901bdb2f739c0914740faa86539061963ef56e90e32031fdbbdd703ecd91b"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "gitlab-ci@0.9.0",
+    "ci": "gitlab-ci@0.9.1",
     "cloud": "aws@0.12.2",
     "deploy": "static-site@0.1.0",
     "language": "node-pnpm@0.3.1",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.41.3"
+  "template_set": "0.41.4"
 }

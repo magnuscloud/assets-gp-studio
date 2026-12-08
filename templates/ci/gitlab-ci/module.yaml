@@ -1,6 +1,6 @@
 id: gitlab-ci
 kind: ci
-version: 0.9.0
+version: 0.9.1
 title: GitLab CI
 files:
   # Renovate for base images, CI images and dependencies; the team's file.
@@ -28,6 +28,12 @@ runner_images:
   docker: docker-cli
   dind: docker-dind
   aws: awscli
+# Tool caches (Trivy's database) live in this job's own temporary folder,
+# which the runner keeps next to the checkout (<project dir>.tmp, where it
+# also writes file-type variables): never the shared /tmp of a shell or
+# self-hosted runner, outside the scanned workspace, and inside the builds
+# volume that the Docker-in-Docker service mounts too.
+temp_dir: "${CI_PROJECT_DIR}.tmp"
 build_image: true
 # Kubernetes (GitOps) deploys push deploy branches with the CI system's own
 # credential; locking and the sync wait stay GitHub-only.

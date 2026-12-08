@@ -1134,3 +1134,50 @@ func TestProjectStatus(t *testing.T) {
 		t.Fatalf("after edits: edited %v missing %v", p.Edited, p.Missing)
 	}
 }
+
+// TestTrivyCachePerJob checks that the Trivy database cache sits in a folder
+// owned by the one job on every CI system: never the agent's shared /tmp,
+// where concurrent jobs of other projects could collide or plant a database.
+func TestTrivyCachePerJob(t *testing.T) {
+	want := map[string]string{
+		".github/workflows/": `"${RUNNER_TEMP:-/tmp}/trivy-cache`, // RUNNER_TEMP is per job
+		".gitlab/":           `"${CI_PROJECT_DIR}.tmp/trivy-cache`,
+		".azure-pipelines/":  `"${AGENT_TEMPDIRECTORY}/trivy-cache`,
+		".jenkins/":          `"${WORKSPACE_TMP}/trivy-cache`,
+	}
+	cases, err := os.ReadDir(casesDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, cs := range cases {
+		if !cs.IsDir() {
+			continue
+		}
+		cfg, err := os.ReadFile(filepath.Join(casesDir, cs.Name(), "config.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range generate(t, string(cfg)).Files {
+			for prefix, path := range want {
+				if !strings.HasPrefix(f.Path, prefix) {
+					continue
+				}
+				for _, line := range strings.Split(string(f.Content), "\n") {
+					if !strings.Contains(line, "trivy-cache") {
+						continue
+					}
+					seen[prefix] = true
+					if !strings.Contains(line, path) {
+						t.Errorf("%s %s: Trivy cache outside the job's own folder (want %s):\n%s", cs.Name(), f.Path, path, line)
+					}
+				}
+			}
+		}
+	}
+	for prefix := range want {
+		if !seen[prefix] {
+			t.Errorf("no case renders a Trivy cache for %s", prefix)
+		}
+	}
+}
