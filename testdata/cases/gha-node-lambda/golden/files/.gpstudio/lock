@@ -1,15 +1,15 @@
 {
   "config_sha256": "a8d609065a093cae2d61396c3288c04e2736ecd48b4100dd281352b56d096534",
   "files": {
-    ".github/workflows/gpstudio-cd.yml": "a4638c8dad95229852ae8bba3bd1a36d6c3d25b4d7be20be6e4639207b22726e",
-    ".github/workflows/gpstudio-ci.yml": "0c93cd87f8dd0eb2d5c6208cdc3029c788c4fe2b5955af2f8c13388f391892e3",
-    ".gpstudio/NEXT_STEPS.md": "c44b6747ef91ca276422931dcafc85f0aa3d0c274f2d43a89e52fafb860fb40a",
-    ".gpstudio/architecture.md": "f3e50ef676dece1354b287b36ce4a5ea6dc0ade01e00783c0d0e82d943371339",
-    ".gpstudio/aws-permissions.md": "6892f9de964588dd43840cbb9e904d02cf3da958b587621aa828f65031097c57",
+    ".github/workflows/gpstudio-cd.yml": "e2a205675bdcc4048b5a7199ef734bc3693a80be63c3444f3736b77cfeb6f647",
+    ".github/workflows/gpstudio-ci.yml": "c95e4c939277845a7e74a77a89082d5677cdc41d65e9bb27cd86c47d7ebb461c",
+    ".gpstudio/NEXT_STEPS.md": "a2e134543212303e1ed6b5ceb27abd08ef9c521b2f280ae12a260fcb9d0c6485",
+    ".gpstudio/architecture.md": "37777b3e45ca3d24a14ac1adab0d18b9e7735f1231e16ad1feb0f4819523bbf5",
+    ".gpstudio/aws-permissions.md": "c81bb8c285f23336ecd9b7b23dff07da2f59ef4ed60feedfe52f78ef9dd0891a",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/lambda-deploy.sh": "dd42cc49d8ea54f991ad7dcea6ca6d6d0e18f7b42a75b051f8edd4e85976d877",
-    ".gpstudio/deploy/smoke-test.sh": "dbeacb0102e80cf097f861ee2e0dbd4ab055edcba6515745e413f33d1865d8b6",
-    ".gpstudio/policy.yaml": "ef45e858fe8b1dcebcc202a451b0afdbdacbd558912a86520c6d6657c33f4f34"
+    ".gpstudio/deploy/lambda-deploy.sh": "28eaa0397a24dd007891ce6f04573a1db4f19cdc79e3ff30a577c23802d765fe",
+    ".gpstudio/deploy/smoke-test.sh": "37f0975748930c0a79705000e1f72a8f41327c65ce55e195066a1c046e8b8651",
+    ".gpstudio/policy.yaml": "383e9879322fad81307a77e425a7d048a536b013c757e6b08b413a0ec9678bf3"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "node@0.4.1",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.41.6"
+  "template_set": "0.41.7"
 }

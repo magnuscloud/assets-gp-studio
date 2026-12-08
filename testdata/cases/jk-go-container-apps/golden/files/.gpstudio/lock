@@ -1,23 +1,23 @@
 {
   "config_sha256": "d2476c4fe59610c3e59987c3525ce0ea76d1dd2c6b2933d960b1977a69f67b42",
   "files": {
-    ".gpstudio/NEXT_STEPS.md": "f6c4501cab4922883462aaedd49f9bef3d8fdd5f56fb5865ceb7e17ba940dc5c",
-    ".gpstudio/architecture.md": "77b0f42f8d4f98452cc83195cd055178339bf032ef13e223e55598a666d6020c",
-    ".gpstudio/azure-permissions.md": "d2a34a320a34a6ac22dfb1b9a43b3be6539f3b8a5d346ec9a05e8968a1d3a237",
+    ".gpstudio/NEXT_STEPS.md": "106aef03028b8b3fddd38b3f15dcf6ec97ce193f359b341e556451773d2f24c9",
+    ".gpstudio/architecture.md": "56ba7c07e552c68e9d5787be2a9238773d30f05902c3bc3c292ad4cd0d290084",
+    ".gpstudio/azure-permissions.md": "4f0742786668d4b0ce8161ba719a2e797aa88ca37d7fd6cd40cf30d6b07b97bb",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/containerapp-deploy.sh": "7fc05769c4b03d727ce40643d844759701074a84c3f7c1be5e52b956de709e07",
-    ".gpstudio/deploy/smoke-test.sh": "e0aefd153a031097fecd44b31f6f80c7f59f01fe59873c3e5f58e49e331ae55b",
-    ".gpstudio/policy.yaml": "f68f55a77598161f5fb9844c07ab9fd702f984a7739d54d5c8c691f3dca1a513",
-    ".jenkins/gpstudio.Jenkinsfile": "43232c33ea98e24b09ad9af864aee2f2f1a23b616d257795cdcfb25caf70434b",
-    "Dockerfile": "1e5784e457e2bf7255523b26ba0937383f4fa6444e578cda1abc1b1c40f27023"
+    ".gpstudio/deploy/containerapp-deploy.sh": "a6bd8f78510d7a5376206a8aa74dcf8caa7511966689cf0706237f21bcdae945",
+    ".gpstudio/deploy/smoke-test.sh": "a99e17054c9ba851ed4f63f3142241a3a441aa9b654cef203cdfc4ff49b58aac",
+    ".gpstudio/policy.yaml": "583e27db8d417a65fa89ba733f528b44f69e70d483a815c45ee95839222583d6",
+    ".jenkins/gpstudio.Jenkinsfile": "65e816156c4ff892c9896672196db1979efa10195aa1f4fd2b93963297cfec39",
+    "Dockerfile": "aabfb6945b0342b82b3c48a9d9ae2f21bdb4e2ab8ea91b2962fbb609b3f805ae"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "jenkins@0.9.1",
-    "cloud": "azure@0.1.2",
-    "deploy": "container-apps@0.1.1",
+    "cloud": "azure@0.1.3",
+    "deploy": "container-apps@0.1.2",
     "language": "go@0.3.1",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.41.6"
+  "template_set": "0.41.7"
 }

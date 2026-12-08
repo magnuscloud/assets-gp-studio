@@ -61,6 +61,34 @@ The tenant is left blank in the settings: set the repository variable
 [[- end ]]
 
 ## Federated credentials
+[[- if $az ]]
+
+Azure DevOps sets the issuer and subject of each service connection. New
+workload identity federation connections use the Microsoft Entra issuer
+`https://login.microsoftonline.com/[[ or .Cloud.tenant_id "<TENANT_ID>" ]]/v2.0` and an opaque subject
+(`/eid1/c/pub/t/<…>/a/<…>/sc/<organization ID>/<service connection ID>`); the
+older issuer, `https://vstoken.dev.azure.com/<organization ID>` with subjects
+`sc://<organization>/<project>/<connection>`, is retired. So create each
+service connection first (Azure Resource Manager, workload identity
+federation, created manually, with the managed identity's client ID and the
+tenant), then copy its **Issuer** and **Subject identifier** into the
+identity's federated credential, audience `[[ .OIDC.Audience ]]`.
+
+| Managed identity | Service connection | Used by |
+|---|---|---|
+[[- range .P.Identities ]]
+| `[[ .Name ]]` | `[[ pathBase .Subject ]]` | [[ .UsedBy ]] |
+[[- end ]]
+
+For example, with the Azure CLI:
+
+```sh
+az identity federated-credential create --resource-group <RESOURCE_GROUP> \
+  --identity-name <IDENTITY> --name [[ .P.CI.ID ]]-[[ .P.Project ]] \
+  --issuer '<ISSUER OF THE CONNECTION>' --audiences [[ .OIDC.Audience ]] \
+  --subject '<SUBJECT IDENTIFIER OF THE CONNECTION>'
+```
+[[- else ]]
 
 Issuer `[[ .OIDC.Issuer ]]`, audience `[[ .OIDC.Audience ]]`. Each subject must match
 exactly; Entra allows no wildcards[[ if .RepoBlank ]] (fill in `[[ .RepoPlaceholder ]]`)[[ end ]].[[ if eq .OIDC.Issuer "https://token.actions.githubusercontent.com" ]][[ if index .CI "repository_ids" ]]
@@ -86,6 +114,7 @@ az identity federated-credential create --resource-group <RESOURCE_GROUP> \
   --issuer [[ .OIDC.Issuer ]] --audiences [[ .OIDC.Audience ]] \
   --subject '<SUBJECT FROM THE TABLE>'
 ```
+[[- end ]]
 
 ## Role assignments
 
