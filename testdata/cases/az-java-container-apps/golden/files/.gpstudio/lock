@@ -1,23 +1,23 @@
 {
   "config_sha256": "d9f77b620daf169b9b7a29c0c52cc3e58578bac098e4e3e8b67ac4b42d4c88ab",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "3cfb876cc8c444b7e1663dc6fcbc65df42b679dc965ec9afe8db93b85fce198c",
-    ".gpstudio/NEXT_STEPS.md": "b1487e8eb3139293be582493ca1dd59870c17f07e04a9b976b8ccbeab0054444",
-    ".gpstudio/architecture.md": "93ccc00f4bbdcbb5bf1ce356bf04de348adeca99872a67d2217c612ca88771c2",
-    ".gpstudio/azure-permissions.md": "2366cf4e7ba55f66aeda7a58af99db0263289b89eb188409a7e19f5b997ecd3a",
+    ".azure-pipelines/gpstudio-ci.yml": "477a612c807e7d4216c234264d3c2774a1e3933cf960498421edbb28162c0fcf",
+    ".gpstudio/NEXT_STEPS.md": "1e0d9bf48b9534df77d4629997a2fa1739e26fc8e0334f8d6dc5e2f675ae97ea",
+    ".gpstudio/architecture.md": "684bab0bdce9929b4f6be92b1ded8a85d0bb43a9446e213500badbb91c959903",
+    ".gpstudio/azure-permissions.md": "e7f4719fda6e514f7e45a3ba7af04da0890d8f56496bbd6123bd98d25f865355",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/containerapp-deploy.sh": "239172dce5002e8c88b21345a8f6b4bf57629e0f742740151a437b63ab333949",
-    ".gpstudio/deploy/smoke-test.sh": "bd40108aec3bf103928a0a6f7c05cf87cbba2bf3a437326c0d287fc3b7625c02",
-    ".gpstudio/policy.yaml": "491afca7f3848cfb0bde8d3fab07220570923acf47d3cbb45a013dabd10ef476",
-    "Dockerfile": "a1cd3abb4d7237979ca56db66bea16f33ed955b90daebc5c2be0925b6d584047"
+    ".gpstudio/deploy/containerapp-deploy.sh": "ac74c4b1a976824e1ca0f4b502ff12274eab7c20fb444f62edad2a491732bff4",
+    ".gpstudio/deploy/smoke-test.sh": "a2d4e8e334302e95426ec603d7449f4d3557a6280ebcd96b457b791752db9370",
+    ".gpstudio/policy.yaml": "7505656d9ea8d4075e4c0f25a9e19548a479a481408644c8a0acdb176d5ab85a",
+    "Dockerfile": "c672b6d3bea61c15a35d10f84bf9c7cf1c0223ae3f54fa0d87148f12b587593e"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "azure-devops@0.9.1",
-    "cloud": "azure@0.1.1",
-    "deploy": "container-apps@0.1.0",
+    "cloud": "azure@0.1.2",
+    "deploy": "container-apps@0.1.1",
     "language": "java-maven@0.3.1",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.41.5"
+  "template_set": "0.41.6"
 }

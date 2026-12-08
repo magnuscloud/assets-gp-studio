@@ -863,6 +863,11 @@ func (c *Catalog) planDeploy(p *Pipeline, cfg map[string]any, sel Selection, pub
 				"Website Contributor on the " + e.title + " " + kind + " only (scope: the app's resource ID), to deploy to its " + cd.Slot + " slot and swap it into production",
 				"Storage Blob Data Reader on the container " + container + " of " + cd.accountText() + " only",
 			}
+			if sel.Deploy.ID == "functions" {
+				// Verified on Azure: az functionapp reads the app's plan first
+				// (Microsoft.Web/serverfarms/read) and fails without it.
+				perms = append(perms, "Reader on the "+e.title+" Function App's plan only (scope: the plan's resource ID): the Azure CLI reads the plan before it deploys")
+			}
 		} else if sel.Deploy.ID == "cloud-run" {
 			repo := strings.SplitN(p.CandidateRepository, "/", 2)[0]
 			if verify {

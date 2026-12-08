@@ -1,4 +1,4 @@
-GP Studio architecture: orders-func                                        template set 0.41.5
+GP Studio architecture: orders-func                                        template set 0.41.6
 ────────────────────────────────────────────────────────────────────────────
 CI   GitHub Actions · Python (uv) · python 3.13
      runs on: pull requests and pushes to main; publishes only from main
@@ -86,13 +86,13 @@ Identities
      can:   Storage Blob Data Contributor on the containers candidate and release of examplepackages only; Key Vault Crypto User on the key gpstudio-cosign in example-signing-kv only
    deploy-dev (Azure managed identity (DEV)), used by: deploy-dev
      trust: OIDC: example-org/orders-func, GitHub environment dev only
-     can:   Website Contributor on the DEV Function App only (scope: the app's resource ID), to deploy to its staging slot and swap it into production; Storage Blob Data Reader on the container candidate (candidate) of examplepackages only
+     can:   Website Contributor on the DEV Function App only (scope: the app's resource ID), to deploy to its staging slot and swap it into production; Storage Blob Data Reader on the container candidate (candidate) of examplepackages only; Reader on the DEV Function App's plan only (scope: the plan's resource ID): the Azure CLI reads the plan before it deploys
    deploy-int (Azure managed identity (INT)), used by: deploy-int
      trust: OIDC: example-org/orders-func, GitHub environment int only
-     can:   Website Contributor on the INT Function App only (scope: the app's resource ID), to deploy to its staging slot and swap it into production; Storage Blob Data Reader on the container release (release, to verify the signature) of examplepackages only
+     can:   Website Contributor on the INT Function App only (scope: the app's resource ID), to deploy to its staging slot and swap it into production; Storage Blob Data Reader on the container release (release, to verify the signature) of examplepackages only; Reader on the INT Function App's plan only (scope: the plan's resource ID): the Azure CLI reads the plan before it deploys
    deploy-prod (Azure managed identity (PROD)), used by: deploy-prod
      trust: OIDC: example-org/orders-func, GitHub environment prod only
-     can:   Website Contributor on the PROD Function App only (scope: the app's resource ID), to deploy to its staging slot and swap it into production; Storage Blob Data Reader on the container release (release, to verify the signature) of examplepackages only
+     can:   Website Contributor on the PROD Function App only (scope: the app's resource ID), to deploy to its staging slot and swap it into production; Storage Blob Data Reader on the container release (release, to verify the signature) of examplepackages only; Reader on the PROD Function App's plan only (scope: the plan's resource ID): the Azure CLI reads the plan before it deploys
 
 CI variables to set (not secrets)
    GPSTUDIO_AZURE_CI_CLIENT_ID

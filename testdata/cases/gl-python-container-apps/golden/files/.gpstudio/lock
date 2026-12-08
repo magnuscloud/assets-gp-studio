@@ -1,23 +1,23 @@
 {
   "config_sha256": "3902ee112583dc52b4bc41ccbd182b36bffb281e03b379076e80494b5dd7c2f3",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "0ea28b0bc27ac327076b89534ef4e51ab6cbac41409474188a97ddc35e0ca82b",
-    ".gpstudio/NEXT_STEPS.md": "c3982a44bb09f618c9e4eda925eff3984d442a33629452913222fb1aa2089335",
-    ".gpstudio/architecture.md": "cbe0a6001e2b2fb950db49d5aa5710e0f84167fc4b7a6277f89dbd71721693c6",
-    ".gpstudio/azure-permissions.md": "d79d21e0f4af17f45611dd1d2d298c1b2471fb782954f31c1c67b69ab5e6be5d",
+    ".gitlab/gpstudio-ci.yml": "1b305b559d900c96ada02e83940fbabd92ee1e7ea6c111bf6ae114f43860e373",
+    ".gpstudio/NEXT_STEPS.md": "819b7c6dcb3d3255082abfcc879183aa9f26e2a2456917800484ca822c240489",
+    ".gpstudio/architecture.md": "f088f1ebebc3121eb570fdb0e5c6aafc17222cc10661b1ee3b4e8e2261f249f0",
+    ".gpstudio/azure-permissions.md": "ebb57f0db38ce0aabdd3332ddd5bd600adaea50d630f2444bbec9232be6151d0",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/containerapp-deploy.sh": "c04071c3b4eb24936977a7c7098cc5991b3bca43d51789137114fc18376711b8",
-    ".gpstudio/deploy/smoke-test.sh": "e0817492f64db428aef328916a0e42047f7424b13f6b74d3d515a11043af7ef8",
-    ".gpstudio/policy.yaml": "b5a3e73447236d19aead5845e6616738dacbc3f65ef6d8321dec83952f4153ff",
-    "Dockerfile": "5e7ec86bdbf1227d1fe4c8bc92af4878742573100706323933aa04fec6761fc4"
+    ".gpstudio/deploy/containerapp-deploy.sh": "8e79b64fa76e0055431e134e03cf735a61bf1dc4c030bf97dac40fe6aabeba00",
+    ".gpstudio/deploy/smoke-test.sh": "909abafafa393402ef1aba03abb57170ccc66fe7b316c1440c87c9359cb78b8e",
+    ".gpstudio/policy.yaml": "d36347bcd98f876ef5d45c7c2a35b944ff97bc8ff97b261d4447e0ba19bb8754",
+    "Dockerfile": "0e4adf088ede2cbdd5c5f4df43da2a157404b898ccc7b2fb6bcfee7e8353d961"
   },
   "generator": "GP Studio",
   "modules": {
     "ci": "gitlab-ci@0.9.2",
-    "cloud": "azure@0.1.1",
-    "deploy": "container-apps@0.1.0",
+    "cloud": "azure@0.1.2",
+    "deploy": "container-apps@0.1.1",
     "language": "python-uv@0.3.1",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.41.5"
+  "template_set": "0.41.6"
 }

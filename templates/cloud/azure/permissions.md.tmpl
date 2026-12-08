@@ -166,7 +166,8 @@ candidates after 30 days; keep releases as long as you may roll back to them.
 ## Function Apps
 
 Each environment's Function App exists already, made by your IaC, on a plan
-that has deployment slots (Premium or Dedicated; not Flex Consumption), with:
+that has deployment slots (Consumption on Windows, which allows one slot,
+Premium or Dedicated; not Flex Consumption), with:
 
 - The slot `[[ .P.CD.Slot ]]`. Each deploy zip-deploys to it, then swaps it into
   production; the swap warms the slot up first. Mark settings that must not
@@ -177,8 +178,9 @@ that has deployment slots (Premium or Dedicated; not Flex Consumption), with:
 
 Give each deploy identity **Website Contributor** on its one Function App
 (scope: the app's resource ID, which covers its slots), not on the resource
-group or subscription. Tell the IaC to ignore the deployed package, or its
-next run may redeploy an old one.
+group or subscription, and **Reader** on the app's plan: `az functionapp`
+reads the plan before it deploys (`Microsoft.Web/serverfarms/read`). Tell the
+IaC to ignore the deployed package, or its next run may redeploy an old one.
 [[- end ]]
 [[- if $webzip ]]
 

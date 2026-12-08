@@ -25,9 +25,9 @@ here=$(dirname "$0")
 sha=$(printf '%s\n' "$ref" | sed -n 's#^https://[a-z0-9]\{3,24\}\.blob\.core\.windows\.net/[a-z0-9-]\{3,63\}/[[ .P.CD.PackagePrefix ]]/\([0-9a-f]\{64\}\)/package\.zip$#\1#p')
 [ -n "$sha" ] || { echo "Refusing $ref: not https://<account>.blob.core.windows.net/<container>/[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip." >&2; exit 1; }
 printf '%s\n' "$group" | grep -Eqx '[A-Za-z0-9._()-]{1,90}' || { echo "[[ .Brand.VarPrefix ]]_BAKE_RESOURCE_GROUP is not a resource group name: $group" >&2; exit 1; }
-printf '%s\n' "$subnet" | grep -Eqx '/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft.Network/virtualNetworks/[^/]+/subnets/[^/]+' || { echo "[[ .Brand.VarPrefix ]]_BAKE_SUBNET is not a subnet resource ID: $subnet" >&2; exit 1; }
-printf '%s\n' "$identity" | grep -Eqx '/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft.ManagedIdentity/userAssignedIdentities/[^/]+' || { echo "[[ .Brand.VarPrefix ]]_BAKE_IDENTITY is not a managed identity resource ID: $identity" >&2; exit 1; }
-printf '%s\n' "$gallery_image" | grep -Eqx '/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft.Compute/galleries/[^/]+/images/[^/]+' || { echo "[[ .Brand.VarPrefix ]]_GALLERY_IMAGE is not a gallery image definition resource ID: $gallery_image" >&2; exit 1; }
+printf '%s\n' "$subnet" | grep -Eiqx '/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft.Network/virtualNetworks/[^/]+/subnets/[^/]+' || { echo "[[ .Brand.VarPrefix ]]_BAKE_SUBNET is not a subnet resource ID: $subnet" >&2; exit 1; }
+printf '%s\n' "$identity" | grep -Eiqx '/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft.ManagedIdentity/userAssignedIdentities/[^/]+' || { echo "[[ .Brand.VarPrefix ]]_BAKE_IDENTITY is not a managed identity resource ID: $identity" >&2; exit 1; }
+printf '%s\n' "$gallery_image" | grep -Eiqx '/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft.Compute/galleries/[^/]+/images/[^/]+' || { echo "[[ .Brand.VarPrefix ]]_GALLERY_IMAGE is not a gallery image definition resource ID: $gallery_image" >&2; exit 1; }
 printf '%s\n' "$commit" | grep -Eqx '[A-Za-z0-9._-]{1,64}' || commit=unknown
 case "$ref$group$subnet$identity$gallery_image" in *\'*|*' '*) echo "Unexpected quote or space in the bake settings." >&2; exit 1 ;; esac
 

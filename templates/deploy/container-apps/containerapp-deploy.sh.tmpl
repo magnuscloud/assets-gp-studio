@@ -16,8 +16,10 @@ case "$image" in
   *) echo "Refusing to deploy $image: deploy by digest only." >&2; exit 1 ;;
 esac
 app_id="${[[ .Brand.VarPrefix ]]_CONTAINER_APP:?set [[ .Brand.VarPrefix ]]_CONTAINER_APP on the deploy environment}"
-case "$app_id" in
-  /subscriptions/*/resourceGroups/*/providers/Microsoft.App/containerApps/*) ;;
+# Resource IDs are case-insensitive, and the Azure CLI may print the type in
+# lower case (.../Microsoft.App/containerapps/...).
+case "$(printf '%s' "$app_id" | tr '[:upper:]' '[:lower:]')" in
+  /subscriptions/*/resourcegroups/*/providers/microsoft.app/containerapps/*) ;;
   *) echo "[[ .Brand.VarPrefix ]]_CONTAINER_APP must be the app's resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.App/containerApps/<name>)." >&2; exit 1 ;;
 esac
 subscription=$(printf '%s\n' "$app_id" | cut -d/ -f3)
