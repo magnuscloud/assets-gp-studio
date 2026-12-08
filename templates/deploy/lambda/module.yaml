@@ -2,6 +2,7 @@ id: lambda
 kind: deploy
 version: 0.1.1
 title: AWS Lambda (zip package)
+short: "Lambda (zip)"
 # Deploys a zip package kept in S3 (owner decision 2026-12-06), not an image:
 # no Dockerfile or registry. See docs/design/zip-packages.md.
 package_kind: zip

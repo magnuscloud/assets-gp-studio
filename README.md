@@ -270,7 +270,7 @@ one (press Enter) or lets you type another; `--port 8080` picks one up front,
   the page); empty that folder yourself when you no longer need it. Projects
   generated before settings were saved are listed too: opening one recovers
   its CI system, language, cloud and registry from `.gpstudio/lock`.
-- **Starter samples:** **+ New pipeline** asks "Start blank or from a sample?" and shows them as cards, filterable by CI system, language and deploy target. Ready-made projects with example values (Java
+- **Starter samples:** **+ New pipeline** asks "Start blank or from a sample?" and lists them in the sample table: one row each with CI system, app stack, cloud, target and end-to-end verification, a search box, a filter per column and sortable headers (verified first). The sample pipelines on Assess, Modernize and Migrate use the same table (Migrate adds Target CI, one row per CI system a sample can move to; Assess shows level and score, Modernize the fixes). Filters stay in the address, so a filtered view can be shared or reloaded; a row click opens the sample. Ready-made projects with example values (Java
   service on AWS and on each CI system, Python service to ECS, Go service to
   EKS with Argo CD, .NET service to ECS, Python function on Lambda, Java service on EC2, GitLab CI to EKS with Argo CD, Gradle on GitLab CI, Node.js web app, Harbor without internet on runners,
   Artifactory without cloud access, onboarding an existing app). **Open

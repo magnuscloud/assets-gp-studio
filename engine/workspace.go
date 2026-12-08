@@ -27,6 +27,7 @@ type Repo struct {
 	Title         string         `json:"title,omitempty"`       // the sample's title
 	About         string         `json:"about,omitempty"`       // what the sample shows
 	Badges        *DemoBadges    `json:"badges,omitempty"`      // a sample's end-to-end runs after Modernize and Migrate
+	Facets        *Facets        `json:"facets,omitempty"`      // a sample's CI system, app stack, cloud and targets, for the sample table
 	LastAssess    *AssessSummary `json:"last_assess,omitempty"` // the last Assess run in the UI, if remembered
 	Project       bool           `json:"project,omitempty"`     // holds GP Studio settings (only for named folders)
 	CI            string         `json:"ci,omitempty"`

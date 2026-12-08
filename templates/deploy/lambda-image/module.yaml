@@ -2,6 +2,7 @@ id: lambda-image
 kind: deploy
 version: 0.1.0
 title: AWS Lambda (container image)
+short: "Lambda (image)"
 # The image is built on AWS's Lambda base image for the language and kept in
 # ECR (Lambda takes images from ECR only, in its own region); CD verifies the
 # signature before every environment after the first, as for ECS.

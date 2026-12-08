@@ -2,6 +2,7 @@ id: ec2
 kind: deploy
 version: 0.1.1
 title: Amazon EC2 (zip package, SSM)
+short: "EC2"
 # Deploys a zip package kept in S3 (owner decision 2026-12-06) to existing
 # instances, in place, through SSM Run Command, one instance at a time. No
 # Dockerfile or registry. See docs/design/zip-packages.md, section 5.

@@ -73,12 +73,16 @@ type FileSpec struct {
 
 // Module is one composable part (a CI system, a language, a cloud, a registry).
 type Module struct {
-	Dir           string            `yaml:"-"`
-	Section       string            `yaml:"-"`
-	ID            string            `yaml:"id"`
-	Kind          string            `yaml:"kind"`
-	Version       string            `yaml:"version"`
-	Title         string            `yaml:"title"`
+	Dir     string `yaml:"-"`
+	Section string `yaml:"-"`
+	ID      string `yaml:"id"`
+	Kind    string `yaml:"kind"`
+	Version string `yaml:"version"`
+	Title   string `yaml:"title"`
+	// Short is the label the sample tables use (cloud and deploy: "AWS",
+	// "ECS"); ShortByCloud overrides it per cloud ("EKS" on aws).
+	Short         string            `yaml:"short"`
+	ShortByCloud  map[string]string `yaml:"short_by_cloud"`
 	Runtime       string            `yaml:"runtime"`
 	Toolchain     *ToolchainSpec    `yaml:"toolchain"` // language: how CI systems set up and cache its toolchain
 	Build         []string          `yaml:"build"`

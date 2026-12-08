@@ -30,6 +30,7 @@ export default function App() {
   const [module, setModule] = useState<Module>("generate");
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("starting");
   const [assessId, setAssessId] = useState(""); // the repository on the Assess or Modernize page
+  const [migrateTo, setMigrateTo] = useState<string>(); // Migrate: the CI system a sample table row picked
   // A client profile and per-repository exceptions the person loaded: kept in this page only.
   const [profileFile, setProfileFile] = useState<LoadedFile>();
   const [exceptionFiles, setExceptionFiles] = useState<Record<string, LoadedFile>>({});
@@ -245,7 +246,7 @@ export default function App() {
   });
   const repoOf = (id: string) => repos.find((r) => r.id === id);
   const projectRepoId = info?.per_project ? `project:${current}` : "dir";
-  const repoModule = (m: "assess" | "modernize" | "migrate", r: Repo) => { setAssessId(r.id); setView(m); window.scrollTo(0, 0); };
+  const repoModule = (m: "assess" | "modernize" | "migrate", r: Repo, to?: string) => { setAssessId(r.id); setMigrateTo(to); setView(m); window.scrollTo(0, 0); };
   const copyProject = (name: string) => run(async () => startProject(withoutProjectValues((await api.load(name)).config), "", false));
 
   /** Leaves the open project for a top-level page. Leaving saves; it never discards without asking. */
@@ -281,7 +282,7 @@ export default function App() {
     if (!routed) return;
     const want = routeFor(view, current, assessId);
     const have = window.location.hash;
-    if (have === want) return;
+    if (have === want || have.split("?")[0] === want) return; // "?..." holds a sample table's filters
     // The first address, and saving a new project (#/new becomes #/p/<name>),
     // name the page already shown, so they add no history entry.
     const samePage = have === "" || (have === "#/new" && want.startsWith("#/p/"));
@@ -564,7 +565,7 @@ export default function App() {
         {view === "migrate" && (
           <>
             <button className="link back-link" onClick={() => setView("list-migrate")}>← Migrate</button>
-            <MigrateView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} dir={repoOf(assessId)?.dir} from={repoOf(assessId)?.ci}
+            <MigrateView key={assessId} repoId={assessId} name={repoOf(assessId)?.name ?? assessId} dir={repoOf(assessId)?.dir} from={repoOf(assessId)?.ci} initialTo={migrateTo}
               available={info?.available ?? []} onAssess={() => setView("assess")} onSettings={openFromSettings} />
           </>
         )}

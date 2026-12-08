@@ -2,6 +2,7 @@ id: container-apps
 kind: deploy
 version: 0.1.2
 title: Azure Container Apps (new revision)
+short: "Container Apps"
 # Images come from Azure Container Registry, pulled by the app's own managed
 # identity; CD verifies the signature before every environment after the
 # first. The apps and their environments already exist; deploys only change

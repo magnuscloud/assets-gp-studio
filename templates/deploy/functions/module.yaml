@@ -2,6 +2,7 @@ id: functions
 kind: deploy
 version: 0.1.1
 title: Azure Functions (zip package, slot swap)
+short: "Functions"
 # A zip package kept in Azure Blob Storage (candidate and release containers
 # of one storage account), deployed to a staging slot of an existing Function
 # App, then swapped into production (docs/design/azure.md, section 5).

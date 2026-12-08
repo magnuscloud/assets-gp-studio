@@ -2,6 +2,7 @@ id: ecs
 kind: deploy
 version: 0.4.2
 title: Amazon ECS (rolling update)
+short: "ECS"
 # B1 deploys images from ECR only; other registries need pull credentials on
 # the task definition (later).
 requires_registry: ecr

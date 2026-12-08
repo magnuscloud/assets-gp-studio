@@ -2,6 +2,7 @@ id: mig
 kind: deploy
 version: 0.1.0
 title: Compute Engine managed instance groups (baked image)
+short: "Managed instance groups"
 # Bakes each candidate zip package into a Compute Engine image on a
 # temporary VM (no external IP; a startup script installs the package from
 # Cloud Storage), then rolls it out to an existing managed instance group:

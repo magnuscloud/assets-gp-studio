@@ -22,6 +22,12 @@ type Demo struct {
 	Title string `yaml:"title" json:"title"`
 	CI    string `yaml:"ci" json:"ci"`
 	About string `yaml:"about" json:"about"`
+	// What the sample builds and where it deploys (catalog module ids), for
+	// the sample table's columns; a sample may deploy to more than one target.
+	Language string   `yaml:"language" json:"language"`
+	Cloud    string   `yaml:"cloud" json:"cloud,omitempty"`
+	Targets  []string `yaml:"targets" json:"targets,omitempty"`
+	Facets   Facets   `yaml:"-" json:"facets"`
 }
 
 const demosDir = "demos"
@@ -41,7 +47,12 @@ func (c *Catalog) Demos() ([]Demo, error) {
 	if err := yaml.UnmarshalWithOptions(b, &doc, yaml.DisallowUnknownField()); err != nil {
 		return nil, fmt.Errorf("demos/demos.yaml: %w", err)
 	}
-	for _, d := range doc.Demos {
+	for i, d := range doc.Demos {
+		f, err := c.Facets(d.CI, d.Language, d.Cloud, d.Targets)
+		if err != nil {
+			return nil, fmt.Errorf("demos/demos.yaml: %s: %w", d.ID, err)
+		}
+		doc.Demos[i].Facets = f
 		if !projectDirRE.MatchString(d.ID) {
 			return nil, fmt.Errorf("demos/demos.yaml: bad id %q", d.ID)
 		}

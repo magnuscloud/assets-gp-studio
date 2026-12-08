@@ -8,6 +8,7 @@ interface Props {
   name: string;
   dir?: string; // for the command-line hint on read-only folders
   from?: string; // the CI system detected, if known (its button is left out)
+  initialTo?: string; // preview the move to this CI system on opening (a sample table row)
   available: AvailableSection[]; // CI system titles from the catalog
   onAssess?: () => void;
   onSettings?: (settings: Config, name: string) => void; // open the plan's settings in Generate
@@ -21,7 +22,7 @@ const STATUS_CLASS: Record<string, string> = { mapped: "r-pass", partial: "r-par
  * Pick the target, see how each job maps, what to recreate and what needs a
  * person, review the files, then apply. Old pipeline files stay in place.
  */
-export default function MigrateView({ repoId, name, dir, from, available, onAssess, onSettings }: Props) {
+export default function MigrateView({ repoId, name, dir, from, initialTo, available, onAssess, onSettings }: Props) {
   const ci = available.find((a) => a.section === "ci")?.modules ?? [];
   const title = (id: string) => ci.find((m) => m.id === id)?.title ?? id;
   const [to, setTo] = useState<string>();
@@ -46,6 +47,7 @@ export default function MigrateView({ repoId, name, dir, from, available, onAsse
     }
   };
   useEffect(() => { setPlan(undefined); setTo(undefined); setDone(undefined); }, [repoId]);
+  useEffect(() => { if (initialTo && initialTo !== from) preview(initialTo); }, [repoId, initialTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const apply = async () => {
     if (!plan || !to) return;

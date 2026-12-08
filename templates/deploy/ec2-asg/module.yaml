@@ -2,6 +2,7 @@ id: ec2-asg
 kind: deploy
 version: 0.1.0
 title: Amazon EC2 Auto Scaling (AMI)
+short: "EC2 Auto Scaling"
 # Bakes each candidate zip package into an encrypted AMI on a temporary
 # instance in the CI account (AWS CLI and SSM Run Command, owner decision
 # 2026-12-06), then rolls it out with a launch template version and an

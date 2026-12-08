@@ -469,3 +469,19 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 
 /* ServerStatus: the local server stopped or restarted without this tab. */
 .server-down { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100; padding: 10px 20px; background: var(--warn-bg); color: var(--warn); border-top: 1px solid #e8c88f; font-weight: 600; }
+
+/* Shared sample table (Generate starter samples; samples on Assess, Modernize, Migrate) */
+.sample-table { margin-top: 8px; }
+.st-filters { margin: 8px 0 4px; }
+.st-search { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; min-width: 200px; }
+.st-count { margin-left: auto; }
+.st-table th button.st-sort { font: inherit; font-weight: 600; color: var(--muted); font-size: 12px; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+.st-table th button.st-sort:hover { color: var(--ink); }
+.st-table th[aria-sort] button.st-sort { color: var(--ink); }
+.st-table td { vertical-align: middle; }
+.st-table td.st-title { max-width: 360px; }
+.st-table .chip.st-target { margin: 1px 4px 1px 0; }
+.st-table .chip.st-none { color: var(--muted); }
+.st-filters select { width: auto; max-width: 220px; }
+.st-table .chip { white-space: nowrap; }
+.st-table .demo-about { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

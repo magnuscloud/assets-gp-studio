@@ -2,6 +2,7 @@ id: static-site
 kind: deploy
 version: 0.1.0
 title: Static site (S3 and CloudFront)
+short: "S3 + CloudFront"
 # The built site is a zip package in S3 like Lambda and EC2 packages (owner
 # decision 2026-12-06): scanned, signed, verified. Each deploy syncs it to an
 # environment's existing bucket and invalidates its CloudFront distribution.

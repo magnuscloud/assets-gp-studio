@@ -102,6 +102,7 @@ func (s *Server) demoRepo(d engine.Demo, reset bool) (engine.Repo, error) {
 		return engine.Repo{}, err
 	}
 	r.ID, r.Name, r.Demo, r.Title, r.About = "demo:"+d.ID, d.ID, true, d.Title, d.About
+	r.Facets = &d.Facets
 	return r, nil
 }
 

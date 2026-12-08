@@ -2,6 +2,7 @@ id: app-service
 kind: deploy
 version: 0.1.1
 title: Azure App Service (container, slot swap)
+short: "App Service (container)"
 # Web App for Containers: the image by digest goes to a staging slot of an
 # existing web app, pulled from Azure Container Registry with the app's own
 # managed identity, then the slot is swapped into production

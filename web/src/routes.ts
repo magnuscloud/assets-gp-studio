@@ -28,6 +28,7 @@ export const routeFor = (view: View, current: string, assessId = "") =>
   isList(view) ? `#/${view.slice(5)}` : view === "assess" || view === "modernize" || view === "migrate" ? `#/${view}/${encodeURIComponent(assessId)}` : view === "home" ? "#/" : view === "guide" ? "#/guide" : view === "supported" ? "#/supported" : view === "prefs" ? "#/settings" : current ? `#/p/${encodeURIComponent(current)}` : "#/new";
 export type RepoPage = "assess" | "modernize" | "migrate";
 export const parseRoute = (hash: string): { to: Exclude<Page, RepoPage> } | { to: "project"; name: string } | { to: RepoPage; id: string } => {
+  hash = hash.split("?")[0]; // a sample table's filters follow "?"
   const a = hash.match(/^#\/(assess|modernize|migrate)\/([^/]+)$/);
   if (a) return { to: a[1] as RepoPage, id: decodeURIComponent(a[2]) };
   const l = hash.match(/^#\/(generate|assess|modernize|migrate)$/);

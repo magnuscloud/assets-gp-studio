@@ -2,6 +2,8 @@ id: kubernetes
 kind: deploy
 version: 0.8.0
 title: Kubernetes with GitOps (Amazon EKS, AKS or GKE; Argo CD or Flux)
+short: "Kubernetes"
+short_by_cloud: { aws: EKS, azure: AKS, gcp: GKE }
 # Images come from ECR (cluster nodes pull with their own role); CD verifies
 # signatures before every environment after the first, as for ECS.
 requires_registry: ecr,acr,artifact-registry
