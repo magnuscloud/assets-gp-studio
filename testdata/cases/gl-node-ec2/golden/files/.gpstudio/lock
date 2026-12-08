@@ -1,24 +1,24 @@
 {
   "config_sha256": "43af2f40194d7f81eef884e803964158cf3634f72ca214a97f03e9009446ae5b",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "351f6796f3365d022b6edac766acd9e85ac829e9f78565eb0a2aa772855af6f9",
-    ".gpstudio/NEXT_STEPS.md": "108a55d5fd9df43c07920ea9c72d677f5b269cff5835610f751bd862c6a209ab",
-    ".gpstudio/architecture.md": "bc579efb3add9f57e9c145946e11099d7ee7f275cdb251137af8380d25b8b2da",
-    ".gpstudio/aws-permissions.md": "d7019a6e2c3c0c5b222d6dc5c428cf7346605772d69fe127e30cceb52cffa60f",
+    ".gitlab/gpstudio-ci.yml": "b2e45e6d6b873dad0f2a90bb82f206f1789bbf74db654e8260751b539fff0846",
+    ".gpstudio/NEXT_STEPS.md": "db8add9f0e2d0133743499a9de84b9dcfa3a3b92fea53230578a8de9854ba635",
+    ".gpstudio/architecture.md": "e6a8fcd84023bdeb3421e56b4e8046b58b408065cc7c65231be889fa1f0e02d6",
+    ".gpstudio/aws-permissions.md": "06310957fdf9408ca4fbbabd652da927ca6316bd7b9a5e853b4e40118c5681ca",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ec2-deploy.sh": "b1411a13b38a84cbd30078c87a3b7fc46c97315d7ef1c0832b57f2bb5551c362",
-    ".gpstudio/deploy/ec2-install.sh": "7a15a10580d959c216c23868812299c2f62032f70adae6d93869a19a6b04d5ac",
-    ".gpstudio/deploy/smoke-test.sh": "ee5b386d342e9b6c4eb39d8a771f3f05492799ce7a6bf32ae7981c8174fa6412",
+    ".gpstudio/deploy/ec2-deploy.sh": "ec8e1c37cd97860eeab80aa03d5ce6b15329fbb636a3c11fa1009da4a4511f43",
+    ".gpstudio/deploy/ec2-install.sh": "f6d3a328f384dcb1a97cbb2ae4f844475209f58d5f76aa6653d6060be38f2093",
+    ".gpstudio/deploy/smoke-test.sh": "18a4eb34c900024a3659ac8394536aefbb1f5bb88ec05e19b401f546d83c47e6",
     ".gpstudio/ec2-setup.md": "b7d0e702843a30192193cdae83410badad2ab1316467f06dbf4593ccd0c831f0",
-    ".gpstudio/policy.yaml": "cced9bbb678435fad66edaa5bf8db4437c45fc01dc9ef76f183ddce62976bd02"
+    ".gpstudio/policy.yaml": "9dd4e2bf846d6ff0225ce4535ccf5024103e4628330d9e3fa309c23c156cd84c"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "gitlab-ci@0.9.0",
+    "ci": "gitlab-ci@0.9.2",
     "cloud": "aws@0.12.2",
     "deploy": "ec2@0.1.1",
     "language": "node@0.4.1",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.41.3"
+  "template_set": "0.41.5"
 }

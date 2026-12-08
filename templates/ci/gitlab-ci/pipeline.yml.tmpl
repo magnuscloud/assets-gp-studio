@@ -56,11 +56,12 @@ variables:
     DOCKER_TLS_CERTDIR: /certs
     DOCKER_CERT_PATH: /certs/client
     DOCKER_TLS_VERIFY: "1"
-    # Docker logins live in the project folder, which the Docker service
-    # shares, so tool containers can mount them read-only: under .git, which
-    # no scanner reads, so a login is never scanned or printed. Removed after the job.
-    HOME: $CI_PROJECT_DIR/.git/[[ .Brand.Command ]]-home
+  # Docker logins live in the project folder, which the Docker service
+  # shares, so tool containers can mount them read-only: under .git, which
+  # no scanner reads, so a login is never scanned or printed. Removed after the job.
+  # Set here, not under variables: the runner's own Git checkout would use it too.
   before_script:
+    - export HOME="$CI_PROJECT_DIR/.git/[[ .Brand.Command ]]-home"
     - mkdir -p "$HOME"
 [[- $root := . ]]
 [[- range glJobs .P.AllJobs ]]
@@ -262,6 +263,12 @@ variables:
       docker run --rm -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \
         [[ runnerImage "aws" ]] ecr get-login-password \
         | docker login --username AWS --password-stdin "$[[ $vp ]]_REGISTRY"
+[[- else if eq (index .With "login") "gitlab-job-token" ]]
+    - |
+      # [[ .Name ]]
+      # The job's own CI_JOB_TOKEN, valid for this job only: no registry token is stored.
+      printf '%s' "$CI_REGISTRY_PASSWORD" \
+        | docker login --username "$CI_REGISTRY_USER" --password-stdin [[ shq (index .With "host") ]]
 [[- else ]]
     - |
       # [[ .Name ]]
@@ -297,7 +304,7 @@ variables:
 [[- end ]]
 [[- if .Logins ]]
   after_script:
-    - rm -rf "$HOME" # registry logins
+    - rm -rf "$CI_PROJECT_DIR/.git/[[ $root.Brand.Command ]]-home" # registry logins
 [[- end ]]
 [[- if or .Paths .Dotenv ]]
   artifacts:

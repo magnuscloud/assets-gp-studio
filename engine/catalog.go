@@ -113,7 +113,7 @@ type Module struct {
 	CloudConnections bool `yaml:"cloud_connections"`
 	// TempDir is the shell expression for a per-build temporary folder that
 	// the docker daemon can mount (tool caches such as Trivy's). Default
-	// "${RUNNER_TEMP:-/tmp}".
+	// "${RUNNER_TEMP:-/tmp}" (GitHub Actions: per job).
 	TempDir       string            `yaml:"temp_dir"`
 	RunnerImages  map[string]string `yaml:"runner_images"`
 	BuildImage    bool              `yaml:"build_image"`

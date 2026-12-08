@@ -457,6 +457,63 @@ pipelines:
         secrets_scan: true
         semgrep_config: p/default
         sign: true
+  - id: gitlab-ci-ci
+    ci: gitlab-ci
+    target: none
+    registry: oci
+    level: ci
+    template_set: 0.41.5
+    date: "2026-12-08"
+    where: GitLab.com hosted runners (Docker-in-Docker), private throwaway project
+    tested: Node.js image built, tested, scanned, pushed to the GitLab container registry with the job token and signed; signature and SBOM attestation verified, image smoke-tested
+    notes:
+      - Signed with keyless cosign (GitLab OIDC), not a KMS key
+      - "Registry: GitLab container registry (registry.gitlab.com), CI_JOB_TOKEN login"
+    fingerprint: 26bb986d6180e94dfb2a00870fda3e44c5eb818de9fbf0b9a68a88503a57c48c
+    config:
+      ci:
+        default_branch: main
+        gitlab_url: https://gitlab.com
+        renovate: true
+        repository: example-org/e2e-app
+        runner_tags: []
+        system: gitlab-ci
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        target: none
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        host: registry.gitlab.com
+        repository: example-org/e2e-app
+        type: oci
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
   - id: modernize-github-actions-node
     module: modernize
     sample: github-actions-node
