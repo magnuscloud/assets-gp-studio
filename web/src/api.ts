@@ -17,6 +17,63 @@ export function initToken(): string | null {
   return token;
 }
 
+/** "up", "down" (server stopped; retrying) or "stale" (a later run does not know this tab). */
+export type ServerState = "up" | "down" | "stale";
+
+/**
+ * Keeps one request open to /api/live. When the server restarts (a new
+ * instance id), the tab reloads; when the new run has a new token, the old one
+ * is traded for it at /api/renew first. Retries about once a second while the
+ * server is down, and at once when the tab comes back into view. Returns a
+ * function that stops watching.
+ */
+export function watchServer(onState: (s: ServerState) => void): () => void {
+  let stopped = false;
+  let instance = "";
+  let wake: () => void = () => {};
+  const ctl = new AbortController();
+  const nudge = () => wake();
+  const pause = (ms: number) => new Promise<void>((r) => { const t = setTimeout(r, ms); wake = () => { clearTimeout(t); r(); }; });
+  const reload = () => { stopped = true; window.location.reload(); };
+  document.addEventListener("visibilitychange", nudge);
+  window.addEventListener("focus", nudge);
+  window.addEventListener("online", nudge);
+  (async () => {
+    while (!stopped && token) {
+      try {
+        const res = await fetch(`/api/live?instance=${instance}`, { headers: { [TOKEN_HEADER]: token }, cache: "no-store", signal: ctl.signal });
+        if (res.status === 401) {
+          const r = await fetch("/api/renew", { method: "POST", headers: { [TOKEN_HEADER]: token, "Content-Type": "application/json" }, body: "{}", signal: ctl.signal });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && /^[0-9a-f]{64}$/.test(d.token ?? "")) {
+            sessionStorage.setItem(TOKEN_KEY, d.token);
+            return reload();
+          }
+          onState("stale");
+          return;
+        }
+        if (!res.ok) throw new Error(String(res.status));
+        const d = await res.json();
+        if (instance && d.instance !== instance) return reload();
+        instance = d.instance;
+        onState("up");
+      } catch {
+        if (stopped) return;
+        onState("down");
+        await pause(1000);
+      }
+    }
+  })();
+  return () => {
+    stopped = true;
+    ctl.abort();
+    wake();
+    document.removeEventListener("visibilitychange", nudge);
+    window.removeEventListener("focus", nudge);
+    window.removeEventListener("online", nudge);
+  };
+}
+
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { [TOKEN_HEADER]: token ?? "" };
   if (body !== undefined) headers["Content-Type"] = "application/json";

@@ -313,8 +313,16 @@ node gpstudio.cjs ui
 ```
 
 Same UI, same security checks (127.0.0.1 only, one-time key, writes only
-inside `output\`). Options: `--port 8080` (default 8000), `--no-open`, `--dir <folder>`, and
-`--no-build` to reuse the last build in `dist-node\`. Other commands work too,
+inside `output\`). Options: `--port 8080` (default 8000), `--no-open`, `--new-tab`, `--dir <folder>`, and
+`--no-build` to reuse the last build in `dist-node\`.
+
+Running `ui` again (either edition) reuses the tab that is already open: the
+tab reloads itself on the new run instead of a new tab opening, and an older
+run still holding the port is stopped first. A new tab opens only when no tab
+comes back within about 3 seconds; `--new-tab` always opens one. The open tab
+carries on with the new run's key because the last key per port is kept in
+`ui-session.json` in your user cache folder (readable only by you), and the
+new run accepts it only to hand over its own key. Other commands work too,
 for example `node gpstudio.cjs init --config gpstudio.yaml --dry-run`
 (`init` needs `--yes` or `--dry-run`, as it cannot prompt). Paths in the UI
 appear as `/C:/Users/...`; that is the same folder.

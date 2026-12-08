@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -26,7 +27,7 @@ import (
 func newUI() *cobra.Command {
 	var dir string
 	var port int
-	var noOpen bool
+	var noOpen, newTab bool
 	var assessDirs []string
 	var add, forget []string
 	cmd := &cobra.Command{
@@ -48,21 +49,34 @@ func newUI() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "%s UI for %s\n\n  %s\n\n", brand.Name, abs, srv.URL())
-			fmt.Fprintln(out, "Listening on 127.0.0.1 only. Keep this link private; press Ctrl+C to stop.")
-			if !noOpen {
-				if err := openBrowser(srv.URL()); err != nil {
-					fmt.Fprintln(out, "Could not open a browser; open the link above yourself.")
-				}
-			}
+			StartSession(srv, srv.Port())
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 			defer stop()
+			srv.OnQuit(func() {
+				fmt.Fprintln(out, "A new GP Studio UI run took over this port; stopping.")
+				stop()
+			})
+			fmt.Fprintf(out, "%s UI for %s\n\n  %s\n\n", brand.Name, abs, srv.URL())
+			fmt.Fprintln(out, "Listening on 127.0.0.1 only. Keep this link private; press Ctrl+C to stop.")
+			if newTab || !noOpen {
+				go func() {
+					// An open tab from the last run reloads itself; open one only if none comes back.
+					if !newTab && srv.PageConnected(ReconnectWait) {
+						fmt.Fprintln(out, "Reloaded the GP Studio tab that was already open (--new-tab opens another).")
+						return
+					}
+					if err := openBrowser(srv.URL()); err != nil {
+						fmt.Fprintln(out, "Could not open a browser; open the link above yourself.")
+					}
+				}()
+			}
 			return srv.Serve(ctx, ln)
 		},
 	}
 	cmd.Flags().StringVarP(&dir, "dir", "d", "", "output directory the UI may write into, created if missing (default "+brand.OutputDir+"/<project name>)")
 	cmd.Flags().IntVar(&port, "port", brand.DefaultPort, "port on 127.0.0.1; 0 picks any free port")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the link but do not open a browser")
+	cmd.Flags().BoolVar(&newTab, "new-tab", false, "open a new browser tab even if a tab from the last run reloads itself")
 	cmd.Flags().StringArrayVar(&assessDirs, "assess", nil, "a repository the UI may assess, read-only, for this run (repeatable)")
 	cmd.Flags().StringArrayVar(&add, "add", nil, "like --assess, and keep listing the folder in later runs (recorded in your user config folder; the folder is never written to)")
 	cmd.Flags().StringArrayVar(&forget, "forget", nil, "stop listing a folder kept with --add (repeatable)")
@@ -163,10 +177,22 @@ func NewUIServer(dir string) (*server.Server, string, error) {
 // no terminal to ask on, it explains how to pick one.
 func listen(srv *server.Server, port int, in io.Reader, out io.Writer) (net.Listener, error) {
 	r := bufio.NewReader(in)
+	replaced := false
 	for {
 		ln, err := srv.Listen(port)
 		if err == nil {
 			return ln, nil
+		}
+		// An older GP Studio UI on this port: ask it to stop, then take its place.
+		if !replaced && port != 0 && askQuit(port) {
+			replaced = true
+			for i := 0; i < 50; i++ {
+				time.Sleep(100 * time.Millisecond)
+				if ln, err = srv.Listen(port); err == nil {
+					fmt.Fprintf(out, "Stopped the GP Studio UI that was already running on port %d.\n", port)
+					return ln, nil
+				}
+			}
 		}
 		free := freePort(port + 1)
 		if !isTerminal(in) {

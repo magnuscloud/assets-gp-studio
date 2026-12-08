@@ -10,7 +10,9 @@
 //   node gpstudio.cjs <command> [flags]  any other CLI command, e.g. `list`
 //
 // Launcher flags (ui only): --port N (default 8000; 0 = any free port),
-// --no-open. Global: --no-build skips
+// --no-open, --new-tab (open a tab even if the one already open reloads
+// itself; by default a rerun reloads the open tab, and stops an older run
+// still holding the port). Global: --no-build skips
 // rebuilding dist-node/gpstudio.wasm (needs Go only when building).
 //
 // For `ui`, Node listens on 127.0.0.1 and passes every request to the same
@@ -38,13 +40,14 @@ function fail(msg) {
 // Split launcher flags from the arguments passed to GP Studio.
 const argv = process.argv.slice(2);
 const DEFAULT_PORT = 8000; // same as the binary, so the address stays the same
-const opts = { port: DEFAULT_PORT, open: true, build: true };
+const opts = { port: DEFAULT_PORT, open: true, newTab: false, build: true };
 const args = [];
 const isUI = argv.filter((a) => a !== "--no-build")[0] === "ui";
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === "--no-build") opts.build = false;
   else if (isUI && a === "--no-open") opts.open = false;
+  else if (isUI && a === "--new-tab") opts.newTab = true;
   else if (isUI && (a === "--port" || a.startsWith("--port="))) {
     const v = a.includes("=") ? a.split("=")[1] : argv[++i];
     opts.port = Number(v);
@@ -150,6 +153,23 @@ async function freePort(start) {
   return 0;
 }
 
+// askQuit asks an older GP Studio UI on port to stop, with its token from
+// the session file, and reports whether it agreed.
+function askQuit(port, token) {
+  if (!token) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const req = http.request({
+      host: "127.0.0.1", port, path: "/api/quit", method: "POST", timeout: 3000,
+      headers: { "Content-Type": "application/json", "X-GPStudio-Token": token, Host: `127.0.0.1:${port}` },
+    }, (res) => { res.resume(); resolve(res.statusCode === 200); });
+    req.on("error", () => resolve(false));
+    req.on("timeout", () => { req.destroy(); resolve(false); });
+    req.end("{}");
+  });
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 function askPort(suggested) {
   const rl = require("readline").createInterface({ input: process.stdin, output: process.stdout });
   return new Promise((resolve) => {
@@ -196,16 +216,41 @@ function serveUI() {
       }
     });
   });
-  server.on("listening", () => {
-    const info = JSON.parse(ui.start(server.address().port));
+  server.on("listening", async () => {
+    const info = JSON.parse(await ui.start(server.address().port));
     console.log(`GP Studio UI for ${info.dir}\n\n  ${info.url}\n`);
     console.log("Listening on 127.0.0.1 only. Keep this link private; press Ctrl+C to stop.");
-    if (opts.open) openBrowser(info.url);
+    if (!opts.open && !opts.newTab) return;
+    // A tab from the last run reloads itself; open one only if none comes back.
+    (opts.newTab ? Promise.resolve("false") : ui.pageConnected()).then((found) => {
+      if (found === "true") console.log("Reloaded the GP Studio tab that was already open (--new-tab opens another).");
+      else openBrowser(info.url);
+    });
   });
+  // A newer run took over this port (POST /api/quit).
+  globalThis.gpstudioQuit = () => {
+    console.log("A new GP Studio UI run took over this port; stopping.");
+    process.exit(0);
+  };
+  let replaced = false;
   // Port busy (or not allowed): offer the next free port, or let the user type one.
   server.on("error", async (e) => {
     if (!["EADDRINUSE", "EACCES"].includes(e.code)) fail(e.message);
     const port = opts.port;
+    // An older GP Studio UI on this port: ask it to stop, then take its place.
+    if (!replaced && e.code === "EADDRINUSE" && port !== 0) {
+      replaced = true;
+      if (await askQuit(port, await ui.previousToken(port))) {
+        for (let i = 0; i < 50; i++) {
+          await sleep(100);
+          if (await freePort(port) === port) {
+            console.log(`Stopped the GP Studio UI that was already running on port ${port}.`);
+            server.listen(port, "127.0.0.1");
+            return;
+          }
+        }
+      }
+    }
     const free = await freePort(port + 1);
     if (!process.stdin.isTTY) fail(`cannot use port ${port} (${e.code}); run again with --port ${free}, or --port 0 for any free port`);
     console.log(`Port ${port} is not available (it may be in use by another program).`);

@@ -466,3 +466,6 @@ button.danger:hover:not(:disabled) { background: var(--fail-bg); }
 .demo-badge { margin-top: 4px; }
 .move-to { display: flex; align-items: center; gap: 4px; margin: 2px 0; white-space: nowrap; }
 .vb-pop::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+
+/* ServerStatus: the local server stopped or restarted without this tab. */
+.server-down { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100; padding: 10px 20px; background: var(--warn-bg); color: var(--warn); border-top: 1px solid #e8c88f; font-weight: 600; }

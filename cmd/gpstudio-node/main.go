@@ -55,12 +55,37 @@ func main() {
 	handler := srv.Handler()
 
 	ui := js.Global().Get("Object").New()
-	// start(port) is called once Node is listening; it returns the link.
+	// start(port) is called once Node is listening; it returns (a Promise
+	// of) the link, and records the token for the next run.
+	// Both read the session file: Node's file access is asynchronous, so they
+	// return Promises (a synchronous call would deadlock the Go runtime).
 	ui.Set("start", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		srv.UsePort(args[0].Int())
-		b, _ := json.Marshal(map[string]string{"url": srv.URL(), "dir": abs})
-		return string(b)
+		port := args[0].Int()
+		return newPromise(func() (string, error) {
+			srv.UsePort(port)
+			cli.StartSession(srv, port)
+			b, err := json.Marshal(map[string]string{"url": srv.URL(), "dir": abs})
+			return string(b), err
+		})
 	}))
+	// previousToken(port) is a Promise of the last run's token on port, for
+	// asking an older run that still holds the port to stop (POST /api/quit).
+	ui.Set("previousToken", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		port := args[0].Int()
+		return newPromise(func() (string, error) { return cli.PreviousToken(port), nil })
+	}))
+	// pageConnected() is a Promise of whether a tab from the last run found
+	// this one within cli.ReconnectWait (it then reloads itself).
+	ui.Set("pageConnected", js.FuncOf(func(_ js.Value, _ []js.Value) any {
+		return newPromise(func() (string, error) {
+			if srv.PageConnected(cli.ReconnectWait) {
+				return "true", nil
+			}
+			return "false", nil
+		})
+	}))
+	// A newer run asked this one to stop (POST /api/quit).
+	srv.OnQuit(func() { js.Global().Call("gpstudioQuit") })
 	// handle(method, url, headersJSON, bodyBase64) returns a Promise of the
 	// response as JSON. The work runs in a goroutine because file access in
 	// Node is asynchronous and must not block the JavaScript event loop.

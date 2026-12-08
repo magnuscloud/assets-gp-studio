@@ -59,6 +59,8 @@ type Server struct {
 	history historyStore
 	// applyMu makes every apply (Generate, Modernize, Migrate) run one at a time (apply.go).
 	applyMu sync.Mutex
+	// live lets an open tab find a restarted run (live.go).
+	live *live
 }
 
 // WritePerProject makes the server write each project into its own
@@ -80,7 +82,7 @@ func New(cat *engine.Catalog, dir string, web fs.FS) (*Server, error) {
 	if _, err := rand.Read(t); err != nil {
 		return nil, err
 	}
-	return &Server{cat: cat, dir: dir, token: hex.EncodeToString(t), web: web}, nil
+	return &Server{cat: cat, dir: dir, token: hex.EncodeToString(t), web: web, live: newLive()}, nil
 }
 
 // Token returns the one-time token for this run.
@@ -111,6 +113,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
+		s.Stop()
 		sh, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		srv.Shutdown(sh)
@@ -147,6 +150,9 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/migrate", s.migrate)
 	api.HandleFunc("POST /api/migrate/apply", s.migrateApply)
 	api.HandleFunc("GET /api/history", s.historyList)
+	api.HandleFunc("GET /api/live", s.liveWait)
+	api.HandleFunc("POST /api/renew", s.renew)
+	api.HandleFunc("POST /api/quit", s.quit)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", s.guardAPI(api))
@@ -197,7 +203,9 @@ func (s *Server) guardAPI(next http.Handler) http.Handler {
 			}
 		}
 		got := r.Header.Get(TokenHeader)
-		if subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) != 1 {
+		// The previous run's token is good for one thing: trading it for this one.
+		renewing := r.Method == http.MethodPost && r.URL.Path == "/api/renew" && s.prevTokenOK(got)
+		if !renewing && subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) != 1 {
 			writeErr(w, http.StatusUnauthorized, "missing or wrong token: open the link printed by `"+brand.Command+" ui`")
 			return
 		}
