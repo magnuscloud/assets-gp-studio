@@ -317,3 +317,141 @@ pipelines:
         secrets_scan: true
         semgrep_config: p/default
         sign: true
+  - id: github-actions-ec2
+    ci: github-actions
+    cloud: aws
+    target: ec2
+    level: ci-cd
+    template_set: 0.41.3
+    date: "2026-12-08"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47950193877
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47950803184
+    tested: Node.js package built, scanned, uploaded to S3 and installed on an Amazon Linux 2023 instance through SSM in DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with keyless cosign (GitHub OIDC), not a KMS key
+      - Ran on template set 0.41.1; its EC2 output is unchanged in 0.41.3
+    fingerprint: 5f4b0ef482aa3a92754477e45fd6c06bf44cfeb36ea2f4f1060b0d62324b6593
+    config:
+      ci:
+        default_branch: main
+        dependabot: true
+        repository: example-org/e2e-app
+        repository_ids: 1000/2000
+        runner: ubuntu-24.04
+        system: github-actions
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        candidate_bucket: ""
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        install_dir: ""
+        release_bucket: ""
+        service: ""
+        smoke_command: ""
+        smoke_path: /healthz
+        target: ec2
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: ""
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: github-actions-ecs
+    ci: github-actions
+    cloud: aws
+    target: ecs
+    level: ci-cd
+    template_set: 0.41.3
+    date: "2026-12-08"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47954216463
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47955058053
+    tested: Node.js image built, scanned, pushed to ECR and deployed to ECS Fargate behind a load balancer in DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with keyless cosign (GitHub OIDC), not a KMS key
+    fingerprint: feb02b9f65d6222caf3148009d11bab11d26c9502614233d7d4feb004febad08
+    config:
+      ci:
+        default_branch: main
+        dependabot: true
+        repository: example-org/e2e-app
+        repository_ids: 1000/2000
+        runner: ubuntu-24.04
+        system: github-actions
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        container: app
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        smoke_command: ""
+        smoke_path: /healthz
+        target: ecs
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: e2e-app
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
