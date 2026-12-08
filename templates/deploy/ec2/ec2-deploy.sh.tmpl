@@ -26,12 +26,13 @@ if [ -z "$sha" ] || [ "$ref" != "s3://$bucket/$key" ] ||
   echo "Refusing $ref: not s3://<bucket>/[[ .P.CD.PackagePrefix ]]/<sha256>/package.zip." >&2
   exit 1
 fi
-if ! printf '%s\n' "$tag" | grep -Eqx '[A-Za-z0-9_.:/+@-]{1,128}=[A-Za-z0-9_.:/+@-]{1,256}'; then
+tag_key="${tag%%=*}"
+tag_value="${tag#*=}"
+# Value length checked apart: BusyBox and musl grep refuse counts above 255.
+if ! printf '%s\n' "$tag" | grep -Eqx '[A-Za-z0-9_.:/+@-]{1,128}=[A-Za-z0-9_.:/+@-]+' || [ "${#tag_value}" -gt 256 ]; then
   echo "[[ .Brand.VarPrefix ]]_EC2_TARGET_TAG must be key=value (letters, digits and _.:/+@-), e.g. app=[[ .P.Project ]]-dev." >&2
   exit 1
 fi
-tag_key="${tag%%=*}"
-tag_value="${tag#*=}"
 
 aws() {
   docker run --rm -i -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \
