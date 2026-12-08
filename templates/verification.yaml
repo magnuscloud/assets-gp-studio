@@ -1102,3 +1102,702 @@ pipelines:
         secrets_scan: true
         semgrep_config: p/default
         sign: true
+  - id: gitlab-ci-lambda
+    ci: gitlab-ci
+    cloud: aws
+    target: lambda
+    level: ci-cd
+    template_set: 0.41.8
+    date: "2026-12-08"
+    where: GitLab.com hosted runners (Docker-in-Docker), private throwaway project; AWS sandbox account
+    tested: Node.js zip built, scanned, uploaded to S3 and deployed to DEV, then signed and released to INT and PROD (version + alias), smoke-tested
+    notes:
+      - Signed with keyless cosign (GitLab OIDC), not a KMS key
+      - AWS sign-in with GitLab ID tokens (OIDC), no stored keys
+      - Ran on template set 0.41.5; its Lambda output is unchanged since
+    fingerprint: be27a733d71945c79bac26d0ae1248037127143f6b9d94b185ae1ef9d0e1509d
+    config:
+      ci:
+        default_branch: main
+        gitlab_url: https://gitlab.com
+        renovate: true
+        repository: example-org/e2e-app
+        runner_tags: []
+        system: gitlab-ci
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        alias: live
+        candidate_bucket: ""
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        release_bucket: ""
+        smoke_command: ""
+        smoke_path: /healthz
+        target: lambda
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: ""
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: gitlab-ci-lambda-image
+    ci: gitlab-ci
+    cloud: aws
+    target: lambda-image
+    level: ci-cd
+    template_set: 0.41.8
+    date: "2026-12-08"
+    where: GitLab.com hosted runners (Docker-in-Docker), private throwaway project; AWS sandbox account
+    tested: Node.js Lambda image built, scanned, pushed to Amazon ECR and deployed to DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with keyless cosign (GitLab OIDC), not a KMS key
+      - AWS sign-in with GitLab ID tokens (OIDC), no stored keys
+      - Ran on template set 0.41.5; its Lambda image output is unchanged since
+    fingerprint: c9b5ce4bb812eb8b7fffbd7c355fab16fe15da129c6c4289ffe574be798b7a16
+    config:
+      ci:
+        default_branch: main
+        gitlab_url: https://gitlab.com
+        renovate: true
+        repository: example-org/e2e-app
+        runner_tags: []
+        system: gitlab-ci
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        alias: live
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        handler: index.handler
+        smoke_command: ""
+        smoke_path: /healthz
+        target: lambda-image
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: e2e-app
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: gitlab-ci-static-site
+    ci: gitlab-ci
+    cloud: aws
+    target: static-site
+    level: ci-cd
+    template_set: 0.41.8
+    date: "2026-12-08"
+    where: GitLab.com hosted runners (Docker-in-Docker), private throwaway project; AWS sandbox account
+    tested: Static site built, uploaded to S3 and published to DEV, INT and PROD buckets
+    notes:
+      - Signed with keyless cosign (GitLab OIDC), not a KMS key
+      - AWS sign-in with GitLab ID tokens (OIDC), no stored keys
+      - Ran on template set 0.41.5; its static site output is unchanged since
+    gaps:
+      - CloudFront (the test account could not create a distribution yet)
+    fingerprint: 7d78f8ddb51b9fdb34ab8a074f606970896a6cb0e833a6c398b53f045cf0f774
+    config:
+      ci:
+        default_branch: main
+        gitlab_url: https://gitlab.com
+        renovate: true
+        repository: example-org/e2e-app
+        runner_tags: []
+        system: gitlab-ci
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        build_dir: public
+        cache_control: public, max-age=300
+        candidate_bucket: ""
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        release_bucket: ""
+        smoke_command: ""
+        smoke_path: ""
+        target: static-site
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: ""
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: gitlab-ci-ec2
+    ci: gitlab-ci
+    cloud: aws
+    target: ec2
+    level: ci-cd
+    template_set: 0.41.8
+    date: "2026-12-08"
+    where: GitLab.com hosted runners (Docker-in-Docker), private throwaway project; AWS sandbox account
+    tested: Node.js package built, scanned, uploaded to S3 and installed on an Amazon Linux 2023 instance through SSM in DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with keyless cosign (GitLab OIDC), not a KMS key
+      - AWS sign-in with GitLab ID tokens (OIDC), no stored keys
+    fingerprint: 23064f21177c2ee4b9ec8c53e282046c1da8769d125df5c545e8c50fcdfbdeb7
+    config:
+      ci:
+        default_branch: main
+        gitlab_url: https://gitlab.com
+        renovate: true
+        repository: example-org/e2e-app
+        runner_tags: []
+        system: gitlab-ci
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        candidate_bucket: ""
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        install_dir: ""
+        release_bucket: ""
+        service: ""
+        smoke_command: ""
+        smoke_path: /healthz
+        target: ec2
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: ""
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: gitlab-ci-ecs
+    ci: gitlab-ci
+    cloud: aws
+    target: ecs
+    level: ci-cd
+    template_set: 0.41.8
+    date: "2026-12-08"
+    where: GitLab.com hosted runners (Docker-in-Docker), private throwaway project; AWS sandbox account
+    tested: Node.js image built, scanned, pushed to ECR and deployed to ECS Fargate behind a load balancer in DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with keyless cosign (GitLab OIDC), not a KMS key
+      - AWS sign-in with GitLab ID tokens (OIDC), no stored keys
+    fingerprint: a674a85101dbf72d31fa620dcb2616fb34697a9f650355dcdf38084cec692f45
+    config:
+      ci:
+        default_branch: main
+        gitlab_url: https://gitlab.com
+        renovate: true
+        repository: example-org/e2e-app
+        runner_tags: []
+        system: gitlab-ci
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        container: app
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        smoke_command: ""
+        smoke_path: /healthz
+        target: ecs
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: e2e-app
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: azure-devops-lambda
+    ci: azure-devops
+    cloud: aws
+    target: lambda
+    level: ci-cd
+    template_set: 0.41.8
+    date: "2026-12-08"
+    where: Azure DevOps Microsoft-hosted agents (ubuntu-24.04), private throwaway project; AWS sandbox account
+    tested: Node.js zip built, scanned, uploaded to S3 and deployed to DEV, then signed and released to INT and PROD (version + alias), smoke-tested
+    notes:
+      - Signed with a throwaway cosign key made in the run, not a KMS key (Azure DevOps has no Sigstore keyless identity)
+      - AWS sign-in through AWS Toolkit service connections with OIDC (one per role), no stored keys
+    gaps:
+      - Approval checks on the INT and PROD environments (left off so the run could finish unattended)
+    fingerprint: 402b5086242677b723ce74ded41e7289c071cd17758f7f4963ce4d5cdcb49fca
+    config:
+      ci:
+        default_branch: main
+        organization_id: 00000000-0000-0000-0000-000000000000
+        pool: ""
+        renovate: true
+        repository: example-org/e2e-app
+        system: azure-devops
+        vm_image: ubuntu-24.04
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        alias: live
+        candidate_bucket: ""
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        release_bucket: ""
+        smoke_command: ""
+        smoke_path: /healthz
+        target: lambda
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: ""
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: azure-devops-lambda-image
+    ci: azure-devops
+    cloud: aws
+    target: lambda-image
+    level: ci-cd
+    template_set: 0.41.8
+    date: "2026-12-08"
+    where: Azure DevOps Microsoft-hosted agents (ubuntu-24.04), private throwaway project; AWS sandbox account
+    tested: Node.js Lambda image built, scanned, pushed to Amazon ECR and deployed to DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with a throwaway cosign key made in the run, not a KMS key (Azure DevOps has no Sigstore keyless identity)
+      - AWS sign-in through AWS Toolkit service connections with OIDC (one per role), no stored keys
+    gaps:
+      - Approval checks on the INT and PROD environments (left off so the run could finish unattended)
+    fingerprint: 4c3f81bb3dc0484702e76a54776bc04d9b2ea52b6b8a8b09b3cfb0876bcef863
+    config:
+      ci:
+        default_branch: main
+        organization_id: 00000000-0000-0000-0000-000000000000
+        pool: ""
+        renovate: true
+        repository: example-org/e2e-app
+        system: azure-devops
+        vm_image: ubuntu-24.04
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        alias: live
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        handler: index.handler
+        smoke_command: ""
+        smoke_path: /healthz
+        target: lambda-image
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: e2e-app
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: azure-devops-static-site
+    ci: azure-devops
+    cloud: aws
+    target: static-site
+    level: ci-cd
+    template_set: 0.41.8
+    date: "2026-12-08"
+    where: Azure DevOps Microsoft-hosted agents (ubuntu-24.04), private throwaway project; AWS sandbox account
+    tested: Static site built, uploaded to S3 and published to DEV, INT and PROD buckets
+    notes:
+      - Signed with a throwaway cosign key made in the run, not a KMS key (Azure DevOps has no Sigstore keyless identity)
+      - AWS sign-in through AWS Toolkit service connections with OIDC (one per role), no stored keys
+    gaps:
+      - CloudFront (the test account could not create a distribution yet)
+      - Approval checks on the INT and PROD environments (left off so the run could finish unattended)
+    fingerprint: 4cecb8cb46d26918bd82ecd073db606f500a228ef2331ed312ce8e898e57fb8d
+    config:
+      ci:
+        default_branch: main
+        organization_id: 00000000-0000-0000-0000-000000000000
+        pool: ""
+        renovate: true
+        repository: example-org/e2e-app
+        system: azure-devops
+        vm_image: ubuntu-24.04
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        build_dir: public
+        cache_control: public, max-age=300
+        candidate_bucket: ""
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        release_bucket: ""
+        smoke_command: ""
+        smoke_path: ""
+        target: static-site
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: ""
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: azure-devops-ec2
+    ci: azure-devops
+    cloud: aws
+    target: ec2
+    level: ci-cd
+    template_set: 0.41.8
+    date: "2026-12-08"
+    where: Azure DevOps Microsoft-hosted agents (ubuntu-24.04), private throwaway project; AWS sandbox account
+    tested: Node.js package built, scanned, uploaded to S3 and installed on an Amazon Linux 2023 instance through SSM in DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with a throwaway cosign key made in the run, not a KMS key (Azure DevOps has no Sigstore keyless identity)
+      - AWS sign-in through AWS Toolkit service connections with OIDC (one per role), no stored keys
+    gaps:
+      - Approval checks on the INT and PROD environments (left off so the run could finish unattended)
+    fingerprint: 384ea45c0f13599a4eb059afd3a84584c136f1c555b49de66677a4d249d9db0f
+    config:
+      ci:
+        default_branch: main
+        organization_id: 00000000-0000-0000-0000-000000000000
+        pool: ""
+        renovate: true
+        repository: example-org/e2e-app
+        system: azure-devops
+        vm_image: ubuntu-24.04
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        candidate_bucket: ""
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        install_dir: ""
+        release_bucket: ""
+        service: ""
+        smoke_command: ""
+        smoke_path: /healthz
+        target: ec2
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: ""
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: azure-devops-ecs
+    ci: azure-devops
+    cloud: aws
+    target: ecs
+    level: ci-cd
+    template_set: 0.41.8
+    date: "2026-12-08"
+    where: Azure DevOps Microsoft-hosted agents (ubuntu-24.04), private throwaway project; AWS sandbox account
+    tested: Node.js image built, scanned, pushed to ECR and deployed to ECS Fargate behind a load balancer in DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with a throwaway cosign key made in the run, not a KMS key (Azure DevOps has no Sigstore keyless identity)
+      - AWS sign-in through AWS Toolkit service connections with OIDC (one per role), no stored keys
+    gaps:
+      - Approval checks on the INT and PROD environments (left off so the run could finish unattended)
+    fingerprint: fc9aae7cff7b78f3b4b6a99eb0bb91e785d53864c879ce05066a1a72eebeffc1
+    config:
+      ci:
+        default_branch: main
+        organization_id: 00000000-0000-0000-0000-000000000000
+        pool: ""
+        renovate: true
+        repository: example-org/e2e-app
+        system: azure-devops
+        vm_image: ubuntu-24.04
+      cloud:
+        kms_key_alias: alias/gpstudio-cosign
+        provider: aws
+        region: us-east-1
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        container: app
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        smoke_command: ""
+        smoke_path: /healthz
+        target: ecs
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: e2e-app
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true

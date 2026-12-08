@@ -112,7 +112,7 @@ func TestVerificationStaleAndBadge(t *testing.T) {
 	}
 	var lambda *VerificationStatus
 	for i := range runs {
-		if runs[i].Target == "lambda" {
+		if runs[i].Target == "lambda" && runs[i].CI == "github-actions" {
 			lambda = &runs[i]
 		}
 	}
