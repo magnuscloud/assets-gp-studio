@@ -70,6 +70,12 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 		// in with its own GITHUB_TOKEN (packages: write), no robot token.
 		p.Registry, p.RegistryLogin = "GitHub Container Registry", "github-token"
 	}
+	if sel.CI.ID == "gitlab-ci" && p.RegistryLogin == "basic" && p.RegistryHost == "registry.gitlab.com" {
+		// GitLab.com container registry from GitLab CI/CD: the publish job
+		// logs in with its own CI_JOB_TOKEN (valid for that job only), no
+		// robot token. The project's registry lives under its own path.
+		p.Registry, p.RegistryLogin = "GitLab container registry", "gitlab-job-token"
+	}
 	acr := p.RegistryLogin == "acr"
 	if acr {
 		p.RegistryHost = acrHost(str("registry.name"))
@@ -453,6 +459,12 @@ func (c *Catalog) Plan(cfg map[string]any, sel Selection) (*Pipeline, error) {
 			publish.Permissions = append(publish.Permissions, "packages:write")
 			publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to GitHub Container Registry (job token)", Kind: StepRegistryLogin,
 				With: map[string]string{"login": "github-token", "host": p.RegistryHost}})
+		} else if p.RegistryLogin == "gitlab-job-token" {
+			// GitLab container registry from GitLab CI/CD: the job's own
+			// CI_JOB_TOKEN, so no registry token is stored.
+			publish.Env = append(publish.Env, EnvVar{Name: ev("REGISTRY"), Value: p.RegistryHost})
+			publish.Steps = append(publish.Steps, Step{ID: "registry-login", Name: "Log in to GitLab container registry (job token)", Kind: StepRegistryLogin,
+				With: map[string]string{"login": "gitlab-job-token", "host": p.RegistryHost}})
 		} else {
 			userVar, passSecret := brand.VarPrefix+"_REGISTRY_USERNAME", brand.VarPrefix+"_REGISTRY_PASSWORD"
 			p.Variables = append(p.Variables, Variable{userVar, fmt.Sprintf("%s robot account name, with push and pull on %s only.", p.Registry, repo)})

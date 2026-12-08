@@ -25,6 +25,8 @@
 [[- end ]]
 [[- if eq .P.RegistryLogin "github-token" ]]
    **GitHub Container Registry**: the publish job pushes `ghcr.io/[[ .P.Repository ]]` with its own `GITHUB_TOKEN` (`packages: write`, valid for that run only); no registry token is stored. If the package already exists and is not linked to this repository, give the repository write access under the package's *Manage Actions access* settings.
+[[- else if eq .P.RegistryLogin "gitlab-job-token" ]]
+   **GitLab container registry**: the publish job pushes `[[ .P.RegistryHost ]]/[[ .P.Repository ]]` with its own `CI_JOB_TOKEN` (valid for that job only); no registry token is stored. The path must be this project's path (or a name under it), and the project's container registry must be turned on (Settings > General > Visibility).
 [[- else if and (not $ecr) (ne .P.RegistryLogin "acr") (not .P.Zip) ]]
    **[[ .P.Registry ]]**: the repository [[ if .P.RepositoryVar ]](the path you set in `[[ .P.RepositoryVar ]]`)[[ else ]]`[[ .P.Repository ]]`[[ end ]] on [[ if .P.RegistryHostVar ]]the host you set in `[[ .P.RegistryHostVar ]]`[[ else ]]`[[ .P.RegistryHost ]]`[[ end ]] must exist (for Harbor, inside an existing project), with a robot account that can push and pull there only. Give it an expiry date.
    Runners must trust the registry's TLS certificate; with a private CA, add it to the runner image.

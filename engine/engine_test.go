@@ -1181,3 +1181,72 @@ func TestTrivyCachePerJob(t *testing.T) {
 		}
 	}
 }
+
+// GitLab.com's registry from GitLab CI: the publish job logs in with its own
+// CI_JOB_TOKEN, so no robot token is asked for. Found by a real run on
+// gitlab.com (2026-12-08).
+func TestGitLabRegistryJobToken(t *testing.T) {
+	cfg := `
+project: {name: orders}
+ci: {system: gitlab-ci, repository: acme/orders}
+language: {id: node}
+cloud: {provider: aws, region: us-east-1}
+registry: {type: oci, host: registry.gitlab.com, repository: acme/orders}
+deploy: {target: none}
+`
+	r := generate(t, cfg)
+	if r.Pipeline.RegistryLogin != "gitlab-job-token" {
+		t.Fatalf("login %q, want gitlab-job-token", r.Pipeline.RegistryLogin)
+	}
+	for _, s := range r.Pipeline.Secrets {
+		if strings.Contains(s.Name, "REGISTRY") {
+			t.Errorf("asks for registry secret %s", s.Name)
+		}
+	}
+	for _, f := range r.Files {
+		if f.Path != ".gitlab/gpstudio-ci.yml" {
+			continue
+		}
+		c := string(f.Content)
+		if !strings.Contains(c, `docker login --username "$CI_REGISTRY_USER" --password-stdin registry.gitlab.com`) {
+			t.Errorf("no job-token registry login:\n%s", c)
+		}
+		if strings.Contains(c, "REGISTRY_PASSWORD\"") && !strings.Contains(c, "$CI_REGISTRY_PASSWORD") {
+			t.Errorf("robot-account login still rendered")
+		}
+	}
+}
+
+// HOME must not be a GitLab job variable: the runner applies job variables to
+// its own Git checkout too, which then fails ("could not lock config file
+// .git/<cmd>-home/.gitconfig"). Found by a real run on gitlab.com (2026-12-08).
+func TestGitLabHomeNotAJobVariable(t *testing.T) {
+	cases, err := os.ReadDir(casesDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := false
+	for _, cs := range cases {
+		cfg, err := os.ReadFile(filepath.Join(casesDir, cs.Name(), "config.yaml"))
+		if err != nil {
+			continue
+		}
+		for _, f := range generate(t, string(cfg)).Files {
+			if !strings.HasPrefix(f.Path, ".gitlab/") {
+				continue
+			}
+			for _, line := range strings.Split(string(f.Content), "\n") {
+				if strings.HasPrefix(strings.TrimSpace(line), "HOME:") {
+					t.Errorf("%s %s: HOME set as a job variable: %s", cs.Name(), f.Path, line)
+				}
+				if strings.Contains(line, `rm -rf "$HOME"`) {
+					t.Errorf("%s %s: after_script removes $HOME, which is the image's own home there", cs.Name(), f.Path)
+				}
+				seen = seen || strings.Contains(line, `export HOME="$CI_PROJECT_DIR/.git/`)
+			}
+		}
+	}
+	if !seen {
+		t.Error("no case sets the job HOME in before_script")
+	}
+}

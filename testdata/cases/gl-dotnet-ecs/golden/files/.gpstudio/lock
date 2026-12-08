@@ -1,23 +1,23 @@
 {
   "config_sha256": "9ab9bd6acaa5c4ee22710057257c5b5da9577d916f17787a52883f0886fb120e",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "917a9f95f1752fd60c0ea48ba486127319b08bced4324a3cda1df0045c636743",
-    ".gpstudio/NEXT_STEPS.md": "24dc1639ac37d4b35b0b8e07a150061c9f49927d9061a052c1d31752dd81ab5f",
-    ".gpstudio/architecture.md": "aef8fdbad6603fe083a6e3075bd1e1900677d649128f2c5021983ce05e23236b",
-    ".gpstudio/aws-permissions.md": "bc9d1eca5635f3e3812743c293f2932d798d149fff29531f3252994209345768",
+    ".gitlab/gpstudio-ci.yml": "aab33af86cc85fadcc0c8e833cdb160dbc9f52c4ce9b72d109a452e8766f52ef",
+    ".gpstudio/NEXT_STEPS.md": "0e0e3112d1f69ee9e423476d52a78c3bab06f5df2b561149739f26ffb1d2d23e",
+    ".gpstudio/architecture.md": "a5388ed64d3eb00038d5ef7652523e46e00ef25b18ebdb99bcaedc45a5d46515",
+    ".gpstudio/aws-permissions.md": "247789f2481a7938d17dc52671fd8a405af565e08abab5be485a1db0342b5d4b",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/ecs-deploy.sh": "2fec193879d65c430893eb51266cb15b920bf78bcda642098ccd9b7b8b7e75fa",
-    ".gpstudio/deploy/smoke-test.sh": "90bcd44821ac825dd2810c3e38e1c3f5d1aa7b160844ff86dedea9ed9c7a87b9",
-    ".gpstudio/policy.yaml": "17b21aa440233708357c1dba37c3f44680b140676509d3f7f9854abfc2a07b96",
-    "Dockerfile": "87449a263bb67a6fe8eb911c834e64bf2a08c1d6a3d5e600912500a4bc562a58"
+    ".gpstudio/deploy/ecs-deploy.sh": "75ef8f6a45178278dc0e37729235fab648503dd5dabbded3bfe3ab6de8583d47",
+    ".gpstudio/deploy/smoke-test.sh": "6e56159a126fffa18b331de250ebcd51acb4d4c18e59357fd5cc423503aea1e9",
+    ".gpstudio/policy.yaml": "7bff3985d0b9239c8854b9281fde23ab28d493711e72119dbe3f238f4e925510",
+    "Dockerfile": "8c6041f9f928e96cb1267f9a24224b63c638f1c947666a60cefa8c6e8d1242b0"
   },
   "generator": "GP Studio",
   "modules": {
-    "ci": "gitlab-ci@0.9.1",
+    "ci": "gitlab-ci@0.9.2",
     "cloud": "aws@0.12.2",
     "deploy": "ecs@0.4.2",
     "language": "dotnet@0.3.1",
     "registry": "ecr@0.2.0"
   },
-  "template_set": "0.41.4"
+  "template_set": "0.41.5"
 }

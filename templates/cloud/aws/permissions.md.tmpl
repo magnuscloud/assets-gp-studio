@@ -94,7 +94,7 @@ GitHub repositories created since July 2026 get immutable subjects (`repo:<owner
 Check with `gh api repos/<owner>/<name>/actions/oidc/customization/sub`: if `use_immutable_subject` is true, set `ci.repository_ids` to `<owner_id>/<repo_id>` (from `sub_claim_prefix`) and generate again.
 [[- end ]][[ end ]]
 
-Permissions policy[[ if $asg ]] (packages of this project in the two buckets, bake instances and AMIs tagged for it, sign with one key; replace the subnet, role and key)[[ else if $zip ]] (packages of this project in the two buckets, sign with one key)[[ else if $ecr ]] (push to one repository[[ if .Security.sign ]], sign with one key[[ end ]])[[ else ]] (sign with one key; [[ .P.Registry ]] login uses [[ if eq .P.RegistryLogin "github-token" ]]the job's GITHUB_TOKEN[[ else ]]its own robot account[[ end ]])[[ end ]]:
+Permissions policy[[ if $asg ]] (packages of this project in the two buckets, bake instances and AMIs tagged for it, sign with one key; replace the subnet, role and key)[[ else if $zip ]] (packages of this project in the two buckets, sign with one key)[[ else if $ecr ]] (push to one repository[[ if .Security.sign ]], sign with one key[[ end ]])[[ else ]] (sign with one key; [[ .P.Registry ]] login uses [[ if eq .P.RegistryLogin "github-token" ]]the job's GITHUB_TOKEN[[ else if eq .P.RegistryLogin "gitlab-job-token" ]]the job's CI_JOB_TOKEN[[ else ]]its own robot account[[ end ]])[[ end ]]:
 
 ```json
 {

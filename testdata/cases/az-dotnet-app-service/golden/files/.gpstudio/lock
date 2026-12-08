@@ -1,15 +1,15 @@
 {
   "config_sha256": "11ec772d922060fc68585430c73b30b8bbcd5ec57443fbc4e6b71f77c2e7e96b",
   "files": {
-    ".azure-pipelines/gpstudio-ci.yml": "feb23cf33dbe4301dbe2913396060dce217c9fd8fbf49e57c027aecf805e9e36",
-    ".gpstudio/NEXT_STEPS.md": "ffa802cbb48f92ab86a8f7f850f9a0a6c991030979f9993148cc9004a33f03f5",
-    ".gpstudio/architecture.md": "c3ada0759f3e8584eda550d2a5927d55f401e8b273f09060201f5346f6a12b8e",
-    ".gpstudio/azure-permissions.md": "b5a9e6ebf8f65d976ea55c212cdea332a0e23625df4961dd9cceddef458a9e34",
+    ".azure-pipelines/gpstudio-ci.yml": "e85a6a50f9549deca6fc18f27200616eea503f7d6f6037b833db3bf25e20727e",
+    ".gpstudio/NEXT_STEPS.md": "f68fb19c0afcb07551ed9bbe4f677b4c55e7ba8dd16a762e762c503894d99316",
+    ".gpstudio/architecture.md": "b980eac08a148f92f3fe3f0d0176ce2b31f6fef508f9cb65d6f2dead6c0d31b7",
+    ".gpstudio/azure-permissions.md": "1102eabd10fb7747ab4d3f6f38786d4c40beb4747eb8babc9bb9c76e2a2eae45",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/smoke-test.sh": "ffa8c500af4787af9a1f64fc71e51ede8ec62e0dd715bb0530702382691ace64",
-    ".gpstudio/deploy/webapp-deploy.sh": "fb071ab89b565f48872eb0bdee74e27f51c9341754ff08761dcc991d88084fb9",
-    ".gpstudio/policy.yaml": "f88c8976c902523ba6635b2733bf4b457464c47a1b81f43b89e1bab8db9fdf08",
-    "Dockerfile": "b81e012d400f493a6cdfa9f97126531d5e97cd9b59cabf98d02ba82b6c9138e0"
+    ".gpstudio/deploy/smoke-test.sh": "ff1f0a99b85d7d6dc79e4e4900d7bb03eff184d3ac79319e923f9e70757ff841",
+    ".gpstudio/deploy/webapp-deploy.sh": "e22a158a3b4ce23256bde9fb7ec2adaf52f6c63a4bbfd7ff5ec475a3bab400d0",
+    ".gpstudio/policy.yaml": "096888c2a607b381bf195ac1a1a87e2d4aa91eeb82258f86d8d6034056dbed48",
+    "Dockerfile": "1c7b5c58c1086c8d2844c2f4199af8aa94918daf6a5ed639eb374cb639db2aaa"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "dotnet@0.3.1",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.41.4"
+  "template_set": "0.41.5"
 }
