@@ -669,3 +669,148 @@ pipelines:
         secrets_scan: true
         semgrep_config: p/default
         sign: true
+  - id: github-actions-container-apps
+    ci: github-actions
+    cloud: azure
+    target: container-apps
+    level: ci-cd
+    template_set: 0.41.6
+    date: "2026-12-08"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47979372137
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47981143865
+    tested: Node.js image built, scanned, pushed to Azure Container Registry and deployed to Azure Container Apps in DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with keyless cosign (GitHub OIDC), not a Key Vault key
+      - Azure Free Trial subscription; ACR repository permissions with ABAC conditions
+    gaps:
+      - Key Vault signing
+    fingerprint: 08a02f07383c3a3151a0a412d9d9e4f9516c51b6785c1efa9579a31c2c2b80f2
+    config:
+      ci:
+        default_branch: main
+        dependabot: true
+        repository: example-org/e2e-app
+        runner: ubuntu-24.04
+        system: github-actions
+      cloud:
+        key_vault: example-signing-kv
+        provider: azure
+        signing_key: gpstudio-cosign
+        tenant_id: 00000000-0000-4000-8000-0000000000aa
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        container: ""
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        smoke_command: ""
+        smoke_path: /healthz
+        target: container-apps
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        name: exampleapps
+        repository: ""
+        type: acr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
+  - id: github-actions-functions
+    ci: github-actions
+    cloud: azure
+    target: functions
+    level: ci-cd
+    template_set: 0.41.6
+    date: "2026-12-08"
+    runs:
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47981574793
+      - https://github.com/magnuscloud/gpstudio-e2e-ci/actions/runs/47982412451
+    tested: Node.js zip package built, scanned and uploaded to Blob Storage, zip-deployed to an Azure Function App staging slot and swapped in DEV, then signed and released to INT and PROD, smoke-tested
+    notes:
+      - Signed with keyless cosign (GitHub OIDC), not a Key Vault key
+      - Function Apps on the Windows Consumption plan with one staging slot
+    gaps:
+      - Key Vault signing
+      - Premium and Dedicated plans
+    fingerprint: 0d6295dd33e58087683d9b419eebcba7da7f0aa390d6356b5a02b5160ce2f370
+    config:
+      ci:
+        default_branch: main
+        dependabot: true
+        repository: example-org/e2e-app
+        runner: ubuntu-24.04
+        system: github-actions
+      cloud:
+        key_vault: example-signing-kv
+        provider: azure
+        signing_key: gpstudio-cosign
+        tenant_id: 00000000-0000-4000-8000-0000000000aa
+      container:
+        dockerfile: Dockerfile
+        generate_dockerfile: true
+        image_name: ""
+      deploy:
+        candidate_container: candidate
+        environments:
+          - approval: false
+            name: dev
+          - approval: true
+            name: int
+          - approval: true
+            name: prod
+        release_container: release
+        slot: staging
+        smoke_command: ""
+        smoke_path: /healthz
+        storage_account: examplepackages
+        target: functions
+      language:
+        entrypoint: server.js
+        id: node
+        node_version: 22
+      mirror:
+        login: none
+        registries: {}
+        required: false
+      project:
+        name: e2e-app
+      registry:
+        repository: ""
+        type: ecr
+      security:
+        fail_on: high
+        iac_mode: warn
+        iac_scan: true
+        ignore_unfixed: true
+        mode: enforce
+        sast: semgrep
+        sbom: true
+        sca: true
+        secrets_scan: true
+        semgrep_config: p/default
+        sign: true
