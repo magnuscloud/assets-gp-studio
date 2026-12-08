@@ -1,18 +1,18 @@
 {
   "config_sha256": "13c607e6d307e87536456ad0b17d241754ff44cfc74918e2398f223326f4cacc",
   "files": {
-    ".github/workflows/gpstudio-cd.yml": "46633223694b30032f88c2b7559c6a769ccab0b404303a2afa71dd05d732e202",
-    ".github/workflows/gpstudio-ci.yml": "5f323b9287f5eb94b113ca0115d3d91c2b11a103b2efce34606447f760964855",
-    ".gpstudio/NEXT_STEPS.md": "5ba7e4485aacf0e2c99c909f191896a0d89bfd30cd5c867f181493984a2b2011",
-    ".gpstudio/architecture.md": "fb80f0c391fe5f1ede62f98e789db14ed10bd68ddf000ee238403ee8d14f7303",
-    ".gpstudio/azure-permissions.md": "930f5231a56f53ba0b0e7af196ca382a1f0faefc5525bb5905ea327095b8bfc3",
+    ".github/workflows/gpstudio-cd.yml": "2be7e8d706f82071ee84d3f4ae4b7abb5eaff93f68a1657288b7d049f8226242",
+    ".github/workflows/gpstudio-ci.yml": "faf099e35246eb129af14d3134a2c87762c59108e8999fa775c160ab6c8a2b51",
+    ".gpstudio/NEXT_STEPS.md": "60e2bf297ba51fa370ec309c51b57cca49ad99f05f42b52bdf4fb245d92e25bf",
+    ".gpstudio/architecture.md": "549b789721a820dca3e26e6d7db424c5987e6804101fc4e81f2ff11f79282b6e",
+    ".gpstudio/azure-permissions.md": "8802164e74cb0ccae43f132fd404ac1e0b3d9d709aaf49941c3d518b70791f40",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/gitops-deploy.sh": "c170df1c9568bc19f31a871754be65d0b8999d322942548ebfb162b10a04929e",
-    ".gpstudio/deploy/gitops-wait.sh": "057d1b47373e4980dda5103b8a7aab8bac5daaeebb72d3676f641b438b6efedd",
-    ".gpstudio/deploy/smoke-test.sh": "919d95ef5d094d44dd4841352d6a810f4fc629858478e74b28144bd3b351052e",
-    ".gpstudio/kubernetes-setup.md": "3cfc4c2148f9c39abb91518ebf66332b4809fe589d5db6fff591e69eac3a8987",
-    ".gpstudio/policy.yaml": "e9089b87b0605dee79f1257ead1418a935135417184011fc600b90da12aeb26c",
-    "Dockerfile": "5e4d1da6b0f1c9eb7c6b24589f4dc9a686b7ec8b8e13f6586dbd7cb8a7b3c289"
+    ".gpstudio/deploy/gitops-deploy.sh": "b9cb09893b6805f75e1836df89a495b8e068d43639107e59b2c88498e00b0abc",
+    ".gpstudio/deploy/gitops-wait.sh": "29df69c9de589aaaa11e0cdb93336a1ec72c9fd66964d147605c8d9dbae80d8a",
+    ".gpstudio/deploy/smoke-test.sh": "890c4b7c22b2b5f0df5683f9bf7e01c443376d62d638189e620fac5e4bffe5b2",
+    ".gpstudio/kubernetes-setup.md": "1f5ffe66c1eebbec3780d45f2118c3783e4d671e6905600388861eeb15d7ae02",
+    ".gpstudio/policy.yaml": "426320e81673a336e8a62dd06e5fc4c4f579413bd1526ad731920bc6a22144c3",
+    "Dockerfile": "9d4d8585cbba3413e15d00cca274f3bb4cd0eff465244d9593b7975abce6a850"
   },
   "generator": "GP Studio",
   "modules": {
@@ -22,5 +22,5 @@
     "language": "go@0.3.1",
     "registry": "acr@0.1.0"
   },
-  "template_set": "0.41.2"
+  "template_set": "0.41.3"
 }

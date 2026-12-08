@@ -1,15 +1,15 @@
 {
   "config_sha256": "0641681b1f75134b265c940a3ca2276ab84fdf2062a506f16cf7db5569d575f6",
   "files": {
-    ".gitlab/gpstudio-ci.yml": "8e88889ec7b7bbda95fefde0f6a1315eec431546300ab4c81a9b76bfcdb00ac4",
-    ".gpstudio/NEXT_STEPS.md": "12d1090264ccfefa5c05915753ed6bafeb21385d0da26adb6bb3128a772e9db1",
-    ".gpstudio/architecture.md": "94c3fc48ea57464f9800d6b4b10d9dcf196e3327f3f70bf42da90e208e0a1af5",
+    ".gitlab/gpstudio-ci.yml": "d959d1e82f2bcc46f1fe0ef4d448a7acdd386bfb0e175e9f6f9713cd84825d14",
+    ".gpstudio/NEXT_STEPS.md": "fe7c793b4015c2ffd2696edb609c2cef6bd5f143e6e7163333dabe16f17fd36a",
+    ".gpstudio/architecture.md": "87b4a45df5f7d59fcb777976f6f0a0059e014f85ced6b21f63cf31c3625b8bba",
     ".gpstudio/cosign-signing-config.json": "19709c4910737891613750749a90485b061a06dd6e55e44403ca792fbf222209",
-    ".gpstudio/deploy/cloudrun-deploy.sh": "7be97f71126ff7bd0045a976c7afb824e310c719e99f7873ef3fceb2338404e5",
-    ".gpstudio/deploy/smoke-test.sh": "dba831e62f58cce3b4ba422f019e25fe8efe1ea9b86db4a2cc8126720b6006ee",
-    ".gpstudio/gcp-permissions.md": "0775227c89d3c78882a52c2cc4667d1ddff5d663a050d01e1c2d156002c1c758",
-    ".gpstudio/policy.yaml": "795674062193e1db9b346dc53fcfd40d7ceb62202748a11798238b4c64eec8e3",
-    "Dockerfile": "d77f6163471968460e2709c40b7e1da7d26b8fb514e32556fd6b6c63b0d7a3f4"
+    ".gpstudio/deploy/cloudrun-deploy.sh": "7a224744b7bf9d900bfde8e2378d1eee470ceaede181db62ffde2a0a5ccb1fcc",
+    ".gpstudio/deploy/smoke-test.sh": "de8adfcb87b1bcc379d07232e4c8f7998b0fee545fd2bfac34dcc4784fb941b8",
+    ".gpstudio/gcp-permissions.md": "df211fdb4544a839bd090df94b66d56fa04cf4963469a6ef1d03cca170d2876e",
+    ".gpstudio/policy.yaml": "bd3fc8665c5505ec098fdd5e7c3d198caf14b9b0eb0707f0d56989a91b3dda4a",
+    "Dockerfile": "d417b6d540048af0601fdbebcbb2c83b5b3d1911d93a4311b7ee5667534246fb"
   },
   "generator": "GP Studio",
   "modules": {
@@ -19,5 +19,5 @@
     "language": "node@0.4.1",
     "registry": "artifact-registry@0.1.0"
   },
-  "template_set": "0.41.2"
+  "template_set": "0.41.3"
 }
