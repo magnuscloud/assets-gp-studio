@@ -1,0 +1,23 @@
+# Starter sample: GitLab CI to Azure Functions. A Node.js service on Azure, signed in with keyless cosign,
+# DEV from CI, then INT and PROD behind approvals. Azure sign-in uses workload identity
+# federation (no stored secrets). Fake data only.
+project:
+  name: orders-gl-fn
+ci:
+  system: gitlab-ci
+  repository: example-org/orders-gl-fn
+language:
+  id: node
+  node_version: 22
+  entrypoint: server.js
+cloud:
+  provider: azure
+  tenant_id: 00000000-0000-4000-8000-0000000000aa
+  key_vault: example-signing-kv
+  signing_key: gpstudio-cosign
+deploy:
+  target: functions
+  storage_account: examplepackages
+  candidate_container: candidate
+  release_container: release
+  slot: staging

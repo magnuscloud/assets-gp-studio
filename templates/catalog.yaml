@@ -281,3 +281,21 @@ samples:
   - id: onboarding-warn
     title: Onboarding an existing app
     text: "Findings are reported but do not fail the build yet. Tighten the gates once the backlog is fixed."
+  - id: github-container-apps
+    title: GitHub Actions to Azure Container Apps
+    text: "Node.js image scanned, pushed to Azure Container Registry and deployed to Container Apps: DEV from CI, then INT and PROD."
+  - id: github-functions
+    title: GitHub Actions to Azure Functions
+    text: "Node.js zip package in Blob Storage, deployed to a Function App staging slot and swapped, DEV then INT and PROD."
+  - id: gitlab-container-apps
+    title: GitLab CI to Azure Container Apps
+    text: "The same Container Apps path on GitLab: signed image in Azure Container Registry, INT and PROD as manual jobs."
+  - id: gitlab-functions
+    title: GitLab CI to Azure Functions
+    text: "Zip package in Blob Storage, slot swap on a Function App, on GitLab."
+  - id: azdo-container-apps
+    title: Azure DevOps to Azure Container Apps
+    text: "Container Apps on Azure DevOps Pipelines with federated service connections and a stage per environment."
+  - id: azdo-functions
+    title: Azure DevOps to Azure Functions
+    text: "Zip package in Blob Storage, slot swap on a Function App, on Azure DevOps Pipelines."
