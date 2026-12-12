@@ -14,6 +14,34 @@ GP Studio builds and ships applications: build, test, scan, package, sign and
 deploy. It never provisions infrastructure (clusters, networks, IAM roles,
 registries, keys); it lists what your own infrastructure code must provide.
 
+## Prerequisites
+
+- [Git](https://git-scm.com/downloads)
+- [Node.js](https://nodejs.org/) 18 or later (runs the launcher, `gpstudio.cjs`)
+- [Go](https://go.dev/dl/) 1.24 or later (the launcher compiles GP Studio with it on first run, about a minute)
+- Access to the private repository (ask the owner)
+
+No `npm install` is needed: the built UI is in the repository.
+
+## Quick start
+
+From an existing clone:
+
+```bash
+git pull; node gpstudio.cjs ui
+```
+
+First time, clone first:
+
+```bash
+git clone https://github.com/magnuscloud/assets-gp-studio.git
+cd assets-gp-studio
+node gpstudio.cjs ui
+```
+
+The UI opens at `http://127.0.0.1:8000` with a one-time key. More detail under
+[Get the code](#get-the-code).
+
 ## Four modules
 
 GP Studio has four modules of equal weight, in the CLI and in the local UI:
